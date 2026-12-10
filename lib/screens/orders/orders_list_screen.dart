@@ -45,8 +45,9 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
   String _search = '';
 
   // Applied advanced filters
-  String _catalogType = ''; // menu|products|services|'' ; stay uses bookingKind
+  String _catalogType = ''; // menu|products|services|'' ; stay/appt use bookingKind
   bool _stayOnly = false;
+  bool _appointmentOnly = false;
   String _paymentStatus = '';
   String _sort = 'newest';
   _DatePreset _datePreset = _DatePreset.all;
@@ -67,7 +68,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
 
   int get _activeFilterCount {
     var n = 0;
-    if (_catalogType.isNotEmpty || _stayOnly) n++;
+    if (_catalogType.isNotEmpty || _stayOnly || _appointmentOnly) n++;
     if (_paymentStatus.isNotEmpty) n++;
     if (_datePreset != _DatePreset.all) n++;
     if (_sort != 'newest') n++;
@@ -122,8 +123,10 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
       _failed = false;
     });
     final range = _resolvedRange;
-    final bookingKind = _stayOnly ? 'stay' : null;
-    final catalogType = _stayOnly
+    final bookingKind = _stayOnly
+        ? 'stay'
+        : (_appointmentOnly ? 'appointment' : null);
+    final catalogType = (_stayOnly || _appointmentOnly)
         ? null
         : (_catalogType.isEmpty ? null : _catalogType);
 
@@ -181,6 +184,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
     setState(() {
       _catalogType = '';
       _stayOnly = false;
+      _appointmentOnly = false;
       _paymentStatus = '';
       _sort = 'newest';
       _datePreset = _DatePreset.all;
@@ -199,6 +203,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
         initial: _OrdersFilterDraft(
           catalogType: _catalogType,
           stayOnly: _stayOnly,
+          appointmentOnly: _appointmentOnly,
           paymentStatus: _paymentStatus,
           sort: _sort,
           datePreset: _datePreset,
@@ -211,6 +216,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
     setState(() {
       _catalogType = d.catalogType;
       _stayOnly = d.stayOnly;
+      _appointmentOnly = d.appointmentOnly;
       _paymentStatus = d.paymentStatus;
       _sort = d.sort;
       _datePreset = d.datePreset;
@@ -528,6 +534,7 @@ enum _DatePreset { all, last7, last30, custom }
 class _OrdersFilterDraft {
   final String catalogType;
   final bool stayOnly;
+  final bool appointmentOnly;
   final String paymentStatus;
   final String sort;
   final _DatePreset datePreset;
@@ -536,6 +543,7 @@ class _OrdersFilterDraft {
   const _OrdersFilterDraft({
     this.catalogType = '',
     this.stayOnly = false,
+    this.appointmentOnly = false,
     this.paymentStatus = '',
     this.sort = 'newest',
     this.datePreset = _DatePreset.all,
@@ -545,6 +553,7 @@ class _OrdersFilterDraft {
   _OrdersFilterDraft copyWith({
     String? catalogType,
     bool? stayOnly,
+    bool? appointmentOnly,
     String? paymentStatus,
     String? sort,
     _DatePreset? datePreset,
@@ -554,6 +563,7 @@ class _OrdersFilterDraft {
     return _OrdersFilterDraft(
       catalogType: catalogType ?? this.catalogType,
       stayOnly: stayOnly ?? this.stayOnly,
+      appointmentOnly: appointmentOnly ?? this.appointmentOnly,
       paymentStatus: paymentStatus ?? this.paymentStatus,
       sort: sort ?? this.sort,
       datePreset: datePreset ?? this.datePreset,
@@ -809,43 +819,64 @@ class _OrdersFiltersSheetState extends State<_OrdersFiltersSheet> {
                       children: [
                         _SheetChip(
                           label: 'All',
-                          selected: !_draft.stayOnly && _draft.catalogType.isEmpty,
+                          selected: !_draft.stayOnly &&
+                              !_draft.appointmentOnly &&
+                              _draft.catalogType.isEmpty,
                           onTap: () => setState(() {
                             _draft = _draft.copyWith(
                               catalogType: '',
                               stayOnly: false,
+                              appointmentOnly: false,
                             );
                           }),
                         ),
                         _SheetChip(
                           label: 'Menu',
-                          selected: !_draft.stayOnly && _draft.catalogType == 'menu',
+                          selected: !_draft.stayOnly &&
+                              !_draft.appointmentOnly &&
+                              _draft.catalogType == 'menu',
                           onTap: () => setState(() {
                             _draft = _draft.copyWith(
                               catalogType: 'menu',
                               stayOnly: false,
+                              appointmentOnly: false,
                             );
                           }),
                         ),
                         _SheetChip(
                           label: 'Products',
-                          selected:
-                              !_draft.stayOnly && _draft.catalogType == 'products',
+                          selected: !_draft.stayOnly &&
+                              !_draft.appointmentOnly &&
+                              _draft.catalogType == 'products',
                           onTap: () => setState(() {
                             _draft = _draft.copyWith(
                               catalogType: 'products',
                               stayOnly: false,
+                              appointmentOnly: false,
+                            );
+                          }),
+                        ),
+                        _SheetChip(
+                          label: 'Bookings',
+                          selected: _draft.appointmentOnly,
+                          onTap: () => setState(() {
+                            _draft = _draft.copyWith(
+                              appointmentOnly: true,
+                              stayOnly: false,
+                              catalogType: '',
                             );
                           }),
                         ),
                         _SheetChip(
                           label: 'Services',
-                          selected:
-                              !_draft.stayOnly && _draft.catalogType == 'services',
+                          selected: !_draft.stayOnly &&
+                              !_draft.appointmentOnly &&
+                              _draft.catalogType == 'services',
                           onTap: () => setState(() {
                             _draft = _draft.copyWith(
                               catalogType: 'services',
                               stayOnly: false,
+                              appointmentOnly: false,
                             );
                           }),
                         ),
@@ -855,6 +886,7 @@ class _OrdersFiltersSheetState extends State<_OrdersFiltersSheet> {
                           onTap: () => setState(() {
                             _draft = _draft.copyWith(
                               stayOnly: true,
+                              appointmentOnly: false,
                               catalogType: '',
                             );
                           }),

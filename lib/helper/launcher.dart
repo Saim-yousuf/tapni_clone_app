@@ -218,17 +218,24 @@ Future<bool> openPublishedWebsiteForCatalog(
     }
   }
 
-  // 2) Vanity public URL only when this profile has a matching website tile.
-  // Never invent /username/products (etc.) — that 404s when no site exists.
+  // 2) Vanity public URL for this profile.
+  // Prefer when a matching website tile exists. Also try when shopping sheet is
+  // off and this website type is publicly enabled — otherwise visitors fall
+  // through to the native catalog sheet even though a published site exists
+  // (common when inventory was seeded without syncing the business_website tile).
   final username = (ownerUsername ?? '').trim().replaceFirst(RegExp(r'^@'), '');
-  if (username.isNotEmpty && peerLinks != null) {
+  if (username.isNotEmpty &&
+      ReleaseFeatures.canOpenPublicWebsiteType(websiteType)) {
     final wanted = catalogTypeFromWebsiteType(websiteType);
-    final hasWebsiteTile = peerLinks.any((l) {
-      if (!l.isActive || !l.isBusinessWebsiteLink) return false;
-      return catalogTypesMatch(catalogTypeFromWebsiteLink(l), wanted) ||
-          catalogTypesMatch(l.catalogType, wanted);
-    });
-    if (hasWebsiteTile) {
+    final hasWebsiteTile = peerLinks != null &&
+        peerLinks.any((l) {
+          if (!l.isActive || !l.isBusinessWebsiteLink) return false;
+          return catalogTypesMatch(catalogTypeFromWebsiteLink(l), wanted) ||
+              catalogTypesMatch(l.catalogType, wanted);
+        });
+    final preferTemplateOverSheet =
+        hasWebsiteTile || !ReleaseFeatures.canUseShopping;
+    if (preferTemplateOverSheet) {
       final vanity = Api.businessWebsite.vanitySite(username, websiteType);
       return openUrl(vanity, titleFallback);
     }

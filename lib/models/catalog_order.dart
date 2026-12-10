@@ -96,6 +96,8 @@ class CatalogOrder {
   final String currency;
   final String? bookingDate;
   final String? bookingTime;
+  /// Meal-window label (Morning / Evening) when set by server.
+  final String bookingTimeLabel;
   final String bookingEnd;
   final String checkInDate;
   final String checkOutDate;
@@ -160,6 +162,7 @@ class CatalogOrder {
     this.currency = 'PKR',
     this.bookingDate,
     this.bookingTime,
+    this.bookingTimeLabel = '',
     this.bookingEnd = '',
     this.checkInDate = '',
     this.checkOutDate = '',
@@ -286,6 +289,7 @@ class CatalogOrder {
           : 'PKR',
       bookingDate: json['bookingDate']?.toString(),
       bookingTime: json['bookingTime']?.toString(),
+      bookingTimeLabel: json['bookingTimeLabel']?.toString() ?? '',
       bookingEnd: json['bookingEnd']?.toString() ?? '',
       checkInDate: json['checkInDate']?.toString() ?? '',
       checkOutDate: json['checkOutDate']?.toString() ?? '',
@@ -372,6 +376,7 @@ class CatalogOrder {
       currency: currency,
       bookingDate: bookingDate,
       bookingTime: bookingTime,
+      bookingTimeLabel: bookingTimeLabel,
       bookingEnd: bookingEnd,
       checkInDate: checkInDate,
       checkOutDate: checkOutDate,
@@ -700,11 +705,13 @@ class CatalogOrder {
     }
     if (isAppointment) {
       final date = (bookingDate ?? '').trim();
+      final label = bookingTimeLabel.trim();
       final time = (bookingTime ?? '').trim();
+      final when = label.isNotEmpty ? label : time;
       final who = resourceNames.isNotEmpty ? resourceNames.join(', ') : '';
       final slot = [
         if (date.isNotEmpty) date,
-        if (time.isNotEmpty) time,
+        if (when.isNotEmpty) when,
       ].join(' · ');
       if (slot.isEmpty && who.isEmpty) return '';
       if (slot.isEmpty) return who;

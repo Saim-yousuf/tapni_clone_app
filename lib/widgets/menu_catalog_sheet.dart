@@ -203,6 +203,7 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
         items: _items,
       );
     }
+    // Schedule is edited on the website Settings tab — keep link value on save.
     _serviceSchedule =
         widget.existingLink?.serviceSchedule ?? const ServiceSchedule();
 
@@ -775,11 +776,6 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
             (category) =>
                 _categoryAccordionCard(category, grouped[category]!),
           ),
-        if (_isServices) ...[
-          const SizedBox(height: 12),
-          _buildServiceScheduleSettings(),
-          const SizedBox(height: 8),
-        ],
       ],
     );
   }
@@ -1517,150 +1513,6 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
     if (!exists) {
       _catalogCategories.add(trimmed);
     }
-  }
-
-  Widget _buildServiceScheduleSettings() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: BarqodyChrome.fieldFill,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.bookingSchedule,
-            style: WaUi.toolsTitleOf(
-              size: 15,
-              weight: FontWeight.w700,
-              color: Colors.black,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _scheduleField(
-                  label: context.l10n.startHour,
-                  value: _serviceSchedule.startHour,
-                  onChanged: (v) => setState(
-                    () => _serviceSchedule =
-                        _serviceSchedule.copyWith(startHour: v),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _scheduleField(
-                  label: context.l10n.endHour,
-                  value: _serviceSchedule.endHour,
-                  onChanged: (v) => setState(
-                    () => _serviceSchedule =
-                        _serviceSchedule.copyWith(endHour: v),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _scheduleField(
-                  label: context.l10n.slotMin,
-                  value: _serviceSchedule.slotMinutes,
-                  onChanged: (v) => setState(
-                    () => _serviceSchedule =
-                        _serviceSchedule.copyWith(slotMinutes: v),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Open days',
-            style: WaUi.body.copyWith(
-              fontSize: 12,
-              color: BarqodyChrome.secondaryText,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: List.generate(7, (day) {
-              const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-              final selected = _serviceSchedule.workingDays.contains(day);
-              return FilterChip(
-                label: Text(labels[day]),
-                selected: selected,
-                onSelected: (on) {
-                  setState(() {
-                    final days = List<int>.from(_serviceSchedule.workingDays);
-                    if (on) {
-                      if (!days.contains(day)) days.add(day);
-                    } else {
-                      days.remove(day);
-                    }
-                    days.sort();
-                    _serviceSchedule =
-                        _serviceSchedule.copyWith(workingDays: days);
-                  });
-                },
-                selectedColor: Colors.black,
-                checkmarkColor: Colors.white,
-                labelStyle: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : Colors.black87,
-                ),
-                backgroundColor: Colors.white,
-                side: BorderSide(
-                  color: selected ? Colors.black : const Color(0xFFE0E0E0),
-                ),
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _scheduleField({
-    required String label,
-    required int value,
-    required ValueChanged<int> onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: WaUi.body.copyWith(
-            fontSize: 12,
-            color: BarqodyChrome.secondaryText,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            InkWell(
-              onTap: () => onChanged(value > 1 ? value - 1 : 1),
-              child: const Icon(Icons.remove_circle_outline, size: 20),
-            ),
-            Expanded(
-              child: Text(
-                '$value',
-                textAlign: TextAlign.center,
-                style: WaUi.body.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            InkWell(
-              onTap: () => onChanged(value + 1),
-              child: const Icon(Icons.add_circle_outline, size: 20),
-            ),
-          ],
-        ),
-      ],
-    );
   }
 
   // ---------------------------------------------------------------------

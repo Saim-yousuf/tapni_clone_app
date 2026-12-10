@@ -13,6 +13,7 @@ class BwBridgeAddToCart {
   final String currency;
   final String websiteSlug;
   final String bookingMode;
+  final bool mealWindows;
   final bool ordersPaused;
   final bool isClosedNow;
 
@@ -29,6 +30,7 @@ class BwBridgeAddToCart {
     required this.currency,
     required this.websiteSlug,
     required this.bookingMode,
+    this.mealWindows = false,
     this.ordersPaused = false,
     this.isClosedNow = false,
     this.needsConfiguration = false,
@@ -180,10 +182,12 @@ class BwFlutterCommerceBridge {
       notes: _str(item['notes']),
       bookingDate: _str(item['bookingDate']),
       bookingTime: _str(item['bookingTime']),
+      bookingTimeLabel: _str(item['bookingTimeLabel']),
       resourceId: _str(item['resourceId']),
       resourceName: _str(item['resourceName']),
       checkInDate: _str(item['checkInDate']),
       checkOutDate: _str(item['checkOutDate']),
+      detailHref: _str(item['detailHref']),
       bookingKind: bookingKind,
       variantId: _str(item['variantId']),
       optionIds: optionIds,
@@ -216,6 +220,7 @@ class BwFlutterCommerceBridge {
           : 'PKR',
       websiteSlug: _str(site['websiteSlug']),
       bookingMode: bookingMode,
+      mealWindows: _truthy(site['mealWindows']),
       ordersPaused: ordering.ordersPaused,
       isClosedNow: ordering.isClosedNow,
       // Only `configureItem` opens the native sheet. Detail pages that already

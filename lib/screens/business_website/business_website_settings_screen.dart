@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/models/business_website/business_website_models.dart';
 import 'package:tapni_app/models/link_template.dart';
+import 'package:tapni_app/models/service_schedule.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/repository/business_website_repo.dart';
 import 'package:tapni_app/models/social_link.dart';
@@ -21,6 +22,7 @@ import 'package:tapni_app/utils/catalog_helper.dart' show catalogTypesMatch;
 import 'package:tapni_app/widgets/auth_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/menu_catalog_sheet.dart';
+import 'package:tapni_app/widgets/service_booking_schedule_editor.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 
@@ -53,8 +55,10 @@ class _BusinessWebsiteSettingsScreenState
 
   bool _loading = true;
   bool _togglingStatus = false;
+  bool _savingSchedule = false;
   String? _error;
   int _menuReloadToken = 0;
+  ServiceSchedule _bookingSchedule = const ServiceSchedule();
 
   @override
   void initState() {
@@ -107,9 +111,73 @@ class _BusinessWebsiteSettingsScreenState
       _website = website;
       _catalog =
           catalogRes.success ? _repo.parseCatalog(catalogRes.data) : null;
+      _bookingSchedule = _scheduleFromCatalogLink(website);
       _loading = false;
       _menuReloadToken++;
     });
+  }
+
+  ServiceSchedule _scheduleFromCatalogLink(BusinessWebsite website) {
+    final provider = Provider.of<ProfileProvider>(context, listen: false);
+    final linked = _resolveCatalogInventoryLink(
+      links: provider.profile.socialLinks,
+      catalogType: catalogTypeFromWebsiteType(website.websiteType),
+      catalogLinkId: website.catalogLinkId,
+    );
+    var schedule = linked?.serviceSchedule ?? const ServiceSchedule();
+    final tpl = (widget.linkTemplate?.label ?? '').toLowerCase();
+    final preferCatering =
+        tpl.contains('cater') || schedule.hasMealWindows;
+    if (preferCatering && !schedule.hasMealWindows) {
+      schedule = schedule.copyWith(
+        namedSlots: ServiceSchedule.defaultCateringSlots,
+      );
+    }
+    return schedule;
+  }
+
+  Future<void> _saveBookingSchedule() async {
+    final website = _website;
+    if (website == null || _savingSchedule) return;
+    final provider = Provider.of<ProfileProvider>(context, listen: false);
+    final linked = _resolveCatalogInventoryLink(
+      links: provider.profile.socialLinks,
+      catalogType: catalogTypeFromWebsiteType(website.websiteType),
+      catalogLinkId: website.catalogLinkId,
+    );
+    if (linked == null) {
+      showAppToast(
+        context,
+        'Add packages first, then save booking schedule.',
+        kind: AppToastKind.warning,
+      );
+      return;
+    }
+    setState(() => _savingSchedule = true);
+    final updated = linked.copyWith(serviceSchedule: _bookingSchedule);
+    final links = List<SocialLink>.from(provider.profile.socialLinks);
+    final idx = links.indexWhere((l) => l.id == linked.id);
+    if (idx < 0) {
+      setState(() => _savingSchedule = false);
+      return;
+    }
+    links[idx] = updated;
+    final res = await provider.updateLinks(links: links, context: context);
+    if (!mounted) return;
+    setState(() => _savingSchedule = false);
+    if (!res.success) {
+      showAppToast(
+        context,
+        res.message ?? 'Could not save schedule',
+        kind: AppToastKind.error,
+      );
+      return;
+    }
+    showAppToast(
+      context,
+      'Booking schedule saved',
+      kind: AppToastKind.success,
+    );
   }
 
   Future<void> _syncProfileLink(BusinessWebsite website) async {
@@ -128,7 +196,7 @@ class _BusinessWebsiteSettingsScreenState
   String get _hubTitle {
     switch (_website?.websiteType) {
       case 'service':
-        return 'Your services';
+        return _isCateringSite ? 'Your packages' : 'Your services';
       case 'products':
         return 'Your products';
       case 'portfolio':
@@ -142,7 +210,7 @@ class _BusinessWebsiteSettingsScreenState
   String get _tabMenuLabel {
     switch (_website?.websiteType) {
       case 'service':
-        return 'Services';
+        return _isCateringSite ? 'Packages' : 'Services';
       case 'products':
         return 'Products';
       case 'portfolio':
@@ -156,7 +224,7 @@ class _BusinessWebsiteSettingsScreenState
   String get _catalogLabel {
     switch (_website?.websiteType) {
       case 'service':
-        return 'Services';
+        return _isCateringSite ? 'Packages' : 'Services';
       case 'products':
         return 'Products';
       case 'portfolio':
@@ -172,7 +240,7 @@ class _BusinessWebsiteSettingsScreenState
   String get _typeNoun {
     switch (_website?.websiteType) {
       case 'service':
-        return 'services';
+        return _isCateringSite ? 'packages' : 'services';
       case 'products':
         return 'products';
       case 'portfolio':
@@ -361,6 +429,43 @@ class _BusinessWebsiteSettingsScreenState
       (_website?.websiteType ?? widget.initialWebsite?.websiteType ?? 'menu')
           .toLowerCase() ==
       'menu';
+
+  /// Sites that take cart orders: menus and product shops (not stays).
+  bool get _takesOrders {
+    final type =
+        (_website?.websiteType ?? widget.initialWebsite?.websiteType ?? 'menu')
+            .toLowerCase();
+    return type == 'menu' ||
+        (type == 'products' &&
+            Provider.of<ProfileProvider>(context, listen: false)
+                    .profile
+                    .businessType !=
+                'stay');
+  }
+
+  bool get _isServiceSite {
+    final t =
+        (_website?.websiteType ?? widget.initialWebsite?.websiteType ?? '')
+            .toLowerCase();
+    return t == 'service' || t == 'services';
+  }
+
+  /// Catering / package wording when meal windows or catering template.
+  bool get _isCateringSite {
+    if (!_isServiceSite) return false;
+    final tpl = (widget.linkTemplate?.label ?? '').toLowerCase();
+    if (tpl.contains('cater')) return true;
+    final provider = Provider.of<ProfileProvider>(context, listen: false);
+    final website = _website ?? widget.initialWebsite;
+    if (website == null) return tpl.contains('cater');
+    final linked = _resolveCatalogInventoryLink(
+      links: provider.profile.socialLinks,
+      catalogType: catalogTypeFromWebsiteType(website.websiteType),
+      catalogLinkId: website.catalogLinkId,
+    );
+    return linked?.serviceSchedule?.hasMealWindows == true ||
+        tpl.contains('cater');
+  }
 
   int _activeMenuItemCount() {
     final website = _website;
@@ -921,7 +1026,7 @@ class _BusinessWebsiteSettingsScreenState
             ),
           ],
         ),
-        if (_isMenuSite) ...[
+        if (_takesOrders) ...[
           const SizedBox(height: 16),
           _sectionCard(
             children: [
@@ -980,6 +1085,83 @@ class _BusinessWebsiteSettingsScreenState
               _rowTile(
                 title: 'Orders',
                 subtitle: 'Open your order inbox',
+                onTap: _openOrdersInbox,
+              ),
+            ],
+          ),
+        ],
+        if (_isServiceSite) ...[
+          const SizedBox(height: 16),
+          _sectionCard(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                child: ServiceBookingScheduleEditor(
+                  schedule: _bookingSchedule,
+                  cateringPreferred: _isCateringSite,
+                  onChanged: (next) => setState(() => _bookingSchedule = next),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: AuthPrimaryPillButton(
+                  label: 'Save booking schedule',
+                  loading: _savingSchedule,
+                  onPressed: _saveBookingSchedule,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _sectionCard(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Pause bookings',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            w.ordering.ordersPaused
+                                ? 'Browsing OK · new bookings blocked'
+                                : (_isCateringSite
+                                    ? 'Accepting event bookings'
+                                    : 'Accepting appointments'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AuthUi.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: w.ordering.ordersPaused,
+                      activeColor: Colors.black,
+                      onChanged: _setOrdersPaused,
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: BwUi.cardBorder),
+              _rowTile(
+                title: 'Bookings',
+                subtitle: _isCateringSite
+                    ? 'Event booking inbox'
+                    : 'Appointment inbox',
                 onTap: _openOrdersInbox,
               ),
             ],

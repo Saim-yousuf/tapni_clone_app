@@ -48,6 +48,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _priceCtrl;
   late final TextEditingController _descCtrl;
+  late final TextEditingController _includesCtrl;
 
   // Service form fields (persisted on CatalogItem).
   late final TextEditingController _discountedPriceCtrl;
@@ -90,9 +91,11 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
       !widget.isService &&
       !widget.isPortfolio &&
       !widget.isProduct;
-  /// Sizes + shared modifiers: menu and products catalogs.
+  /// Sizes / guest tiers + shared modifiers.
+  /// Services use the same size editors as guest-count tiers (50 / 100 / …).
   bool get _supportsSizesAndModifiers =>
-      !widget.isDocument && !widget.isService && !widget.isPortfolio;
+      !widget.isDocument && !widget.isPortfolio;
+  bool get _sizesAreGuestCounts => widget.isService;
 
   static const _bookingTypes = ['Appointment', 'Request', 'No Scheduling'];
 
@@ -107,6 +110,9 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
           : '',
     );
     _descCtrl = TextEditingController(text: existing?.description ?? '');
+    _includesCtrl = TextEditingController(
+      text: (existing?.includes ?? const <String>[]).join('\n'),
+    );
     _discountedPriceCtrl = TextEditingController(
       text: existing != null &&
               existing.offerDiscount &&
@@ -221,6 +227,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
     _nameCtrl.dispose();
     _priceCtrl.dispose();
     _descCtrl.dispose();
+    _includesCtrl.dispose();
     _discountedPriceCtrl.dispose();
     _rewardPointsCtrl.dispose();
     _durationCtrl.dispose();
@@ -494,6 +501,13 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
         name: name,
         price: basePrice,
         description: _descCtrl.text.trim(),
+        includes: widget.isService
+            ? _includesCtrl.text
+                .split(RegExp(r'[\r\n]+'))
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : const [],
         category: category,
         marketplaceCategoryId:
             listOnMarket ? (_marketplaceCategory?.id ?? '') : '',
@@ -822,6 +836,29 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                         hintText: context.l10n.descriptionOptional,
                       ).copyWith(alignLabelWithHint: true),
                     ),
+                    if (widget.isService) ...[
+                      const SizedBox(height: 20),
+                      const _FieldLabel("WHAT'S INCLUDED (OPTIONAL)"),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Use # Starters / # Mains / # Desserts headings, then one item per line.',
+                        style: WaUi.body.copyWith(
+                          fontSize: 12,
+                          color: BarqodyChrome.secondaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _includesCtrl,
+                        maxLines: 8,
+                        textInputAction: TextInputAction.newline,
+                        style: WaUi.body.copyWith(fontSize: 15),
+                        decoration: WaUi.fieldDecoration(
+                          hintText:
+                              '# Starters\nGarden salad\n# Mains\nHerb chicken\n# Desserts\nChocolate mousse',
+                        ).copyWith(alignLabelWithHint: true),
+                      ),
+                    ],
                     if (!widget.isDocument && !widget.isPortfolio) ...[
                       const SizedBox(height: 28),
                       _sectionHeading('Pricing'),
@@ -867,10 +904,14 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                     ],
                     if (_supportsSizesAndModifiers) ...[
                       const SizedBox(height: 28),
-                      _sectionHeading('Sizes'),
+                      _sectionHeading(
+                        _sizesAreGuestCounts ? 'Guest count' : 'Sizes',
+                      ),
                       const SizedBox(height: 6),
                       Text(
-                        'Add Small / Medium / Large with each price. Customers pick a size on the detail page.',
+                        _sizesAreGuestCounts
+                            ? 'Add headcounts like 50 / 100 / 200 / 500 / Custom with the package price for that count. Customers pick guests on the package page.'
+                            : 'Add Small / Medium / Large with each price. Customers pick a size on the detail page.',
                         style: WaUi.body.copyWith(
                           fontSize: 12,
                           color: BarqodyChrome.secondaryText,
@@ -973,6 +1014,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
           _VariantRow(
             key: ValueKey('variant-${_variantEditors[i].id}-$i'),
             editor: _variantEditors[i],
+            nameHint: _sizesAreGuestCounts ? 'e.g. 50' : 'Size name',
             onRemove: () {
               setState(() {
                 final removed = _variantEditors.removeAt(i);
@@ -985,7 +1027,9 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(
-              'No sizes yet — e.g. Small 499, Medium 799, Large 999.',
+              _sizesAreGuestCounts
+                  ? 'No guest counts yet — e.g. 50, 100, 200, 500, Custom.'
+                  : 'No sizes yet — e.g. Small 499, Medium 799, Large 999.',
               style: WaUi.body.copyWith(
                 fontSize: 12,
                 color: BarqodyChrome.secondaryText,
@@ -1006,9 +1050,9 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
               });
             },
             icon: const Icon(Icons.add, size: 18, color: Colors.black),
-            label: const Text(
-              'Add size',
-              style: TextStyle(
+            label: Text(
+              _sizesAreGuestCounts ? 'Add guest count' : 'Add size',
+              style: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.w700,
               ),
@@ -1768,11 +1812,13 @@ class _VariantEditors {
 class _VariantRow extends StatelessWidget {
   final _VariantEditors editor;
   final VoidCallback onRemove;
+  final String nameHint;
 
   const _VariantRow({
     super.key,
     required this.editor,
     required this.onRemove,
+    this.nameHint = 'Size name',
   });
 
   @override
@@ -1790,8 +1836,8 @@ class _VariantRow extends StatelessWidget {
             child: TextField(
               controller: editor.name,
               style: const TextStyle(fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(
-                hintText: 'Size name',
+              decoration: InputDecoration(
+                hintText: nameHint,
                 border: InputBorder.none,
                 isDense: true,
               ),

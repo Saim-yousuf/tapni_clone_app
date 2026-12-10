@@ -10,8 +10,10 @@ import 'package:tapni_app/models/social_link.dart';
 import 'package:tapni_app/providers/explore_cart_provider.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
 import 'package:tapni_app/repository/catalog_repo.dart';
+import 'package:tapni_app/screens/business_website/business_website_webview_screen.dart';
 import 'package:tapni_app/screens/explore_checkout_screen.dart';
 import 'package:tapni_app/screens/explore_delivery_address_sheet.dart';
+import 'package:tapni_app/utils/api_endpoint.dart';
 import 'package:tapni_app/utils/app_motion.dart';
 import 'package:tapni_app/utils/catalog_helper.dart';
 import 'package:tapni_app/utils/money_format.dart';
@@ -155,6 +157,18 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
   }) async {
     if (lineIndex < 0 || lineIndex >= vendor.lines.length) return;
     final line = vendor.lines[lineIndex];
+
+    // Appointment bookings: reopen website sheet (date / slot / guests).
+    // Food menu lines keep the native notes/options editor.
+    if (line.hasAppointment) {
+      final opened = await _openBookingEditOnWebsite(
+        vendor: vendor,
+        line: line,
+        lineIndex: lineIndex,
+      );
+      if (opened || !mounted) return;
+    }
+
     final catalog = await _resolveAddMoreCatalog(vendor);
     if (!mounted) return;
     final item = _itemWithResolvedModifiers(
@@ -162,6 +176,7 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
       catalog: catalog,
     );
 
+    final isBooking = line.hasAppointment || line.hasStay;
     if (item.hasConfiguration &&
         (item.activeOptionGroups.isNotEmpty ||
             item.activeVariants.isNotEmpty)) {
@@ -169,18 +184,18 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
         context: context,
         item: item,
         currency: vendor.currency,
-        initialQuantity: line.quantity,
+        initialQuantity: isBooking ? 1 : line.quantity,
         initialNotes: line.notes,
         initialVariantId:
             line.variantId.isNotEmpty ? line.variantId : null,
         initialOptionIds: line.optionIds,
-        addLabel: 'Update item',
+        addLabel: isBooking ? 'Update booking' : 'Update item',
       );
       if (configured == null || !mounted) return;
       context.read<ExploreCartProvider>().updateLine(
             businessLinkId: vendor.businessLinkId,
             lineIndex: lineIndex,
-            quantity: configured.quantity,
+            quantity: isBooking ? 1 : configured.quantity,
             notes: configured.notes,
             variantId: configured.variantId,
             optionIds: configured.optionIds,
@@ -194,17 +209,73 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
       context: context,
       item: item,
       currency: vendor.currency,
-      initialQty: line.quantity,
+      initialQty: isBooking ? 1 : line.quantity,
       initialNotes: line.notes,
-      title: 'Edit item',
+      title: isBooking ? 'Update booking' : 'Edit item',
     );
     if (detail == null || !mounted) return;
     context.read<ExploreCartProvider>().updateLine(
           businessLinkId: vendor.businessLinkId,
           lineIndex: lineIndex,
-          quantity: detail.quantity,
+          quantity: isBooking ? 1 : detail.quantity,
           notes: detail.notes,
         );
+  }
+
+  /// Opens the package/service detail page and reopens the appointment sheet.
+  /// Removes the line first so confirm replaces instead of duplicating.
+  Future<bool> _openBookingEditOnWebsite({
+    required ExploreCartVendor vendor,
+    required ExploreCartLine line,
+    required int lineIndex,
+  }) async {
+    final slug = vendor.websiteSlug.trim();
+    if (slug.isEmpty) return false;
+    final base = Api.businessWebsite.publicSite(slug);
+    final href = line.detailHref.trim();
+    String url = base;
+    if (href.isNotEmpty) {
+      if (href.startsWith('http://') || href.startsWith('https://')) {
+        url = href;
+      } else if (href.startsWith('/')) {
+        final origin = Uri.parse(Api.baseUrl);
+        url = '${origin.scheme}://${origin.authority}$href';
+      } else {
+        url = '$base/${href.replaceFirst(RegExp(r'^/+'), '')}';
+      }
+    }
+    if (!mounted) return false;
+    // Stash draft fields for web sheet restore (mirrors web cart Edit).
+    final draft = <String, dynamic>{
+      'catalogItemId': line.item.id,
+      'name': line.item.name,
+      'bookingDate': line.bookingDate,
+      'bookingTime': line.bookingTime,
+      'bookingTimeLabel': line.bookingTimeLabel,
+      'resourceId': line.resourceId,
+      'resourceName': line.resourceName,
+      'notes': line.notes,
+      'detailHref': line.detailHref,
+      'bookingKind': line.bookingKind.isNotEmpty ? line.bookingKind : 'appointment',
+    };
+    context.read<ExploreCartProvider>().removeLine(
+          businessLinkId: vendor.businessLinkId,
+          lineIndex: lineIndex,
+        );
+    await Navigator.of(context).push(
+      AppPageRoute(
+        builder: (_) => BusinessWebsiteWebViewScreen(
+          url: url,
+          title: vendor.businessName.isNotEmpty
+              ? vendor.businessName
+              : 'Booking',
+          reopenBookingSheet: true,
+          reopenBookingItemId: line.item.id,
+          reopenBookingDraft: draft,
+        ),
+      ),
+    );
+    return true;
   }
 
   Future<List<CatalogItem>> _resolveAddMoreCatalog(
@@ -367,6 +438,7 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
       catalogType: vendor.catalogType,
       currency: vendor.currency,
       websiteSlug: vendor.websiteSlug,
+      mealWindows: vendor.mealWindows,
       ordersPaused: vendor.ordersPaused,
       isClosedNow: vendor.isClosedNow,
       catalogItems: available.isNotEmpty ? available : vendor.catalogItems,
@@ -381,71 +453,90 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
     );
   }
 
+  /// True when every cart line is an appointment booking (not food order / stay).
+  bool _isAppointmentOnlyCart(List<ExploreCartVendor> vendors) {
+    if (vendors.isEmpty) return false;
+    return vendors.every(
+      (v) =>
+          v.lines.isNotEmpty && v.lines.every((line) => line.hasAppointment),
+    );
+  }
+
+  bool _isStayOnlyCart(List<ExploreCartVendor> vendors) {
+    if (vendors.isEmpty) return false;
+    return vendors.every(
+      (v) => v.lines.isNotEmpty && v.lines.every((line) => line.hasStay),
+    );
+  }
+
   Future<void> _openCheckout() async {
     final cart = context.read<ExploreCartProvider>();
     if (cart.isEmpty) return;
     final vendors = cart.vendors.where((v) => v.lines.isNotEmpty).toList();
     if (vendors.isEmpty) return;
-    if (cart.isDelivery && !cart.acceptsDelivery) {
-      showAppToast(
-        context,
-        'Delivery is not available. Switch to pickup.',
-              kind: AppToastKind.warning,
-            );
-      cart.setFulfillMode('takeaway');
-        return;
-      }
-    if (!cart.isDelivery && !cart.acceptsPickup) {
-      showAppToast(
-        context,
-        'Pickup is not available. Switch to delivery.',
-        kind: AppToastKind.warning,
-      );
-      cart.setFulfillMode('delivery');
-      return;
-    }
-    if (cart.belowMinOrder) {
-      final cur = vendors.length == 1 ? vendors.first.currency : 'PKR';
-      showAppToast(
-        context,
-        'Minimum order is ${formatMoney(cart.minOrderAmount, currency: cur)}',
-        kind: AppToastKind.warning,
-      );
-      return;
-    }
-    final blocked = vendors.where((v) => v.orderBlockedLabel != null).toList();
-    if (blocked.isNotEmpty) {
-      showAppToast(
-        context,
-        blocked.first.ordersPaused
-            ? "We're not accepting orders right now. Please check back soon!"
-            : 'This restaurant is closed right now. Please check back soon!',
-        kind: AppToastKind.warning,
-      );
-      return;
-    }
-    if (cart.isDelivery &&
-        cart.deliveryAreas.isNotEmpty &&
-        cart.deliveryArea.trim().isEmpty) {
-      showAppToast(
-        context,
-        'Choose a delivery area to continue',
-        kind: AppToastKind.warning,
-      );
-      return;
-    }
-    if (cart.isDelivery &&
-        _needsFulfillment(vendors) &&
-        cart.deliveryDisplayAddress.isEmpty) {
-      final saved = await showExploreDeliveryAddressSheet(context);
-      if (!saved || !mounted) return;
-      if (cart.deliveryDisplayAddress.isEmpty) {
+    final needsFulfill = _needsFulfillment(vendors);
+    // Appointment / stay bookings skip food delivery+pickup gates.
+    if (needsFulfill) {
+      if (cart.isDelivery && !cart.acceptsDelivery) {
         showAppToast(
           context,
-          'Add a delivery address to continue',
+          'Delivery is not available. Switch to pickup.',
+          kind: AppToastKind.warning,
+        );
+        cart.setFulfillMode('takeaway');
+        return;
+      }
+      if (!cart.isDelivery && !cart.acceptsPickup) {
+        showAppToast(
+          context,
+          'Pickup is not available. Switch to delivery.',
+          kind: AppToastKind.warning,
+        );
+        cart.setFulfillMode('delivery');
+        return;
+      }
+      if (cart.belowMinOrder) {
+        final cur = vendors.length == 1 ? vendors.first.currency : 'PKR';
+        showAppToast(
+          context,
+          'Minimum order is ${formatMoney(cart.minOrderAmount, currency: cur)}',
           kind: AppToastKind.warning,
         );
         return;
+      }
+      final blocked =
+          vendors.where((v) => v.orderBlockedLabel != null).toList();
+      if (blocked.isNotEmpty) {
+        showAppToast(
+          context,
+          blocked.first.ordersPaused
+              ? "We're not accepting orders right now. Please check back soon!"
+              : 'This restaurant is closed right now. Please check back soon!',
+          kind: AppToastKind.warning,
+        );
+        return;
+      }
+      if (cart.isDelivery &&
+          cart.deliveryAreas.isNotEmpty &&
+          cart.deliveryArea.trim().isEmpty) {
+        showAppToast(
+          context,
+          'Choose a delivery area to continue',
+          kind: AppToastKind.warning,
+        );
+        return;
+      }
+      if (cart.isDelivery && cart.deliveryDisplayAddress.isEmpty) {
+        final saved = await showExploreDeliveryAddressSheet(context);
+        if (!saved || !mounted) return;
+        if (cart.deliveryDisplayAddress.isEmpty) {
+          showAppToast(
+            context,
+            'Add a delivery address to continue',
+            kind: AppToastKind.warning,
+          );
+          return;
+        }
       }
     }
     if (!mounted) return;
@@ -624,7 +715,13 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Add more items',
+                          vendor.lines.every((l) => l.hasAppointment)
+                              ? (vendor.isCateringBooking
+                                  ? 'Add more packages'
+                                  : 'Add more services')
+                              : (vendor.lines.every((l) => l.hasStay)
+                                  ? 'Add more rooms'
+                                  : 'Add more items'),
                           style: WaUi.body.copyWith(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
@@ -668,8 +765,12 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
     final primaryVendor = vendors.isNotEmpty ? vendors.first : null;
     final bothModes = cart.acceptsDelivery && cart.acceptsPickup;
     final fulfillReady = showFulfill && bothModes && _fulfillPage != null;
+    final appointmentOnly = _isAppointmentOnlyCart(vendors);
+    final stayOnly = _isStayOnlyCart(vendors);
     final singleModeTitle = !showFulfill
-        ? 'Cart'
+        ? (appointmentOnly
+            ? 'Your booking'
+            : (stayOnly ? 'Your stay' : 'Cart'))
         : (cart.isDelivery ? 'Delivery' : 'Pickup');
 
     return Scaffold(
@@ -815,18 +916,33 @@ class _ExploreCartScreenState extends State<ExploreCartScreen> {
                 ),
                 child: Builder(
                   builder: (context) {
-                    final blocked = vendors
-                        .map((v) => v.orderBlockedLabel)
-                        .whereType<String>()
-                        .toList();
-                    final blockedLabel = blocked.isEmpty
-                        ? null
-                        : (blocked.contains('Orders paused')
-                            ? 'Orders paused'
-                            : 'Restaurant closed');
-                    final minBlocked = cart.belowMinOrder;
+                    // Food menus only: restaurant closed / min-order.
+                    // Appointment + stay skip those gates (match web).
+                    final applyFoodGates = !appointmentOnly && !stayOnly;
+                    String? blockedLabel;
+                    if (applyFoodGates) {
+                      final blocked = vendors
+                          .map((v) => v.orderBlockedLabel)
+                          .whereType<String>()
+                          .toList();
+                      blockedLabel = blocked.isEmpty
+                          ? null
+                          : (blocked.contains('Orders paused')
+                              ? 'Orders paused'
+                              : 'Restaurant closed');
+                    } else if (vendors.any((v) => v.ordersPaused)) {
+                      blockedLabel = 'Orders paused';
+                    }
+                    final minBlocked =
+                        applyFoodGates && cart.belowMinOrder;
                     final label = blockedLabel ??
-                        (minBlocked ? 'Add more items' : 'Continue');
+                        (minBlocked
+                            ? 'Add more items'
+                            : (appointmentOnly
+                                ? 'Continue to book'
+                                : (stayOnly
+                                    ? 'Continue to book'
+                                    : 'Continue')));
                     return _PlaceOrderCta(
                       label: label,
                       amountLabel: '',
@@ -1374,16 +1490,15 @@ class _CartTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   [
-                                if (line.resourceName.isNotEmpty)
-                                  line.resourceName,
+                    if (line.resourceName.isNotEmpty) line.resourceName,
                     line.bookingDate,
-                    line.bookingTime,
+                    line.displayBookingTime,
                   ].where((s) => s.isNotEmpty).join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                              style: WaUi.label.copyWith(
-                                color: BarqodyChrome.secondaryText,
-                              ),
+                  style: WaUi.label.copyWith(
+                    color: BarqodyChrome.secondaryText,
+                  ),
                 ),
               ],
               if (line.hasStay) ...[
@@ -1431,12 +1546,30 @@ class _CartTile extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        _QtyStepper(
-          quantity: line.quantity,
-          onIncrement: () => onQtyChanged(line.quantity + 1),
-          onDecrement: () => onQtyChanged(line.quantity - 1),
-          onRemove: onRemove,
-        ),
+        if (line.hasAppointment || line.hasStay)
+          TextButton(
+            onPressed: onRemove,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFB42318),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Remove',
+              style: WaUi.label.copyWith(
+                color: const Color(0xFFB42318),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        else
+          _QtyStepper(
+            quantity: line.quantity,
+            onIncrement: () => onQtyChanged(line.quantity + 1),
+            onDecrement: () => onQtyChanged(line.quantity - 1),
+            onRemove: onRemove,
+          ),
       ],
     );
   }

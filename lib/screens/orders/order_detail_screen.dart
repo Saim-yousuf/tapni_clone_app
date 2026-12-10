@@ -989,12 +989,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final pendingSub = biz
         ? 'Confirm or cancel this order'
         : 'Waiting for the business to confirm';
-    final confirmedSub = biz
-        ? 'Accepted — kitchen can start'
-        : 'Kitchen has your ticket';
-    final preparingSub = order.isDelivery
-        ? (biz ? 'Kitchen is preparing' : 'Food is being prepared')
-        : (biz ? 'Kitchen is preparing' : 'Being prepared for pickup');
+    final confirmedSub = order.isAppointment || order.isStay
+        ? (biz ? 'Accepted — ready to host' : 'Your booking is confirmed')
+        : (biz ? 'Accepted — kitchen can start' : 'Kitchen has your ticket');
+    final preparingSub = order.isAppointment || order.isStay
+        ? (biz ? 'Preparing for your guest' : 'Being prepared for your visit')
+        : (order.isDelivery
+            ? (biz ? 'Kitchen is preparing' : 'Food is being prepared')
+            : (biz ? 'Kitchen is preparing' : 'Being prepared for pickup'));
     final readySub = order.isDelivery
         ? (biz ? 'Packed — ready for rider' : 'Packed and ready for pickup')
         : (biz ? 'Ready for customer pickup' : 'Ready for you to collect');
@@ -1209,7 +1211,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
     if (order.isAppointment) {
       final date = _prettyDate(order.bookingDate ?? '');
-      final time = (order.bookingTime ?? '').trim();
+      final label = order.bookingTimeLabel.trim();
+      final time = label.isNotEmpty
+          ? label
+          : (order.bookingTime ?? '').trim();
       if (date.isEmpty && time.isEmpty) return '';
       return [if (date.isNotEmpty) date, if (time.isNotEmpty) time].join(' · ');
     }
@@ -3108,7 +3113,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 loading: _isUpdating,
                 onPressed: () => _confirmThen(
                   OrderStatus.pending,
-                  title: 'Accept this order?',
+                  title: order.isAppointment || order.isStay
+                      ? 'Accept this booking?'
+                      : 'Accept this order?',
                 ),
               ),
               const SizedBox(height: 10),
@@ -3120,7 +3127,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       enabled: !_isUpdating,
                       onPressed: () => _confirmThen(
                         OrderStatus.confirmed,
-                        title: 'Confirm this order?',
+                        title: order.isAppointment || order.isStay
+                            ? 'Confirm this booking?'
+                            : 'Confirm this order?',
                       ),
                     ),
                   ),
@@ -3132,7 +3141,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       enabled: !_isUpdating,
                       onPressed: () => _confirmThen(
                         OrderStatus.cancelled,
-                        title: 'Cancel this order?',
+                        title: order.isAppointment || order.isStay
+                            ? 'Cancel this booking?'
+                            : 'Cancel this order?',
                       ),
                     ),
                   ),
@@ -3140,12 +3151,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ] else if (pending) ...[
               PillButton(
-                label: 'Confirm order',
+                label: order.isAppointment || order.isStay
+                    ? 'Confirm booking'
+                    : 'Confirm order',
                 enabled: !_isUpdating,
                 loading: _isUpdating,
                 onPressed: () => _confirmThen(
                   OrderStatus.confirmed,
-                  title: 'Confirm this order and start preparing?',
+                  title: order.isAppointment || order.isStay
+                      ? 'Confirm this booking?'
+                      : 'Confirm this order and start preparing?',
                 ),
               ),
               const SizedBox(height: 10),
@@ -3155,21 +3170,29 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 enabled: !_isUpdating,
                 onPressed: () => _confirmThen(
                   OrderStatus.cancelled,
-                  title: 'Cancel this order?',
+                  title: order.isAppointment || order.isStay
+                      ? 'Cancel this booking?'
+                      : 'Cancel this order?',
                 ),
               ),
             ] else if (confirmed) ...[
               PillButton(
-                label: order.isDelivery
-                    ? 'Out for delivery'
-                    : 'Mark as ready',
+                label: order.isAppointment || order.isStay
+                    ? 'Mark as completed'
+                    : (order.isDelivery
+                        ? 'Out for delivery'
+                        : 'Mark as ready'),
                 enabled: !_isUpdating,
                 loading: _isUpdating,
                 onPressed: () => _confirmThen(
-                  OrderStatus.outForDelivery,
-                  title: order.isDelivery
-                      ? 'Mark this order out for delivery?'
-                      : 'Mark this order ready for pickup?',
+                  order.isAppointment || order.isStay
+                      ? OrderStatus.completed
+                      : OrderStatus.outForDelivery,
+                  title: order.isAppointment || order.isStay
+                      ? 'Mark this booking completed?'
+                      : (order.isDelivery
+                          ? 'Mark this order out for delivery?'
+                          : 'Mark this order ready for pickup?'),
                 ),
               ),
               const SizedBox(height: 10),
@@ -3193,7 +3216,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       enabled: !_isUpdating,
                       onPressed: () => _confirmThen(
                         OrderStatus.cancelled,
-                        title: 'Cancel this order?',
+                        title: order.isAppointment || order.isStay
+                            ? 'Cancel this booking?'
+                            : 'Cancel this order?',
                       ),
                     ),
                   ),

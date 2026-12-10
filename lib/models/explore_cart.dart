@@ -8,10 +8,16 @@ class ExploreCartLine {
   /// Appointment / stay fields from website or native booking sheets.
   final String bookingDate;
   final String bookingTime;
+
+  /// Human label for the slot (e.g. Morning / Evening). Empty for clock slots.
+  final String bookingTimeLabel;
   final String resourceId;
   final String resourceName;
   final String checkInDate;
   final String checkOutDate;
+
+  /// Relative detail path from the website (used to reopen booking sheet).
+  final String detailHref;
 
   /// `order` | `appointment` | `stay` (empty = treat as order).
   final String bookingKind;
@@ -31,10 +37,12 @@ class ExploreCartLine {
     this.notes = '',
     this.bookingDate = '',
     this.bookingTime = '',
+    this.bookingTimeLabel = '',
     this.resourceId = '',
     this.resourceName = '',
     this.checkInDate = '',
     this.checkOutDate = '',
+    this.detailHref = '',
     this.bookingKind = '',
     this.variantId = '',
     this.optionIds = const [],
@@ -67,6 +75,13 @@ class ExploreCartLine {
   bool get hasStay =>
       bookingKind == 'stay' ||
       (checkInDate.isNotEmpty && checkOutDate.isNotEmpty);
+
+  /// Prefer meal-window label; fall back to clock time.
+  String get displayBookingTime {
+    final label = bookingTimeLabel.trim();
+    if (label.isNotEmpty) return label;
+    return bookingTime.trim();
+  }
 
   bool sameIdentityAs(ExploreCartLine other) {
     final sameItem = (item.id.isNotEmpty && item.id == other.item.id) ||
@@ -102,6 +117,8 @@ class ExploreCartLine {
     String? variantId,
     List<String>? optionIds,
     String? configurationLabel,
+    String? bookingTimeLabel,
+    String? detailHref,
   }) {
     return ExploreCartLine(
       item: item,
@@ -109,10 +126,12 @@ class ExploreCartLine {
       notes: notes ?? this.notes,
       bookingDate: bookingDate,
       bookingTime: bookingTime,
+      bookingTimeLabel: bookingTimeLabel ?? this.bookingTimeLabel,
       resourceId: resourceId,
       resourceName: resourceName,
       checkInDate: checkInDate,
       checkOutDate: checkOutDate,
+      detailHref: detailHref ?? this.detailHref,
       bookingKind: bookingKind,
       variantId: variantId ?? this.variantId,
       optionIds: optionIds ?? this.optionIds,
@@ -130,8 +149,13 @@ class ExploreCartVendor {
   final String catalogType;
   final String currency;
   final String websiteSlug;
+
+  /// Catering named day-parts (Morning/Evening). False for clinic / food.
+  final bool mealWindows;
+
   /// Menu storefront: owner paused accepting orders.
   final bool ordersPaused;
+
   /// Menu storefront: outside weekly hours (browse-only).
   final bool isClosedNow;
   final double deliveryFee;
@@ -154,6 +178,7 @@ class ExploreCartVendor {
     required this.catalogType,
     this.currency = 'PKR',
     this.websiteSlug = '',
+    this.mealWindows = false,
     this.ordersPaused = false,
     this.isClosedNow = false,
     this.deliveryFee = 0,
@@ -174,6 +199,22 @@ class ExploreCartVendor {
 
   int get itemCount =>
       lines.fold<int>(0, (sum, line) => sum + line.quantity);
+
+  /// Appointment + meal windows — catering packages, not clinic/food.
+  bool get isCateringBooking {
+    if (lines.isEmpty || !lines.every((line) => line.hasAppointment)) {
+      return false;
+    }
+    if (mealWindows) return true;
+    // Fallback when older lines lacked the mealWindows vendor flag.
+    return lines.any((line) {
+      final label = line.bookingTimeLabel.trim().toLowerCase();
+      return label == 'morning' ||
+          label == 'evening' ||
+          label.contains('morning') ||
+          label.contains('evening');
+    });
+  }
 
   /// Delivery fee after free-above threshold (0 when free).
   double deliveryFeeForSubtotal(double subtotal) {
@@ -208,6 +249,7 @@ class ExploreCartVendor {
     String? catalogType,
     String? currency,
     String? websiteSlug,
+    bool? mealWindows,
     bool? ordersPaused,
     bool? isClosedNow,
     double? deliveryFee,
@@ -228,6 +270,7 @@ class ExploreCartVendor {
       catalogType: catalogType ?? this.catalogType,
       currency: currency ?? this.currency,
       websiteSlug: websiteSlug ?? this.websiteSlug,
+      mealWindows: mealWindows ?? this.mealWindows,
       ordersPaused: ordersPaused ?? this.ordersPaused,
       isClosedNow: isClosedNow ?? this.isClosedNow,
       deliveryFee: deliveryFee ?? this.deliveryFee,

@@ -111,7 +111,8 @@ const _kSiteTypes = <_SiteType>[
   _SiteType(
     id: 'service',
     label: 'Services',
-    blurb: 'Customers book appointments (salon, clinic, etc.)',
+    blurb:
+        'Appointments (salon, clinic) or event packages (catering Morning/Evening)',
     icon: Icons.design_services_outlined,
   ),
   _SiteType(
@@ -496,10 +497,10 @@ class _BusinessWebsiteSetupGuideScreenState
     if (_type == 'service') {
       steps.add(
         const _GuideStep(
-          title: 'Tell each service how booking works',
+          title: 'Set booking schedule (clinic or catering)',
           body:
-              'Booking type, duration, and open days/hours decide what times customers can pick. Without this, the site cannot offer real appointment slots.',
-          where: 'Services → Item → Booking & schedule',
+              'Clinic: open days and clock slots. Catering: turn on Meal windows for Morning / Evening day-parts, then save. Without this, customers cannot pick real times.',
+          where: 'Settings → Booking schedule',
         ),
       );
     }

@@ -7,7 +7,7 @@ import 'package:tapni_app/utils/app_motion.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/auth_ui.dart';
 
-/// Pickup/delivery rules, fees, tips, schedule for menu sites.
+/// Pickup/delivery rules, fees, tips, schedule for menus and shops.
 class BusinessWebsiteOrderingScreen extends StatefulWidget {
   final BusinessWebsite website;
 
@@ -175,7 +175,7 @@ class _BusinessWebsiteOrderingScreenState
                 _numField(
                   controller: _prepCtrl,
                   label: 'Prep time (minutes)',
-                  hint: 'Shown on the menu site',
+                  hint: 'Shown on your website',
                   integer: true,
                 ),
                 const SizedBox(height: 8),

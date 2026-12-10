@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/models/business_website/business_website_models.dart';
 import 'package:tapni_app/models/explore_cart.dart';
@@ -34,6 +35,11 @@ class BusinessWebsiteWebViewScreen extends StatefulWidget {
   /// or published site. Blocks native track/claim bridges and transaction nav.
   final bool sampleDemoPreview;
 
+  /// Native cart Edit for appointment: reopen booking sheet after load.
+  final bool reopenBookingSheet;
+  final String reopenBookingItemId;
+  final Map<String, dynamic>? reopenBookingDraft;
+
   const BusinessWebsiteWebViewScreen({
     super.key,
     this.url,
@@ -41,6 +47,9 @@ class BusinessWebsiteWebViewScreen extends StatefulWidget {
     this.title = 'Website',
     this.previewMode = false,
     this.sampleDemoPreview = false,
+    this.reopenBookingSheet = false,
+    this.reopenBookingItemId = '',
+    this.reopenBookingDraft,
   }) : assert(url != null || html != null);
 
   @override
@@ -55,6 +64,7 @@ class _BusinessWebsiteWebViewScreenState
   bool _initialLoading = true;
   /// When true, Ember (etc.) owns back/cart; Flutter floating chrome is hidden.
   bool _templateOwnsChrome = false;
+  bool _reopenBookingInjected = false;
   String? _error;
   late final String _webViewType;
 
@@ -208,10 +218,12 @@ class _BusinessWebsiteWebViewScreenState
         notes: configured.notes,
         bookingDate: line.bookingDate,
         bookingTime: line.bookingTime,
+        bookingTimeLabel: line.bookingTimeLabel,
         resourceId: line.resourceId,
         resourceName: line.resourceName,
         checkInDate: line.checkInDate,
         checkOutDate: line.checkOutDate,
+        detailHref: line.detailHref,
         bookingKind: line.bookingKind,
         variantId: configured.variantId,
         optionIds: configured.optionIds,
@@ -232,6 +244,7 @@ class _BusinessWebsiteWebViewScreenState
       catalogType: payload.catalogType,
       currency: payload.currency,
       websiteSlug: payload.websiteSlug,
+      mealWindows: payload.mealWindows,
       ordersPaused: payload.ordersPaused,
       isClosedNow: payload.isClosedNow,
       catalogItems: [line.item],
@@ -242,13 +255,46 @@ class _BusinessWebsiteWebViewScreenState
       businessId: payload.businessId,
       websiteSlug: payload.websiteSlug,
     ));
+    final isBooking = line.bookingKind == 'appointment' ||
+        line.bookingKind == 'stay' ||
+        line.bookingDate.trim().isNotEmpty ||
+        line.checkInDate.trim().isNotEmpty;
     showAppToast(
       context,
-      '${line.item.name} added to cart',
+      isBooking
+          ? '${line.item.name} added to your booking'
+          : '${line.item.name} added to cart',
       kind: AppToastKind.success,
-      actionLabel: 'View cart',
+      actionLabel: isBooking ? 'View booking' : 'View cart',
       onAction: _openNativeCart,
     );
+  }
+
+  /// Cart Edit for appointment: mirror web `bw_reopen_booking` + open sheet.
+  Future<void> _injectReopenBookingSheet() async {
+    if (_reopenBookingInjected || !widget.reopenBookingSheet) return;
+    final controller = _controller;
+    if (controller == null || widget.sampleDemoPreview) return;
+    _reopenBookingInjected = true;
+    final id = widget.reopenBookingItemId.trim();
+    final idJs = jsonEncode(id);
+    final draftJs = widget.reopenBookingDraft == null
+        ? 'null'
+        : jsonEncode(widget.reopenBookingDraft);
+    await controller.runJavaScript('''
+      (function(){
+        try{
+          sessionStorage.setItem('bw_reopen_booking','1');
+          sessionStorage.setItem('bw_reopen_booking_id', String($idJs||''));
+          if($draftJs){
+            sessionStorage.setItem('bw_reopen_booking_draft', JSON.stringify($draftJs));
+          }
+          if(typeof window.__BW_REOPEN_BOOKING==='function'){
+            window.__BW_REOPEN_BOOKING();
+          }
+        }catch(e){}
+      })();
+    ''');
   }
 
   /// Push native cart lines into the template so ATC buttons show in-cart state.
@@ -784,6 +830,7 @@ class _BusinessWebsiteWebViewScreenState
               await _injectChromeInsets();
               await _injectShopper();
               await _injectNativeCartToWeb();
+              await _injectReopenBookingSheet();
               await _kickHeroCoverPaint();
             }
             if (mounted) {
@@ -814,6 +861,15 @@ class _BusinessWebsiteWebViewScreenState
 
             final uri = Uri.tryParse(request.url);
             if (uri == null) return NavigationDecision.prevent;
+
+            // Contact buttons: the WebView cannot open these itself.
+            if (uri.scheme == 'tel' ||
+                uri.scheme == 'mailto' ||
+                uri.host == 'wa.me' ||
+                uri.host == 'api.whatsapp.com') {
+              launchUrl(uri, mode: LaunchMode.externalApplication);
+              return NavigationDecision.prevent;
+            }
 
             final base = Uri.tryParse(Api.baseUrl);
             final sameHost =

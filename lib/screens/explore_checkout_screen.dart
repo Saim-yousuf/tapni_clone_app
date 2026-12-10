@@ -51,7 +51,19 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _prefillFromProfile();
       _refreshDeliveryFees();
+      _forceCashForAppointmentBookings();
     });
+  }
+
+  /// Catering appointment only: cash at venue. Clinic/food keep Online.
+  void _forceCashForAppointmentBookings() {
+    if (!mounted) return;
+    final cart = context.read<ExploreCartProvider>();
+    final vendors = cart.vendors.where((v) => v.lines.isNotEmpty).toList();
+    if (!_isCateringOnly(vendors)) return;
+    if (cart.paymentMethod == 'online') {
+      cart.setPaymentMethod('cash_on_delivery');
+    }
   }
 
   void _prefillFromProfile() {
@@ -153,6 +165,27 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
     return cart.paymentMethod == 'online'
         ? CheckoutPaymentMethod.online
         : CheckoutPaymentMethod.cashOnDelivery;
+  }
+
+  bool _isAppointmentOnly(List<ExploreCartVendor> vendors) {
+    if (vendors.isEmpty) return false;
+    return vendors.every(
+      (v) =>
+          v.lines.isNotEmpty && v.lines.every((line) => line.hasAppointment),
+    );
+  }
+
+  /// Matches web `isCateringBooking()` — meal windows + appointment.
+  bool _isCateringOnly(List<ExploreCartVendor> vendors) {
+    if (vendors.isEmpty) return false;
+    return vendors.every((v) => v.isCateringBooking);
+  }
+
+  bool _isStayOnly(List<ExploreCartVendor> vendors) {
+    if (vendors.isEmpty) return false;
+    return vendors.every(
+      (v) => v.lines.isNotEmpty && v.lines.every((line) => line.hasStay),
+    );
   }
 
   @override
@@ -268,7 +301,15 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final isDelivery = cart.isDelivery;
+    final vendors = List<ExploreCartVendor>.from(cart.vendors)
+        .where((v) => v.lines.isNotEmpty)
+        .toList();
+    if (vendors.isEmpty) return;
+    final needsFulfill = _needsFulfillment(vendors);
+    final appointmentOnly = _isAppointmentOnly(vendors);
+    final cateringOnly = _isCateringOnly(vendors);
+    // Food carts keep delivery/pickup; appointment/stay skip those gates.
+    final isDelivery = needsFulfill && cart.isDelivery;
     final signedIn = _isSignedIn;
     final profile = context.read<ProfileProvider>().profile;
     final orderName = _nameCtrl.text.trim();
@@ -285,12 +326,14 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
     final prepMins = cart.prepTimeMinutes;
     var guestNotes = cart.deliveryNotes;
     if (signedIn) {
-      final contactLine = 'Order contact: $orderName · $orderPhone';
+      final contactLine = appointmentOnly
+          ? 'Booking contact: $orderName · $orderPhone'
+          : 'Order contact: $orderName · $orderPhone';
       guestNotes =
           guestNotes.isEmpty ? contactLine : '$contactLine\n$guestNotes';
     }
 
-    if (cart.belowMinOrder) {
+    if (needsFulfill && cart.belowMinOrder) {
       showAppToast(
         context,
         'Minimum order is ${formatMoney(cart.minOrderAmount, currency: cart.activeVendors.isNotEmpty ? cart.activeVendors.first.currency : 'PKR')}',
@@ -299,60 +342,61 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
       return;
     }
 
-    if (isDelivery) {
-      if (!cart.acceptsDelivery) {
-        showAppToast(
-          context,
-          'Delivery is not available right now',
-          kind: AppToastKind.warning,
-        );
-        return;
+    if (needsFulfill) {
+      if (isDelivery) {
+        if (!cart.acceptsDelivery) {
+          showAppToast(
+            context,
+            'Delivery is not available right now',
+            kind: AppToastKind.warning,
+          );
+          return;
+        }
+        if (cart.deliveryAreas.isNotEmpty &&
+            cart.deliveryArea.trim().isEmpty) {
+          showAppToast(
+            context,
+            'Choose a delivery area',
+            kind: AppToastKind.warning,
+          );
+          return;
+        }
+        if (guestAddress.isEmpty) {
+          showAppToast(
+            context,
+            'Enter a delivery address',
+            kind: AppToastKind.warning,
+          );
+          await _editAddress();
+          return;
+        }
+      } else {
+        if (!cart.acceptsPickup) {
+          showAppToast(
+            context,
+            'Pickup is not available right now',
+            kind: AppToastKind.warning,
+          );
+          return;
+        }
+        guestAddress = '';
       }
-      if (cart.deliveryAreas.isNotEmpty && cart.deliveryArea.trim().isEmpty) {
+
+      if (cart.canScheduleWhileClosed && cart.scheduledFor.trim().isEmpty) {
         showAppToast(
           context,
-          'Choose a delivery area',
+          'Restaurant is closed — pick a schedule time',
           kind: AppToastKind.warning,
         );
-        return;
-      }
-      if (guestAddress.isEmpty) {
-        showAppToast(
-          context,
-          'Enter a delivery address',
-          kind: AppToastKind.warning,
-        );
-        await _editAddress();
+        await _pickSchedule();
         return;
       }
     } else {
-      if (!cart.acceptsPickup) {
-        showAppToast(
-          context,
-          'Pickup is not available right now',
-          kind: AppToastKind.warning,
-        );
-        return;
-      }
       guestAddress = '';
-    }
-
-    if (cart.canScheduleWhileClosed && cart.scheduledFor.trim().isEmpty) {
-      showAppToast(
-        context,
-        'Restaurant is closed — pick a schedule time',
-        kind: AppToastKind.warning,
-      );
-      await _pickSchedule();
-      return;
     }
 
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
-    final vendors = List<ExploreCartVendor>.from(cart.vendors)
-        .where((v) => v.lines.isNotEmpty)
-        .toList();
-    if (vendors.isEmpty) return;
 
     if (!signedIn) {
       final missingSlug = vendors.any((v) => v.websiteSlug.trim().isEmpty);
@@ -383,13 +427,24 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
       return;
     }
 
-    final blocked = vendors.where((v) => v.orderBlockedLabel != null).toList();
-    if (blocked.isNotEmpty) {
+    // Food menus: closed / paused. Appointment / stay: paused only.
+    if (needsFulfill) {
+      final blocked =
+          vendors.where((v) => v.orderBlockedLabel != null).toList();
+      if (blocked.isNotEmpty) {
+        showAppToastMessenger(
+          messenger,
+          blocked.first.ordersPaused
+              ? "We're not accepting orders right now. Please check back soon!"
+              : 'This restaurant is closed right now. Please check back soon!',
+          kind: AppToastKind.warning,
+        );
+        return;
+      }
+    } else if (vendors.any((v) => v.ordersPaused)) {
       showAppToastMessenger(
         messenger,
-        blocked.first.ordersPaused
-            ? "We're not accepting orders right now. Please check back soon!"
-            : 'This restaurant is closed right now. Please check back soon!',
+        "We're not accepting bookings right now. Please check back soon!",
         kind: AppToastKind.warning,
       );
       return;
@@ -399,8 +454,11 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
     final repo = CatalogRepo();
     final placed = <_PlacedExploreOrder>[];
     final orderType = isDelivery ? 'delivery' : 'takeaway';
-    final payMethod = _payMethod;
-    final tipAmount = cart.effectiveTip;
+    final payMethod = cateringOnly
+        ? CheckoutPaymentMethod.cashOnDelivery
+        : _payMethod;
+    final tipAmount =
+        (appointmentOnly || _isStayOnly(vendors)) ? 0.0 : cart.effectiveTip;
     final scheduledFor = cart.scheduleOrdersEnabled
         ? cart.scheduledFor.trim()
         : '';
@@ -614,12 +672,10 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
   }
 
   bool _needsFulfillment(List<ExploreCartVendor> vendors) {
+    // Food / product order lines only. Appointment (clinic + catering) and stay
+    // bookings skip delivery/pickup — restaurant/cafe/ice-cream menus unchanged.
     return vendors.any(
-      (v) =>
-          v.catalogType == 'menu' ||
-          v.catalogType == 'catalog' ||
-          v.catalogType == 'products' ||
-          v.websiteSlug.trim().isNotEmpty,
+      (v) => v.lines.any((line) => !line.hasAppointment && !line.hasStay),
     );
   }
 
@@ -638,26 +694,36 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
         : null;
     final moneyCur = currencies.length == 1 ? currencies.first : null;
     final needsFulfill = _needsFulfillment(vendors);
-    final isOnline = cart.paymentMethod == 'online';
-    final placeLabel = totalMoney == null
-        ? context.l10n.placeOrder
-        : '${context.l10n.placeOrder} ($totalMoney)';
+    final appointmentOnly = _isAppointmentOnly(vendors);
+    final cateringOnly = _isCateringOnly(vendors);
+    final stayOnly = _isStayOnly(vendors);
+    final isOnline = !cateringOnly && cart.paymentMethod == 'online';
+    final placeBase = appointmentOnly
+        ? (cateringOnly ? 'Confirm Event Booking' : 'Confirm booking')
+        : (stayOnly ? 'Book stay' : context.l10n.placeOrder);
+    final placeLabel =
+        totalMoney == null ? placeBase : '$placeBase ($totalMoney)';
     final areas = cart.deliveryAreas;
-    final showTips = cart.tipsEnabled;
+    final showTips = cart.tipsEnabled && !appointmentOnly && !stayOnly;
     final showSchedule = cart.scheduleOrdersEnabled;
     final tipPresets = <double>[0, 50, 100, 200];
+    final checkoutTitle = appointmentOnly
+        ? (cateringOnly ? 'Confirm Event Booking' : 'Confirm booking')
+        : (stayOnly ? 'Book stay' : 'Checkout');
 
     return Scaffold(
       backgroundColor: BarqodyChrome.scaffold,
       body: SafeArea(
         child: Column(
           children: [
-            const BarqodyTitleBar(title: 'Checkout'),
+            BarqodyTitleBar(title: checkoutTitle),
             Expanded(
               child: vendors.isEmpty
                   ? Center(
                       child: Text(
-                        'Your cart is empty',
+                        appointmentOnly
+                            ? 'Your booking is empty'
+                            : 'Your cart is empty',
                         style: WaUi.body.copyWith(
                           color: BarqodyChrome.secondaryText,
                         ),
@@ -674,9 +740,16 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
                               title: 'Payment',
                               child: _PaySegment(
                                 isOnline: isOnline,
-                                onChanged: (online) => cart.setPaymentMethod(
-                                  online ? 'online' : 'cash_on_delivery',
-                                ),
+                                cashOnly: cateringOnly,
+                                cashLabel: cateringOnly
+                                    ? 'Pay at the venue'
+                                    : 'Cash',
+                                onChanged: (online) {
+                                  if (cateringOnly) return;
+                                  cart.setPaymentMethod(
+                                    online ? 'online' : 'cash_on_delivery',
+                                  );
+                                },
                               ),
                             ),
                           ),
@@ -1129,14 +1202,35 @@ class _CheckoutChip extends StatelessWidget {
 class _PaySegment extends StatelessWidget {
   final bool isOnline;
   final ValueChanged<bool> onChanged;
+  final bool cashOnly;
+  final String cashLabel;
 
   const _PaySegment({
     required this.isOnline,
     required this.onChanged,
+    this.cashOnly = false,
+    this.cashLabel = 'Cash',
   });
 
   @override
   Widget build(BuildContext context) {
+    if (cashOnly) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: BarqodyChrome.fieldFill,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          cashLabel,
+          style: WaUi.body.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+      );
+    }
     return SizedBox(
       height: 44,
       child: DecoratedBox(
@@ -1148,7 +1242,7 @@ class _PaySegment extends StatelessWidget {
           children: [
             Expanded(
               child: _PaySegTab(
-                label: 'Cash',
+                label: cashLabel,
                 selected: !isOnline,
                 onTap: () => onChanged(false),
               ),

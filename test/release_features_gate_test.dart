@@ -13,19 +13,19 @@ void main() {
       expect(ReleaseFeatures.commercePayments, isTrue);
     });
 
-    test('only menu public website type is enabled', () {
+    test('menu + services public website types are enabled', () {
       expect(ReleaseFeatures.publicWebsiteMenu, isTrue);
-      expect(ReleaseFeatures.publicWebsiteServices, isFalse);
-      expect(ReleaseFeatures.publicWebsiteProducts, isFalse);
-      expect(ReleaseFeatures.publicWebsitePortfolio, isFalse);
+      expect(ReleaseFeatures.publicWebsiteServices, isTrue);
+      expect(ReleaseFeatures.publicWebsiteProducts, isTrue);
+      expect(ReleaseFeatures.publicWebsitePortfolio, isTrue);
       expect(ReleaseFeatures.publicWebsites, isTrue);
       expect(ReleaseFeatures.canOpenPublicWebsite, isTrue);
       expect(ReleaseFeatures.canOpenPublicWebsiteType('menu'), isTrue);
       expect(ReleaseFeatures.canOpenPublicWebsiteType('catalog'), isTrue);
-      expect(ReleaseFeatures.canOpenPublicWebsiteType('service'), isFalse);
-      expect(ReleaseFeatures.canOpenPublicWebsiteType('services'), isFalse);
-      expect(ReleaseFeatures.canOpenPublicWebsiteType('products'), isFalse);
-      expect(ReleaseFeatures.canOpenPublicWebsiteType('portfolio'), isFalse);
+      expect(ReleaseFeatures.canOpenPublicWebsiteType('service'), isTrue);
+      expect(ReleaseFeatures.canOpenPublicWebsiteType('services'), isTrue);
+      expect(ReleaseFeatures.canOpenPublicWebsiteType('products'), isTrue);
+      expect(ReleaseFeatures.canOpenPublicWebsiteType('portfolio'), isTrue);
     });
 
     test('personal surfaces are on', () {

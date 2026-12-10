@@ -5,6 +5,10 @@ class CatalogItem {
   final String name;
   final double price;
   final String description;
+
+  /// Package / service inclusions (catering "what's included", etc.).
+  final List<String> includes;
+
   final String imageUrl;
 
   /// Business website section name (owner-managed). Not a marketplace category.
@@ -47,6 +51,7 @@ class CatalogItem {
     required this.name,
     this.price = 0,
     this.description = '',
+    this.includes = const [],
     this.imageUrl = '',
     this.category = '',
     this.marketplaceCategoryId = '',
@@ -249,6 +254,7 @@ class CatalogItem {
       name: json['name']?.toString() ?? '',
       price: catalogMoneyOf(json['price']),
       description: json['description']?.toString() ?? '',
+      includes: _parseStringList(json['includes']),
       imageUrl: json['image']?.toString() ?? json['imageUrl']?.toString() ?? '',
       category: json['category']?.toString() ?? '',
       marketplaceCategoryId:
@@ -274,6 +280,14 @@ class CatalogItem {
   }
 
   static List<String> _parseIdList(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .map((e) => e?.toString().trim() ?? '')
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  static List<String> _parseStringList(dynamic raw) {
     if (raw is! List) return const [];
     return raw
         .map((e) => e?.toString().trim() ?? '')
@@ -321,6 +335,7 @@ class CatalogItem {
         'name': name,
         'price': price,
         'description': description,
+        'includes': includes,
         if (category.isNotEmpty) 'category': category,
         'marketplaceCategoryId': marketplaceCategoryId,
         'marketplaceSubcategoryId': marketplaceSubcategoryId,
@@ -344,6 +359,7 @@ class CatalogItem {
     String? name,
     double? price,
     String? description,
+    List<String>? includes,
     String? imageUrl,
     String? category,
     String? marketplaceCategoryId,
@@ -365,6 +381,7 @@ class CatalogItem {
       name: name ?? this.name,
       price: price ?? this.price,
       description: description ?? this.description,
+      includes: includes ?? this.includes,
       imageUrl: imageUrl ?? this.imageUrl,
       category: category ?? this.category,
       marketplaceCategoryId:

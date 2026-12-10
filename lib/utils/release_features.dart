@@ -30,9 +30,9 @@ class ReleaseFeatures {
 
   // ---- Public website types (enable one-by-one) ----
   static const bool publicWebsiteMenu = true;
-  static const bool publicWebsiteServices = false;
-  static const bool publicWebsiteProducts = false;
-  static const bool publicWebsitePortfolio = false;
+  static const bool publicWebsiteServices = true;
+  static const bool publicWebsiteProducts = true;
+  static const bool publicWebsitePortfolio = true;
 
   /// True when any public website type is live.
   static bool get publicWebsites =>

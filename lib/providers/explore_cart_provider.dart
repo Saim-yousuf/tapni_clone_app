@@ -208,6 +208,7 @@ class ExploreCartProvider extends ChangeNotifier {
     required String catalogType,
     String currency = 'PKR',
     String websiteSlug = '',
+    bool mealWindows = false,
     bool ordersPaused = false,
     bool isClosedNow = false,
     required List<CatalogItem> catalogItems,
@@ -228,6 +229,7 @@ class ExploreCartProvider extends ChangeNotifier {
           catalogType: catalogType,
           currency: currency,
           websiteSlug: websiteSlug,
+          mealWindows: mealWindows,
           ordersPaused: ordersPaused,
           isClosedNow: isClosedNow,
           catalogItems: List<CatalogItem>.from(catalogItems),
@@ -247,6 +249,12 @@ class ExploreCartProvider extends ChangeNotifier {
       lines[lineIdx] = existing.copyWith(
         quantity: existing.quantity + line.quantity,
         notes: line.notes.isNotEmpty ? line.notes : existing.notes,
+        bookingTimeLabel: line.bookingTimeLabel.isNotEmpty
+            ? line.bookingTimeLabel
+            : existing.bookingTimeLabel,
+        detailHref: line.detailHref.isNotEmpty
+            ? line.detailHref
+            : existing.detailHref,
       );
     } else {
       lines.add(line);
@@ -276,6 +284,7 @@ class ExploreCartProvider extends ChangeNotifier {
       currency: currency,
       websiteSlug:
           websiteSlug.isNotEmpty ? websiteSlug : vendor.websiteSlug,
+      mealWindows: mealWindows || vendor.mealWindows,
       ordersPaused: ordersPaused,
       isClosedNow: isClosedNow,
       catalogItems: mergedCatalog,
@@ -426,10 +435,12 @@ class ExploreCartProvider extends ChangeNotifier {
         notes: notes ?? current.notes,
         bookingDate: current.bookingDate,
         bookingTime: current.bookingTime,
+        bookingTimeLabel: current.bookingTimeLabel,
         resourceId: current.resourceId,
         resourceName: current.resourceName,
         checkInDate: current.checkInDate,
         checkOutDate: current.checkOutDate,
+        detailHref: current.detailHref,
         bookingKind: current.bookingKind,
         variantId: variantId ?? current.variantId,
         optionIds: optionIds ?? current.optionIds,
