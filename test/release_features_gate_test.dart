@@ -5,9 +5,9 @@ import 'package:tapni_app/utils/release_features.dart';
 void main() {
   group('ReleaseFeatures become-a-business phase', () {
     test('business signup + suite are on; other business surfaces stay off', () {
-      expect(ReleaseFeatures.explore, isFalse);
-      expect(ReleaseFeatures.shopping, isFalse);
-      expect(ReleaseFeatures.workplace, isFalse);
+      expect(ReleaseFeatures.explore, isTrue);
+      expect(ReleaseFeatures.shopping, isTrue);
+      expect(ReleaseFeatures.workplace, isTrue);
       expect(ReleaseFeatures.businessOwner, isTrue);
       expect(ReleaseFeatures.businessPro, isTrue);
       expect(ReleaseFeatures.commercePayments, isTrue);
@@ -79,8 +79,8 @@ void main() {
 
       expect(routeCatalogOrder(), isTrue);
       expect(routeSubscription(), isTrue);
-      expect(routeLoyalty(), isFalse);
-      expect(routeEmployee(), isFalse);
+      expect(routeLoyalty(), isTrue);
+      expect(routeEmployee(), isTrue);
     });
   });
 }

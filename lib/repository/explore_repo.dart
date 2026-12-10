@@ -13,6 +13,7 @@ class ExploreRepo {
     String? type,
     int page = 1,
     int limit = 20,
+    Map<String, String> filters = const {},
   }) {
     final query = <String, String?>{
       if (lat != null) 'lat': lat.toString(),
@@ -24,6 +25,7 @@ class ExploreRepo {
       if (type != null && type.isNotEmpty) 'type': type,
       'page': page.toString(),
       'limit': limit.toString(),
+      ...filters,
     };
 
     return ApiHandler.request(
@@ -32,6 +34,22 @@ class ExploreRepo {
       authorization: true,
       queryParams: query,
     );
+  }
+
+  Future<ApiResponse> getPlaces() {
+    return ApiHandler.request(
+      api: Api.explore.places,
+      method: ApiMethod.get,
+      authorization: true,
+    );
+  }
+
+  List<ExplorePlace> parsePlaces(dynamic data) {
+    final root = data is Map ? data : <String, dynamic>{};
+    return (root['places'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => ExplorePlace.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<ApiResponse> getBanners() {
@@ -111,7 +129,18 @@ class ExploreRepo {
         .map((e) => ExploreItem.fromJson(Map<String, dynamic>.from(e)))
         .toList();
 
+    final deals = (payload['deals'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => ExploreItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    final coupons = (payload['coupons'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => ExploreCoupon.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
     return ExploreNearbyResult(
+      deals: deals,
+      coupons: coupons,
       businesses: businesses,
       offers: offers,
       items: items,

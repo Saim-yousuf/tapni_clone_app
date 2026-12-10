@@ -1,3 +1,4 @@
+import 'explore_screen.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -61,8 +62,15 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     final requested = widget.currentPage;
     if (requested == 'Explore') {
-      // Legacy callers still pass Explore; map to Links for this release.
-      _currentPage = ReleaseFeatures.canOpenExplore ? 'Explore' : 'Links';
+      _currentPage = 'Links';
+      if (ReleaseFeatures.canOpenExplore) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.of(context).push(
+            AppPageRoute(builder: (_) => const ExploreScreen()),
+          );
+        });
+      }
     } else if (requested == 'Find') {
       _currentPage = 'Links';
       WidgetsBinding.instance.addPostFrameCallback((_) {

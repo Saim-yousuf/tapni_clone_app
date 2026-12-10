@@ -14,10 +14,13 @@ const Map<String, String> kCategoryToBusinessType = {
   'Food & Beverage': 'restaurant',
   'Retail': 'products',
   'Health': 'services',
+  'Beauty & Salon': 'services',
+  'Hotel & Guest House': 'stay',
+  'Creative & Portfolio': 'portfolio',
   'Education': 'services',
   'Technology': 'services',
   'Finance': 'services',
-  'Real Estate': 'stay',
+  'Real Estate': 'services',
   'Entertainment': 'services',
   'Other': 'products',
 };
@@ -388,66 +391,4 @@ class BusinessFeatureAccess {
   bool get isRestaurant => businessType == 'restaurant';
   bool get isServices => businessType == 'services';
   bool get isStay => businessType == 'stay';
-}
-
-/// Setup checklist steps per business type.
-List<SetupChecklistStep> setupStepsFor(String? businessType) {
-  final type = normalizeBusinessType(businessType);
-  switch (type) {
-    case 'restaurant':
-      return const [
-        SetupChecklistStep(id: 'profile', title: 'Complete Business Profile'),
-        SetupChecklistStep(id: 'website', title: 'Create Menu Website'),
-        SetupChecklistStep(id: 'sections', title: 'Add Menu Sections'),
-        SetupChecklistStep(id: 'items', title: 'Add Food Items'),
-        SetupChecklistStep(id: 'fulfillment', title: 'Pickup & Delivery Settings'),
-        SetupChecklistStep(id: 'publish', title: 'Publish Website'),
-      ];
-    case 'services':
-      return const [
-        SetupChecklistStep(id: 'profile', title: 'Complete Business Profile'),
-        SetupChecklistStep(id: 'website', title: 'Create Services Website'),
-        SetupChecklistStep(id: 'items', title: 'Add Services'),
-        SetupChecklistStep(id: 'availability', title: 'Working Hours'),
-        SetupChecklistStep(id: 'staff', title: 'Optional Staff Setup', optional: true),
-        SetupChecklistStep(id: 'publish', title: 'Publish Website'),
-      ];
-    case 'stay':
-      return const [
-        SetupChecklistStep(id: 'profile', title: 'Complete Business Profile'),
-        SetupChecklistStep(id: 'website', title: 'Create Stay Website'),
-        SetupChecklistStep(id: 'items', title: 'Add Room Offers'),
-        SetupChecklistStep(id: 'rooms', title: 'Configure Rooms'),
-        SetupChecklistStep(id: 'publish', title: 'Publish Website'),
-      ];
-    case 'portfolio':
-      return const [
-        SetupChecklistStep(id: 'profile', title: 'Complete Business Profile'),
-        SetupChecklistStep(id: 'website', title: 'Create Portfolio Website'),
-        SetupChecklistStep(id: 'sections', title: 'Add Sections'),
-        SetupChecklistStep(id: 'items', title: 'Add Projects'),
-        SetupChecklistStep(id: 'publish', title: 'Publish Website'),
-      ];
-    case 'products':
-    default:
-      return const [
-        SetupChecklistStep(id: 'profile', title: 'Complete Business Profile'),
-        SetupChecklistStep(id: 'website', title: 'Create Products Website'),
-        SetupChecklistStep(id: 'sections', title: 'Add Product Sections'),
-        SetupChecklistStep(id: 'items', title: 'Add Products'),
-        SetupChecklistStep(id: 'publish', title: 'Publish Website'),
-      ];
-  }
-}
-
-class SetupChecklistStep {
-  final String id;
-  final String title;
-  final bool optional;
-
-  const SetupChecklistStep({
-    required this.id,
-    required this.title,
-    this.optional = false,
-  });
 }

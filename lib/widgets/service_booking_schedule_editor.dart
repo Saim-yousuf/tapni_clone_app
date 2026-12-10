@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tapni_app/models/service_schedule.dart';
-import 'package:tapni_app/utils/whatsapp_ui.dart';
-import 'package:tapni_app/widgets/barqody_chrome.dart';
+import 'package:tapni_app/widgets/biz_ui.dart';
 
-/// Owner editor for clinic clock slots or catering meal windows.
 class ServiceBookingScheduleEditor extends StatelessWidget {
   final ServiceSchedule schedule;
   final ValueChanged<ServiceSchedule> onChanged;
@@ -16,273 +14,268 @@ class ServiceBookingScheduleEditor extends StatelessWidget {
     this.cateringPreferred = false,
   });
 
+  static const _slotLengths = [15, 20, 30, 45, 60, 90, 120];
+  static const _dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  static String _hourLabel(int hour) {
+    final h = hour % 12 == 0 ? 12 : hour % 12;
+    return '$h:00 ${hour < 12 || hour == 24 ? 'AM' : 'PM'}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final mealMode = schedule.hasMealWindows;
+    final windows = schedule.hasMealWindows;
+    final showWindowSwitch = cateringPreferred || windows;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Booking schedule',
-          style: WaUi.toolsTitleOf(
-            size: 15,
-            weight: FontWeight.w700,
-            color: Colors.black,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          mealMode
-              ? 'Customers pick Morning / Evening (or your custom windows).'
-              : 'Clinic-style clock slots. Switch on meal windows for catering.',
-          style: WaUi.body.copyWith(
-            fontSize: 12,
-            color: BarqodyChrome.secondaryText,
-          ),
-        ),
-        const SizedBox(height: 12),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            'Meal windows (catering)',
-            style: WaUi.body.copyWith(fontWeight: FontWeight.w700),
-          ),
-          subtitle: Text(
-            mealMode ? 'Morning / Evening day-parts' : 'Off — clock slots',
-            style: WaUi.body.copyWith(
-              fontSize: 12,
-              color: BarqodyChrome.secondaryText,
-            ),
-          ),
-          value: mealMode,
-          activeColor: Colors.black,
-          onChanged: (on) {
-            onChanged(
-              schedule.copyWith(
-                namedSlots: on
-                    ? (schedule.namedSlots.isNotEmpty
-                        ? schedule.namedSlots
-                        : ServiceSchedule.defaultCateringSlots)
-                    : const [],
-              ),
-            );
-          },
-        ),
-        if (!mealMode) ...[
-          const SizedBox(height: 8),
-          Row(
+        const BizSectionTitle('Working days'),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BizUi.card,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: _ScheduleField(
-                  label: 'Start hour',
-                  value: schedule.startHour,
-                  onChanged: (v) => onChanged(schedule.copyWith(startHour: v)),
+              for (var day = 0; day < 7; day++)
+                _chip(
+                  label: _dayLabels[day],
+                  selected: schedule.workingDays.contains(day),
+                  onTap: () {
+                    final days = List<int>.from(schedule.workingDays);
+                    if (!days.remove(day)) days.add(day);
+                    days.sort();
+                    onChanged(schedule.copyWith(workingDays: days));
+                  },
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _ScheduleField(
-                  label: 'End hour',
-                  value: schedule.endHour,
-                  onChanged: (v) => onChanged(schedule.copyWith(endHour: v)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _ScheduleField(
-                  label: 'Slot min',
-                  value: schedule.slotMinutes,
-                  onChanged: (v) =>
-                      onChanged(schedule.copyWith(slotMinutes: v)),
-                ),
-              ),
             ],
           ),
-        ] else ...[
-          const SizedBox(height: 8),
-          ...List.generate(schedule.namedSlots.length, (i) {
-            final slot = schedule.namedSlots[i];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      key: ValueKey('slot-label-$i-${slot.label}'),
-                      initialValue: slot.label,
-                      decoration: const InputDecoration(
-                        labelText: 'Label',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (v) {
-                        final next = List<NamedSlot>.from(schedule.namedSlots);
-                        next[i] = slot.copyWith(label: v.trim());
-                        onChanged(schedule.copyWith(namedSlots: next));
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      key: ValueKey('slot-start-$i-${slot.time}'),
-                      initialValue: slot.time,
-                      decoration: const InputDecoration(
-                        labelText: 'Start',
-                        hintText: '09:00',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (v) {
-                        final next = List<NamedSlot>.from(schedule.namedSlots);
-                        next[i] = slot.copyWith(time: v.trim());
-                        onChanged(schedule.copyWith(namedSlots: next));
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      key: ValueKey('slot-end-$i-${slot.end}'),
-                      initialValue: slot.end,
-                      decoration: const InputDecoration(
-                        labelText: 'End',
-                        hintText: '13:00',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (v) {
-                        final next = List<NamedSlot>.from(schedule.namedSlots);
-                        next[i] = slot.copyWith(end: v.trim());
-                        onChanged(schedule.copyWith(namedSlots: next));
-                      },
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Remove',
-                    onPressed: () {
-                      final next = List<NamedSlot>.from(schedule.namedSlots)
-                        ..removeAt(i);
-                      onChanged(schedule.copyWith(namedSlots: next));
-                    },
-                    icon: const Icon(Icons.remove_circle_outline, size: 20),
-                  ),
-                ],
+        ),
+        if (showWindowSwitch) ...[
+          const SizedBox(height: 14),
+          Container(
+            decoration: BizUi.card,
+            child: SwitchListTile.adaptive(
+              title: Text('Meal windows', style: BizUi.title(15)),
+              subtitle: Text(
+                'Customers pick a part of the day, like Morning or Evening',
+                style: BizUi.sub(),
               ),
-            );
-          }),
+              value: windows,
+              activeTrackColor: Colors.black,
+              onChanged: (on) => onChanged(
+                schedule.copyWith(
+                  namedSlots:
+                      on ? ServiceSchedule.defaultCateringSlots : const [],
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (windows) ...[
+          const BizSectionTitle('Time windows'),
+          for (var i = 0; i < schedule.namedSlots.length; i++) _windowRow(i),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: () {
-                final next = List<NamedSlot>.from(schedule.namedSlots)
-                  ..add(
+              style: TextButton.styleFrom(foregroundColor: Colors.black),
+              onPressed: () => onChanged(
+                schedule.copyWith(
+                  namedSlots: [
+                    ...schedule.namedSlots,
                     NamedSlot(
                       time: '12:00',
                       end: '16:00',
                       label: 'Window ${schedule.namedSlots.length + 1}',
                       sortOrder: schedule.namedSlots.length,
                     ),
-                  );
-                onChanged(schedule.copyWith(namedSlots: next));
-              },
+                  ],
+                ),
+              ),
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Add window'),
             ),
           ),
-        ],
-        const SizedBox(height: 14),
-        Text(
-          'Open days',
-          style: WaUi.body.copyWith(
-            fontSize: 12,
-            color: BarqodyChrome.secondaryText,
+        ] else ...[
+          const BizSectionTitle('Working hours'),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BizUi.card,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _hourField(
+                    label: 'Opens',
+                    value: schedule.startHour,
+                    min: 0,
+                    max: 23,
+                    onChanged: (v) => onChanged(
+                      schedule.copyWith(
+                        startHour: v,
+                        endHour: schedule.endHour <= v ? v + 1 : null,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _hourField(
+                    label: 'Closes',
+                    value: schedule.endHour,
+                    min: schedule.startHour + 1,
+                    max: 24,
+                    onChanged: (v) => onChanged(schedule.copyWith(endHour: v)),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: List.generate(7, (day) {
-            const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            final selected = schedule.workingDays.contains(day);
-            return FilterChip(
-              label: Text(labels[day]),
-              selected: selected,
-              onSelected: (on) {
-                final days = List<int>.from(schedule.workingDays);
-                if (on) {
-                  if (!days.contains(day)) days.add(day);
-                } else {
-                  days.remove(day);
-                }
-                days.sort();
-                onChanged(schedule.copyWith(workingDays: days));
-              },
-              selectedColor: Colors.black,
-              checkmarkColor: Colors.white,
-              labelStyle: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : Colors.black87,
-              ),
-              backgroundColor: Colors.white,
-              side: BorderSide(
-                color: selected ? Colors.black : const Color(0xFFE0E0E0),
-              ),
-            );
-          }),
-        ),
+          const BizSectionTitle('Time between bookings'),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BizUi.card,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final minutes in {..._slotLengths, schedule.slotMinutes}
+                    .toList()
+                  ..sort())
+                  _chip(
+                    label: '$minutes min',
+                    selected: schedule.slotMinutes == minutes,
+                    onTap: () =>
+                        onChanged(schedule.copyWith(slotMinutes: minutes)),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
-}
 
-class _ScheduleField extends StatelessWidget {
-  final String label;
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  const _ScheduleField({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: WaUi.body.copyWith(
-            fontSize: 12,
-            color: BarqodyChrome.secondaryText,
+  Widget _chip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: selected ? Colors.black : Colors.white,
+      shape: StadiumBorder(
+        side: BorderSide(color: selected ? Colors.black : BizUi.border),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Text(
+            label,
+            style: BizUi.title(
+              13,
+              color: selected ? Colors.white : Colors.black,
+            ),
           ),
         ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            InkWell(
-              onTap: () => onChanged(value > 1 ? value - 1 : 1),
-              child: const Icon(Icons.remove_circle_outline, size: 20),
-            ),
-            Expanded(
-              child: Text(
-                '$value',
-                textAlign: TextAlign.center,
-                style: WaUi.body.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            InkWell(
-              onTap: () => onChanged(value + 1),
-              child: const Icon(Icons.add_circle_outline, size: 20),
-            ),
-          ],
-        ),
+      ),
+    );
+  }
+
+  Widget _hourField({
+    required String label,
+    required int value,
+    required int min,
+    required int max,
+    required ValueChanged<int> onChanged,
+  }) {
+    final current = value.clamp(min, max);
+    return DropdownButtonFormField<int>(
+      key: ValueKey('$label-$current-$min'),
+      initialValue: current,
+      isExpanded: true,
+      menuMaxHeight: 320,
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      items: [
+        for (var hour = min; hour <= max; hour++)
+          DropdownMenuItem(value: hour, child: Text(_hourLabel(hour))),
       ],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    );
+  }
+
+  Widget _windowRow(int i) {
+    final slot = schedule.namedSlots[i];
+
+    void update(NamedSlot next) {
+      final slots = List<NamedSlot>.from(schedule.namedSlots)..[i] = next;
+      onChanged(schedule.copyWith(namedSlots: slots));
+    }
+
+    Widget field(
+      String id,
+      String label,
+      String value,
+      ValueChanged<String> onText, {
+      int flex = 1,
+    }) {
+      return Expanded(
+        flex: flex,
+        child: TextFormField(
+          key: ValueKey('$id-$i-${schedule.namedSlots.length}'),
+          initialValue: value,
+          decoration: InputDecoration(
+            labelText: label,
+            isDense: true,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onChanged: (v) => onText(v.trim()),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+      decoration: BizUi.card,
+      child: Row(
+        children: [
+          field(
+            'label',
+            'Name',
+            slot.label,
+            (v) => update(slot.copyWith(label: v)),
+            flex: 2,
+          ),
+          const SizedBox(width: 8),
+          field(
+            'start',
+            'From',
+            slot.time,
+            (v) => update(slot.copyWith(time: v)),
+          ),
+          const SizedBox(width: 8),
+          field('end', 'To', slot.end, (v) => update(slot.copyWith(end: v))),
+          IconButton(
+            tooltip: 'Remove',
+            onPressed: () {
+              final slots = List<NamedSlot>.from(schedule.namedSlots)
+                ..removeAt(i);
+              onChanged(schedule.copyWith(namedSlots: slots));
+            },
+            icon: const Icon(Icons.close_rounded, size: 20),
+          ),
+        ],
+      ),
     );
   }
 }

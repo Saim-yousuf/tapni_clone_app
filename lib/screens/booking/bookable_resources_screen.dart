@@ -50,6 +50,9 @@ class _BookableResourcesScreenState extends State<BookableResourcesScreen> {
   String get _businessId =>
       context.read<ProfileProvider>().profile.id?.trim() ?? '';
 
+  bool get _isStay =>
+      context.read<ProfileProvider>().profile.businessType == 'stay';
+
   Future<void> _load() async {
     final id = _businessId;
     if (id.isEmpty) {
@@ -377,11 +380,13 @@ class _BookableResourcesScreenState extends State<BookableResourcesScreen> {
           children: [
             BarqodyTitleBar(
               title: widget.title,
-              trailing: CircleAssetButton(
-                asset: 'assets/images/png/plus-icon.png',
-                iconSize: 16,
-                onTap: () => _showEditor(),
-              ),
+              trailing: _isStay
+                  ? null
+                  : CircleAssetButton(
+                      asset: 'assets/images/png/plus-icon.png',
+                      iconSize: 16,
+                      onTap: () => _showEditor(),
+                    ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -394,10 +399,12 @@ class _BookableResourcesScreenState extends State<BookableResourcesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.allowedTypes?.contains('room') == true &&
-                            (widget.allowedTypes?.length ?? 0) == 1
-                        ? 'Manage rooms customers can book for stays.'
-                        : 'Manage bookable rooms and assets. Specialists: Team Attendance → Offer as bookable specialist.',
+                    _isStay
+                        ? 'Add rooms in your catalog and set "Number of rooms". They appear here automatically.'
+                        : widget.allowedTypes?.contains('room') == true &&
+                                (widget.allowedTypes?.length ?? 0) == 1
+                            ? 'Manage rooms customers can book for stays.'
+                            : 'Manage bookable rooms and assets. Specialists: Team Attendance → Offer as bookable specialist.',
                     style: WaUi.body.copyWith(
                       fontSize: 13,
                       height: 1.35,
@@ -528,9 +535,10 @@ class _BookableResourcesScreenState extends State<BookableResourcesScreen> {
           final item = list[i];
           return _ResourceRow(
             item: item,
-            onEdit: () => _showEditor(existing: item),
+            // Catalog rooms are renamed and removed in the catalog.
+            onEdit: item.fromCatalog ? null : () => _showEditor(existing: item),
             onToggle: () => _toggleActive(item),
-            onRemove: () => _deactivate(item),
+            onRemove: item.fromCatalog ? null : () => _deactivate(item),
           );
         },
       ),
@@ -620,9 +628,9 @@ class _EmptyState extends StatelessWidget {
 
 class _ResourceRow extends StatelessWidget {
   final BookableResource item;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback onToggle;
-  final VoidCallback onRemove;
+  final VoidCallback? onRemove;
 
   const _ResourceRow({
     required this.item,
@@ -701,18 +709,18 @@ class _ResourceRow extends StatelessWidget {
                   color: BarqodyChrome.secondaryText.withValues(alpha: 0.85),
                 ),
                 onSelected: (v) {
-                  if (v == 'edit') onEdit();
+                  if (v == 'edit') onEdit?.call();
                   if (v == 'toggle') onToggle();
-                  if (v == 'remove') onRemove();
+                  if (v == 'remove') onRemove?.call();
                 },
                 itemBuilder: (_) => [
-                  if (item.type != 'staff')
+                  if (item.type != 'staff' && onEdit != null)
                     const PopupMenuItem(value: 'edit', child: Text('Edit')),
                   PopupMenuItem(
                     value: 'toggle',
                     child: Text(item.isActive ? 'Hide from booking' : 'Show on booking'),
                   ),
-                  if (item.type != 'staff')
+                  if (item.type != 'staff' && onRemove != null)
                     const PopupMenuItem(
                       value: 'remove',
                       child: Text(

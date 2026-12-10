@@ -65,6 +65,9 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
 
   bool get _isService => widget.catalogType == 'services';
   bool get _isProducts => widget.catalogType == 'products';
+  bool get _isStay =>
+      widget.exploreItem.section == 'stays' ||
+      widget.profile.businessType == 'stay';
 
   CatalogItem get _item => widget.catalogItem.withResolvedOptionGroups(
         widget.catalogLink.catalogModifierGroups ?? const [],
@@ -273,7 +276,7 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
       return;
     }
 
-    if (_isProducts) {
+    if (_isProducts || _isStay) {
       final room = await findRoomResourceForItem(
         businessId: businessId,
         item: _item,
@@ -335,6 +338,15 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
               orderId: CatalogOrder.idFromApi(res.data),
             ),
           ),
+        );
+        return;
+      }
+      if (_isStay) {
+        if (!mounted) return;
+        showAppToast(
+          context,
+          'This room cannot be booked online yet. Please contact the business.',
+          kind: AppToastKind.warning,
         );
         return;
       }
@@ -480,10 +492,14 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                             ),
                             const SizedBox(width: 8),
                             _chip(
-                              _isService ? 'Service' : 'Item',
-                              icon: _isService
-                                  ? Icons.handyman_outlined
-                                  : Icons.fastfood_outlined,
+                              _isStay
+                                  ? 'Room'
+                                  : (_isService ? 'Service' : 'Item'),
+                              icon: _isStay
+                                  ? Icons.hotel_outlined
+                                  : (_isService
+                                      ? Icons.handyman_outlined
+                                      : Icons.fastfood_outlined),
                             ),
                           ],
                         ),
@@ -595,7 +611,7 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                             height: 1.45,
                           ),
                         ),
-                        if (!_isService) ...[
+                        if (!_isService && !_isStay) ...[
                           const SizedBox(height: 22),
                           Text(
                             context.l10n.specialInstructions,
@@ -915,7 +931,11 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
         ? formatMoney(total, currency: _currency)
         : null;
     final needsCustomize = _item.activeOptionGroups.isNotEmpty;
-    final action = _isService
+    final action = _isStay
+        ? (hasPrice
+            ? 'Choose dates (${formatMoney(unit, currency: _currency)} / night)'
+            : 'Choose dates')
+        : _isService
         ? (hasPrice ? 'Book now ($money)' : 'Book now')
         : (needsCustomize
             ? (hasPrice ? 'Customize · $money' : 'Customize')
@@ -976,7 +996,11 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
     return Container(
       color: WaUi.searchBg,
       child: Icon(
-        _isService ? Icons.handyman_outlined : Icons.fastfood_outlined,
+        _isStay
+            ? Icons.hotel_outlined
+            : (_isService
+                ? Icons.handyman_outlined
+                : Icons.fastfood_outlined),
         size: 64,
         color: WaUi.secondaryText,
       ),

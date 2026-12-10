@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/models/explore_business.dart';
+import 'package:tapni_app/models/explore_filters.dart';
+import 'package:tapni_app/utils/api_handler.dart';
+import 'package:tapni_app/utils/explore_location.dart';
+import 'package:tapni_app/widgets/explore_cards.dart';
+import 'package:tapni_app/widgets/explore_location_sheet.dart';
 import 'package:tapni_app/providers/explore_cart_provider.dart';
 import 'package:tapni_app/providers/connectivity_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
@@ -13,23 +18,17 @@ import 'package:tapni_app/screens/explore_search_screen.dart';
 import 'package:tapni_app/screens/explore_see_all_screen.dart';
 import 'package:tapni_app/screens/notifications_screen.dart';
 import 'package:tapni_app/screens/orders/orders_list_screen.dart';
-import 'package:tapni_app/screens/scanned_profile_screen.dart';
 import 'package:tapni_app/utils/api_error_messages.dart';
 import 'package:tapni_app/utils/business_categories.dart';
-import 'package:tapni_app/utils/constant.dart';
 import 'package:tapni_app/utils/explore_actions.dart';
 import 'package:tapni_app/utils/location_helper.dart';
-import 'package:tapni_app/utils/money_format.dart';
 import 'package:tapni_app/utils/theme.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
-import 'package:tapni_app/models/reward.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'package:tapni_app/widgets/connection_error_state.dart';
-import 'package:tapni_app/widgets/loyalty_card_design_renderer.dart';
 import 'package:tapni_app/widgets/profile_screen_shimmer.dart';
 import 'package:tapni_app/widgets/pro_upgrade_sheet.dart';
-import 'package:tapni_app/widgets/reward_stamp_slot.dart';
 import 'package:tapni_app/widgets/shop_product_card.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -156,14 +155,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<ExploreBusiness> _businesses = [];
   List<ExploreOffer> _offers = [];
   List<ExploreItem> _items = [];
+  List<ExploreItem> _deals = [];
+  List<ExploreCoupon> _coupons = [];
   List<ExploreBanner> _banners = [];
   List<ExploreCategoryItem> _categories = [];
   bool _loading = true;
   String? _error;
-  double? _lat;
-  double? _lng;
-  String _locationHint = 'Set your location';
-  double _radiusKm = 50;
+  ExploreLocation? _location;
+  bool _widened = false;
+  int _requestId = 0;
   bool _businessPromoDismissed = false;
   final _bannerController = PageController();
   int _bannerPage = 0;
@@ -209,44 +209,61 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _error = null;
     });
 
-    final permitted = await LocationHelper.ensurePermission();
-    if (permitted) {
-      final loc = await LocationHelper.getCurrentLocation();
+    final saved = await ExploreLocation.load();
+    var location = saved;
+    if (saved == null || saved.isCurrent) {
+      final loc = await LocationHelper.getCurrentLocation(openSettings: false);
       if (loc != null) {
-        _lat = loc.latitude;
-        _lng = loc.longitude;
-        _locationHint = 'Near you';
+        final city = await ExploreGeocoder.cityAt(loc.latitude, loc.longitude);
+        location = ExploreLocation(
+          label: city ?? 'Near you',
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          isCurrent: true,
+          radiusKm: saved?.radiusKm ?? 25,
+        );
+        await location.save();
       }
     }
-
-    if (_lat == null || _lng == null) {
-      _locationHint = 'Enable location for nearby results';
-    }
-
+    if (!mounted) return;
+    _location = location;
     await _load();
   }
 
+  Future<ApiResponse> _nearby(double radiusKm) => _repo.getNearby(
+        lat: _location?.latitude,
+        lng: _location?.longitude,
+        radiusKm: radiusKm,
+      );
+
   Future<void> _load() async {
+    final requestId = ++_requestId;
     setState(() {
       _loading = true;
       _error = null;
     });
 
+    final radius = (_location?.radiusKm ?? 25).toDouble();
     final results = await Future.wait([
-      _repo.getNearby(
-        lat: _lat,
-        lng: _lng,
-        radiusKm: _radiusKm,
-      ),
+      _nearby(radius),
       _repo.getBanners(),
       _repo.getCategories(),
     ]);
+    if (!mounted || requestId != _requestId) return;
 
-    if (!mounted) return;
-
-    final res = results[0];
-    final bannersRes = results[1];
-    final categoriesRes = results[2];
+    var res = results[0];
+    var widened = false;
+    if (res.success &&
+        _location != null &&
+        radius < 100 &&
+        _repo.parseNearby(res.data).businesses.isEmpty) {
+      final wider = await _nearby(100);
+      if (!mounted || requestId != _requestId) return;
+      if (wider.success && _repo.parseNearby(wider.data).businesses.isNotEmpty) {
+        res = wider;
+        widened = true;
+      }
+    }
 
     if (!res.success) {
       setState(() {
@@ -255,84 +272,35 @@ class _ExploreScreenState extends State<ExploreScreen> {
           res.message,
           fallback: context.l10n.somethingWentWrong,
         );
-        _businesses = [];
-        _offers = [];
-        _items = [];
       });
       return;
     }
 
     final parsed = _repo.parseNearby(res.data);
-    final banners = bannersRes.success
-        ? _repo.parseBanners(bannersRes.data)
-        : <ExploreBanner>[];
-    final categories = categoriesRes.success
-        ? _repo.parseCategories(categoriesRes.data)
-        : <ExploreCategoryItem>[];
-
-    final isEmptyFeed = parsed.businesses.isEmpty &&
-        parsed.offers.isEmpty &&
-        parsed.items.isEmpty;
-
-    // Silently widen range if nothing nearby — user doesn't manage radius.
-    if (isEmptyFeed && _lat != null && _lng != null && _radiusKm < 100) {
-      final nextRadius = (_radiusKm < 50 ? 50.0 : 100.0);
-      if (nextRadius > _radiusKm) {
-        _radiusKm = nextRadius;
-        final wider = await _repo.getNearby(
-          lat: _lat,
-          lng: _lng,
-          radiusKm: _radiusKm,
-        );
-        if (!mounted) return;
-        if (wider.success) {
-          final widerParsed = _repo.parseNearby(wider.data);
-          setState(() {
-            _loading = false;
-            _businesses = widerParsed.businesses;
-            _offers = widerParsed.offers;
-            _items = widerParsed.items;
-            _banners = banners;
-            _categories = categories;
-            if (_bannerPage >= (_banners.isEmpty ? 3 : _banners.length)) {
-              _bannerPage = 0;
-            }
-            _updateLocationHintFromBusinesses(widerParsed.businesses);
-          });
-          return;
-        }
-      }
-    }
-
     setState(() {
       _loading = false;
+      _widened = widened;
       _businesses = parsed.businesses;
       _offers = parsed.offers;
       _items = parsed.items;
-      _banners = banners;
-      _categories = categories;
+      _deals = parsed.deals;
+      _coupons = parsed.coupons;
+      _banners = results[1].success ? _repo.parseBanners(results[1].data) : [];
+      _categories =
+          results[2].success ? _repo.parseCategories(results[2].data) : [];
       if (_bannerPage >= (_banners.isEmpty ? 3 : _banners.length)) {
         _bannerPage = 0;
       }
-      _updateLocationHintFromBusinesses(parsed.businesses);
     });
   }
 
-  void _updateLocationHintFromBusinesses(List<ExploreBusiness> businesses) {
-    if (_lat == null || _lng == null) {
-      _locationHint = 'Enable location for nearby results';
-      return;
-    }
-    if (businesses.isEmpty) {
-      _locationHint = 'Near you';
-      return;
-    }
-    final first = businesses.first;
-    if (first.locationLabel.isNotEmpty) {
-      _locationHint = first.locationLabel;
-    } else {
-      _locationHint = 'Near you';
-    }
+  Future<void> _changeLocation() async {
+    final next = await showExploreLocationSheet(context, current: _location);
+    if (next == null || !mounted) return;
+    await next.save();
+    if (!mounted) return;
+    setState(() => _location = next);
+    await _load();
   }
 
   void _handleBannerTap(ExploreBanner banner) {
@@ -341,28 +309,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
         SubcriptionSheet.show(context);
         break;
       case 'offers':
-        _openSeeAll(kind: ExploreSeeAllKind.offers, offers: _offers);
+        _openOffers();
         break;
       case 'page_products':
-        _openSeeAll(kind: ExploreSeeAllKind.items, items: _productItems);
+        _openSearch(section: ExploreSection.products, autofocus: false);
         break;
       case 'page_services':
-        _openSeeAll(kind: ExploreSeeAllKind.services, items: _serviceItems);
+        _openSearch(section: ExploreSection.services, autofocus: false);
         break;
       case 'page_businesses':
-        _openSeeAll(
-          kind: ExploreSeeAllKind.businesses,
-          businesses: _businesses,
-        );
+        _openSearch(autofocus: false);
         break;
       case 'business':
         final username = banner.actionUrl.trim().replaceFirst(RegExp(r'^@'), '');
         if (username.isEmpty) return;
-        Navigator.of(context).push(
-          AppPageRoute(
-            builder: (_) => ScannedProfileScreen(username: username),
-          ),
-        );
+        openExploreBusiness(context, username);
         break;
       case 'url':
         _openBannerUrl(banner.actionUrl);
@@ -383,99 +344,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  List<ExploreItem> get _productItems =>
-      _items.where((i) => !i.isService).toList();
-
-  List<ExploreItem> get _serviceItems =>
-      _items.where((i) => i.isService).toList();
-
-  void _openSearch({
-    String? industry,
-    ExploreSearchTab initialTab = ExploreSearchTab.items,
+  Future<void> _openSearch({
+    ExploreSection section = ExploreSection.shops,
+    ExploreFilters filters = const ExploreFilters(),
     bool autofocus = true,
-  }) {
-    Navigator.of(context).push(
+  }) async {
+    await Navigator.of(context).push(
       AppPageRoute(
         builder: (_) => ExploreSearchScreen(
-          offers: _offers,
-          items: _items,
-          businesses: _businesses,
           categories: _categories,
-          lat: _lat,
-          lng: _lng,
-          radiusKm: _radiusKm,
-          industry: industry,
-          initialTab: initialTab,
+          location: _location,
+          initialSection: section,
+          filters: filters,
           autofocus: autofocus,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    final saved = await ExploreLocation.load();
+    if (!mounted || saved == null) return;
+    if (saved.latitude != _location?.latitude ||
+        saved.longitude != _location?.longitude ||
+        saved.radiusKm != _location?.radiusKm) {
+      _location = saved;
+      await _load();
+    }
+  }
+
+  void _openOffers() {
+    if (_offers.isEmpty) {
+      _openSearch(
+        filters: const ExploreFilters(dealsOnly: true),
+        autofocus: false,
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      AppPageRoute(
+        builder: (_) => ExploreSeeAllScreen(
+          kind: ExploreSeeAllKind.offers,
+          offers: _offers,
         ),
       ),
     );
   }
 
-  void _openItem(ExploreItem item) {
-    ExploreActions.openCatalogItem(context, item);
-  }
-
   void _openOffer(ExploreOffer offer) {
     ExploreActions.openOffer(context, offer);
-  }
-
-  void _openBusiness(ExploreBusiness business) {
-    if (business.username.isEmpty) return;
-    Navigator.of(context).push(
-      AppPageRoute(
-        builder: (_) => ScannedProfileScreen(username: business.username),
-      ),
-    );
-  }
-
-  void _openSeeAll({
-    required ExploreSeeAllKind kind,
-    List<ExploreOffer> offers = const [],
-    List<ExploreItem> items = const [],
-    List<ExploreBusiness> businesses = const [],
-  }) {
-    // Same listing screen as Search — only the type tab filter differs.
-    switch (kind) {
-      case ExploreSeeAllKind.items:
-        _openSearch(
-          initialTab: ExploreSearchTab.catalog,
-          autofocus: false,
-        );
-        return;
-      case ExploreSeeAllKind.services:
-        _openSearch(
-          initialTab: ExploreSearchTab.services,
-          autofocus: false,
-        );
-        return;
-      case ExploreSeeAllKind.businesses:
-        _openSearch(
-          initialTab: ExploreSearchTab.business,
-          autofocus: false,
-        );
-        return;
-      case ExploreSeeAllKind.offers:
-        Navigator.of(context).push(
-          AppPageRoute(
-            builder: (_) => ExploreSeeAllScreen(
-              kind: kind,
-              offers: offers,
-              items: items,
-              businesses: businesses,
-            ),
-          ),
-        );
-    }
-  }
-
-  static String _priceLabel(
-    double price, {
-    required String fallback,
-    String? currency,
-  }) {
-    if (price <= 0) return fallback;
-    return formatMoney(price, currency: currency);
   }
 
   @override
@@ -494,10 +409,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
       backgroundColor: colors.scaffold,
       drawer: _ExploreDrawer(
         colors: colors,
-        locationHint: _locationHint,
-        onRefreshLocation: () {
+        locationHint: _location?.label ?? 'Set your location',
+        onChangeLocation: () {
           Navigator.of(context).pop();
-          _bootstrap();
+          _changeLocation();
         },
         onSearch: () {
           Navigator.of(context).pop();
@@ -527,16 +442,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         },
         onRewardOffers: () {
           Navigator.of(context).pop();
-          if (_offers.isEmpty) {
-            showAppToast(
-              context,
-              'No reward offers nearby yet',
-              kind: AppToastKind.warning,
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            );
-            return;
-          }
-          _openSeeAll(kind: ExploreSeeAllKind.offers, offers: _offers);
+          _openOffers();
         },
       ),
       body: RefreshIndicator(
@@ -573,6 +479,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
       padding: EdgeInsets.fromLTRB(16, top + 6, 12, 0),
       child: Row(
         children: [
+          if (Navigator.of(context).canPop()) ...[
+            Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    Icons.arrow_back_rounded,
+                    size: 20,
+                    color: Colors.black,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
           GestureDetector(
             onTap: () => _scaffoldKey.currentState?.openDrawer(),
             child: Row(
@@ -683,7 +609,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             const SizedBox(width: 8),
             const Expanded(
               child: Text(
-                'Search offers',
+                'Search shops, food, services…',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -698,7 +624,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                onTap: () => _openSearch(autofocus: false),
                 child: const SizedBox(
                   width: 34,
                   height: 34,
@@ -736,17 +662,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     final offers = _offers;
-    final products = _productItems;
-    final services = _serviceItems;
-    final businesses = _businesses;
     final isPro = context.watch<ProfileProvider>().profile.isPro;
-    final bestOffers = offers;
-    final showProductOffers = bestOffers.isEmpty && products.isNotEmpty;
-
-    final isEmpty = offers.isEmpty &&
-        products.isEmpty &&
-        services.isEmpty &&
-        businesses.isEmpty;
+    final isEmpty = _businesses.isEmpty;
 
     final topPad = MediaQuery.paddingOf(context).top;
     // Banner + compact search sheet (overlap painted upward separately).
@@ -817,14 +734,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 onBannerTap: _handleBannerTap,
                                 onBecomeBusiness: () =>
                                     SubcriptionSheet.show(context),
-                                onExploreOffers: () {
-                                  if (offers.isNotEmpty) {
-                                    _openSeeAll(
-                                      kind: ExploreSeeAllKind.offers,
-                                      offers: offers,
-                                    );
-                                  }
-                                },
+                                onExploreOffers: _openOffers,
                                 fullBleed: true,
                                 fillParent: true,
                               ),
@@ -886,256 +796,101 @@ class _ExploreScreenState extends State<ExploreScreen> {
             parent: AlwaysScrollableScrollPhysics(),
           ),
           children: [
-            const SizedBox(height: 8),
-              if (isEmpty) ...[
-                const SizedBox(height: 24),
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: colors.emptyIconBg,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.explore_outlined,
-                      size: 36,
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Nothing nearby yet',
-                  textAlign: TextAlign.center,
-                  style: WaUi.headline.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colors.primaryText,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: Text(
-                    'Offers, items, services and businesses will appear when nearby PRO profiles complete their Business Profile.',
-                    textAlign: TextAlign.center,
-                    style: WaUi.body.copyWith(
-                      color: colors.secondaryText,
-                      height: 1.4,
+              _locationBar(colors),
+              _ExploreCategoryIconGrid(
+                categories: _categories,
+                selectedCategory: null,
+                colors: colors,
+                onSelect: (category) {
+                  if (category == null || category.isEmpty) return;
+                  _openSearch(
+                    filters: ExploreFilters(industry: category),
+                    autofocus: false,
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+              _sectionShortcuts(colors),
+              if (isEmpty)
+                _emptyArea(colors)
+              else ...[
+                if (_deals.isNotEmpty || _coupons.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  _sectionHeader(
+                    title: 'Offers & discounts',
+                    colors: colors,
+                    onViewAll: () => _openSearch(
+                      filters: const ExploreFilters(dealsOnly: true),
+                      autofocus: false,
                     ),
                   ),
-                ),
-              ] else ...[
-                if (bestOffers.isNotEmpty || showProductOffers) ...[
-                  _figmaSectionTitle('Find the best offer for you'),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  for (final coupon in _coupons.take(4))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                      child: ExploreCouponCard(coupon: coupon),
+                    ),
+                  if (_deals.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ExploreItemWrap(items: _deals.take(4).toList()),
+                    ),
+                ],
+                if (offers.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  _sectionHeader(
+                    title: 'Reward cards',
+                    colors: colors,
+                    onViewAll: _openOffers,
+                  ),
+                  const SizedBox(height: 12),
                   SizedBox(
                     height: _FigmaOfferCard.listHeight,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      itemCount: bestOffers.isNotEmpty
-                          ? bestOffers.length.clamp(0, 8)
-                          : products.take(8).length,
+                      itemCount: offers.length.clamp(0, 8),
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, index) {
-                        if (bestOffers.isNotEmpty) {
-                          final offer = bestOffers[index];
-                          return _FigmaOfferCard(
-                            title: offer.title.isNotEmpty
-                                ? offer.title
-                                : 'Get 1 Free',
-                            brand: offer.businessName,
-                            imageUrl: offer.businessPhoto ?? offer.logo,
-                            onTap: () => _openOffer(offer),
-                            onAdd: () => _openOffer(offer),
-                          );
-                        }
-                        final item = products[index];
+                        final offer = offers[index];
                         return _FigmaOfferCard(
-                          title: item.name,
-                          brand: item.businessName,
-                          imageUrl: item.image,
-                          onTap: () => _openItem(item),
-                          onAdd: () => _openItem(item),
+                          title: offer.title,
+                          brand: offer.businessName,
+                          imageUrl: offer.businessPhoto ?? offer.logo,
+                          onTap: () => _openOffer(offer),
+                          onAdd: () => _openOffer(offer),
                         );
                       },
                     ),
                   ),
-                  const SizedBox(height: 22),
                 ],
-                _ExploreCategoryIconGrid(
-                  categories: _categories,
-                  selectedCategory: null,
-                  colors: colors,
-                  onSelect: (category) {
-                    if (category == null || category.isEmpty) return;
-                    _openSearch(
-                      industry: category,
-                      initialTab: ExploreSearchTab.business,
-                      autofocus: false,
-                    );
-                  },
-                ),
                 const SizedBox(height: 22),
-                if (offers.isNotEmpty || businesses.isNotEmpty) ...[
-                  _figmaSectionTitle('Limited Offers'),
-                  const SizedBox(height: 12),
+                _sectionHeader(
+                  title: 'Shops near you',
+                  colors: colors,
+                  onViewAll: () => _openSearch(autofocus: false),
+                ),
+                const SizedBox(height: 12),
+                for (final biz in _businesses.take(5))
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        if (offers.isNotEmpty)
-                          ...offers.take(6).map(
-                                (offer) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _LimitedOfferCoupon(
-                                    name: offer.businessName.isNotEmpty
-                                        ? offer.businessName
-                                        : offer.title,
-                                    tagline: offer.description.isNotEmpty
-                                        ? offer.description
-                                        : (offer.title.isNotEmpty
-                                            ? offer.title
-                                            : 'Big Deals, Bigger Bites!'),
-                                    pointsLabel:
-                                        '${offer.stamps > 0 ? offer.stamps : 10} Points',
-                                    logoUrl: offer.businessPhoto ?? offer.logo,
-                                    onTap: () => _openOffer(offer),
-                                  ),
-                                ),
-                              )
-                        else
-                          ...businesses.take(6).map(
-                                (biz) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _LimitedOfferCoupon(
-                                    name: biz.name,
-                                    tagline: biz.businessCategory.isNotEmpty
-                                        ? biz.businessCategory
-                                        : 'Special offers nearby',
-                                    pointsLabel: '10 Points',
-                                    logoUrl: biz.profilePhoto,
-                                    onTap: () => _openBusiness(biz),
-                                  ),
-                                ),
-                              ),
-                      ],
-                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: ExploreBusinessTile(business: biz),
                   ),
-                ],
-                if (!isPro && !_businessPromoDismissed)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: _ExplorePromoBanner(
-                      colors: colors,
-                      onTap: () => SubcriptionSheet.show(context),
-                      onDismiss: () =>
-                          setState(() => _businessPromoDismissed = true),
-                    ),
-                  ),
-                if (products.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  _sectionHeader(
-                    title: 'Products nearby',
-                    icon: Icons.storefront_rounded,
-                    colors: colors,
-                    onViewAll: () => _openSeeAll(
-                      kind: ExploreSeeAllKind.items,
-                      items: products,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        const spacing = 12.0;
-                        final cardW = (constraints.maxWidth - spacing) / 2;
-                        return Wrap(
-                          spacing: spacing,
-                          runSpacing: spacing,
-                          children: products.take(6).map((item) {
-                            return SizedBox(
-                              width: cardW,
-                              child: _ProductCard(
-                                item: item,
-                                onTap: () => _openItem(item),
-                              ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-                if (services.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  _sectionHeader(
-                    title: 'Services',
-                    icon: Icons.design_services_rounded,
-                    colors: colors,
-                    onViewAll: () => _openSeeAll(
-                      kind: ExploreSeeAllKind.services,
-                      items: services,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        const spacing = 12.0;
-                        final cardW = (constraints.maxWidth - spacing) / 2;
-                        return Wrap(
-                          spacing: spacing,
-                          runSpacing: spacing,
-                          children: services.take(6).map((item) {
-                            return SizedBox(
-                              width: cardW,
-                              child: _ProductCard(
-                                item: item,
-                                onTap: () => _openItem(item),
-                              ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-                if (businesses.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  _sectionHeader(
-                    title: 'Businesses nearby',
-                    icon: Icons.storefront_rounded,
-                    colors: colors,
-                    onViewAll: () => _openSeeAll(
-                      kind: ExploreSeeAllKind.businesses,
-                      businesses: businesses,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: businesses
-                          .take(8)
-                          .map(
-                            (biz) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _BusinessCard(
-                                business: biz,
-                                colors: colors,
-                                onTap: () => _openBusiness(biz),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                ],
+                ..._itemSection(colors, ExploreSection.food, 'Food'),
+                ..._itemSection(colors, ExploreSection.products, 'Products'),
+                ..._itemSection(colors, ExploreSection.services, 'Services'),
+                ..._itemSection(colors, ExploreSection.stays, 'Places to stay'),
               ],
+              if (!isPro && !_businessPromoDismissed)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _ExplorePromoBanner(
+                    colors: colors,
+                    onTap: () => SubcriptionSheet.show(context),
+                    onDismiss: () =>
+                        setState(() => _businessPromoDismissed = true),
+                  ),
+                ),
               const SizedBox(height: 122),
             ],
           ),
@@ -1143,30 +898,175 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _figmaSectionTitle(String title) {
+  Widget _locationBar(_ExploreTheme colors) {
+    final location = _location;
+    final radius = location?.radiusKm ?? 25;
+    final hintStyle = TextStyle(color: colors.secondaryText, fontSize: 12);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontFamily: 'Poppins',
-          fontWeight: FontWeight.w700,
-          fontSize: 17,
-          color: Colors.black,
-          letterSpacing: -0.2,
-        ),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: _changeLocation,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.location_on_rounded,
+                    size: 18,
+                    color: colors.primaryText,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      location == null
+                          ? 'Set your location'
+                          : '${location.label} · $radius km',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.primaryText,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: colors.primaryText,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (location == null)
+            Text(
+              'Showing everything. Pick a city to see what is nearby.',
+              style: hintStyle,
+            )
+          else if (_widened)
+            Text(
+              'Nothing within $radius km, showing results up to 100 km.',
+              style: hintStyle,
+            ),
+        ],
       ),
     );
   }
 
+  Widget _sectionShortcuts(_ExploreTheme colors) {
+    const sections = [
+      (ExploreSection.food, Icons.restaurant_rounded),
+      (ExploreSection.products, Icons.shopping_bag_rounded),
+      (ExploreSection.services, Icons.design_services_rounded),
+      (ExploreSection.stays, Icons.hotel_rounded),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          for (final (section, icon) in sections)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _openSearch(section: section, autofocus: false),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: colors.chipUnselected,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(icon, color: colors.primaryText),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      section.label,
+                      style: TextStyle(
+                        color: colors.primaryText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyArea(_ExploreTheme colors) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 28, 28, 8),
+      child: Column(
+        children: [
+          Icon(Icons.explore_outlined, size: 42, color: colors.secondaryText),
+          const SizedBox(height: 12),
+          Text(
+            'Nothing here yet',
+            style: WaUi.headline.copyWith(
+              fontWeight: FontWeight.w700,
+              color: colors.primaryText,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'No BarQody business is taking orders in this area yet. '
+            'Try another city.',
+            textAlign: TextAlign.center,
+            style: WaUi.body.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton(
+            onPressed: _changeLocation,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.primaryText,
+              shape: const StadiumBorder(),
+            ),
+            child: const Text('Change location'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _itemSection(
+    _ExploreTheme colors,
+    ExploreSection section,
+    String title,
+  ) {
+    final items =
+        _items.where((i) => i.section == section.apiType).take(4).toList();
+    if (items.isEmpty) return const [];
+    return [
+      const SizedBox(height: 14),
+      _sectionHeader(
+        title: title,
+        colors: colors,
+        onViewAll: () => _openSearch(section: section, autofocus: false),
+      ),
+      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: ExploreItemWrap(items: items),
+      ),
+    ];
+  }
+
   Widget _sectionHeader({
     required String title,
-    required IconData icon,
     required _ExploreTheme colors,
     VoidCallback? onViewAll,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
           Expanded(
@@ -1206,7 +1106,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 class _ExploreDrawer extends StatelessWidget {
   final _ExploreTheme colors;
   final String locationHint;
-  final VoidCallback onRefreshLocation;
+  final VoidCallback onChangeLocation;
   final VoidCallback onSearch;
   final VoidCallback onCart;
   final VoidCallback onOrders;
@@ -1217,7 +1117,7 @@ class _ExploreDrawer extends StatelessWidget {
   const _ExploreDrawer({
     required this.colors,
     required this.locationHint,
-    required this.onRefreshLocation,
+    required this.onChangeLocation,
     required this.onSearch,
     required this.onCart,
     required this.onOrders,
@@ -1309,7 +1209,7 @@ class _ExploreDrawer extends StatelessWidget {
                     subtitle: locationHint,
                     colors: colors,
                     cardBg: cardBg,
-                    onTap: onRefreshLocation,
+                    onTap: onChangeLocation,
                   ),
                   _DrawerTile(
                     icon: Icons.search_rounded,
@@ -1682,7 +1582,7 @@ class _ExploreBannerCarousel extends StatelessWidget {
                         20,
                         fullBleed ? topPad + 56 : 16,
                         20,
-                        fullBleed ? 36 : 16,
+                        fullBleed ? 60 : 16,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2277,176 +2177,6 @@ class _FigmaOfferCard extends StatelessWidget {
   }
 }
 
-class _LimitedOfferCoupon extends StatelessWidget {
-  final String name;
-  final String tagline;
-  final String pointsLabel;
-  final String? logoUrl;
-  final VoidCallback onTap;
-
-  const _LimitedOfferCoupon({
-    required this.name,
-    required this.tagline,
-    required this.pointsLabel,
-    this.logoUrl,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 88,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE8E8ED)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            // Dashed logo panel
-            SizedBox(
-              width: 88,
-              child: CustomPaint(
-                painter: _DashedBorderPainter(
-                  color: const Color(0xFFD1D5DB),
-                  radius: 12,
-                ),
-                child: Container(
-                  margin: const EdgeInsets.all(10),
-                  alignment: Alignment.center,
-                  child: logoUrl != null && logoUrl!.isNotEmpty
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: CachedAppImage(
-                            url: logoUrl!,
-                            width: 52,
-                            height: 52,
-                            fit: BoxFit.cover,
-                            placeholder: const ImageShimmerPlaceholder(),
-                            error: const Icon(
-                              Icons.storefront_rounded,
-                              color: Color(0xFF9CA3AF),
-                            ),
-                          ),
-                        )
-                      : const Icon(
-                          Icons.storefront_rounded,
-                          color: Color(0xFF9CA3AF),
-                          size: 28,
-                        ),
-                ),
-              ),
-            ),
-            // Black info bar
-            Expanded(
-              child: Container(
-                color: Colors.black,
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Poppins',
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tagline,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      pointsLabel,
-                      style: const TextStyle(
-                        color: Color(0xFFFBBF24),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  final Color color;
-  final double radius;
-
-  _DashedBorderPainter({required this.color, this.radius = 8});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-
-    final rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(6, 6, size.width - 12, size.height - 12),
-      Radius.circular(radius),
-    );
-
-    final path = Path()..addRRect(rrect);
-    final dashed = _dashPath(path, dashLength: 5, gapLength: 4);
-    canvas.drawPath(dashed, paint);
-  }
-
-  Path _dashPath(Path source, {required double dashLength, required double gapLength}) {
-    final dest = Path();
-    for (final metric in source.computeMetrics()) {
-      var distance = 0.0;
-      var draw = true;
-      while (distance < metric.length) {
-        final len = draw ? dashLength : gapLength;
-        if (draw) {
-          dest.addPath(
-            metric.extractPath(distance, distance + len),
-            Offset.zero,
-          );
-        }
-        distance += len;
-        draw = !draw;
-      }
-    }
-    return dest;
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
-}
-
-/// Layout metrics for Explore reward-offer skeletons / lists.
 class _RewardOfferCard {
   static const double cardWidth = 200;
   static const double previewRatio = 0.72;
@@ -2455,237 +2185,6 @@ class _RewardOfferCard {
   static double get listHeight => previewHeight + footerHeight;
 }
 
-class _ProductCard extends StatelessWidget {
-  final ExploreItem item;
-  final VoidCallback onTap;
-
-  const _ProductCard({
-    required this.item,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return ShopProductCard(
-      title: item.name,
-      imageUrl: item.image,
-      category: item.category,
-      sellerName: item.businessName,
-      price: item.price,
-      currency: item.currency,
-      avgRating: item.avgRating,
-      badgeLabel: item.isService ? 'Service' : 'Shop Product',
-      onTap: onTap,
-      isDark: isDark,
-    );
-  }
-}
-
-class _BusinessCard extends StatelessWidget {
-  final ExploreBusiness business;
-  final _ExploreTheme colors;
-  final VoidCallback onTap;
-
-  const _BusinessCard({
-    required this.business,
-    required this.colors,
-    required this.onTap,
-  });
-
-  Color _avatarColor(String seed) {
-    if (seed.isEmpty) return WaUi.avatarPalette.last;
-    return WaUi.avatarPalette[seed.hashCode.abs() % WaUi.avatarPalette.length];
-  }
-
-  String _initials(String name) {
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) {
-      final w = parts.first;
-      return w.length >= 2 ? w.substring(0, 2).toUpperCase() : w.toUpperCase();
-    }
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final photo = business.profilePhoto?.isNotEmpty == true
-        ? business.profilePhoto
-        : business.coverPhoto;
-    final hasPhoto = photo != null && photo.isNotEmpty;
-    final categoryLabel = business.businessCategory.isEmpty
-        ? ''
-        : businessCategoryLabel(context, business.businessCategory);
-    final displayName = business.displayName;
-    final username = business.username.trim();
-    final avatarBg = _avatarColor(displayName);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.border.withValues(alpha: 0.85)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 34,
-                  backgroundColor: avatarBg,
-                  backgroundImage: hasPhoto ? NetworkImage(photo) : null,
-                  child: hasPhoto
-                      ? null
-                      : Text(
-                          _initials(displayName),
-                          style: WaUi.avatarInitial.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 17,
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: displayName,
-                                    style: WaUi.listTitle.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: colors.primaryText,
-                                    ),
-                                  ),
-                                  if (username.isNotEmpty)
-                                    TextSpan(
-                                      text: ' (@$username)',
-                                      style: WaUi.listSubtitle.copyWith(
-                                        color: colors.secondaryText,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 20,
-                            color: colors.mutedText,
-                          ),
-                        ],
-                      ),
-                      if (categoryLabel.isNotEmpty ||
-                          business.distanceKm != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          [
-                            if (categoryLabel.isNotEmpty) categoryLabel,
-                            if (business.distanceKm != null)
-                              '${business.distanceKm!.toStringAsFixed(1)} km',
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: WaUi.caption.copyWith(
-                            color: colors.secondaryText,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Constants.reviewsEnabled
-                                ? (business.reviewCount > 0
-                                    ? Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.star_rounded,
-                                            size: 15,
-                                            color: Color(0xFFF5A623),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Flexible(
-                                            child: Text(
-                                              '${business.avgRating.toStringAsFixed(1)} (${business.reviewCount})',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: WaUi.caption.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                color: colors.primaryText,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : Text(
-                                        'New Store',
-                                        style: WaUi.caption.copyWith(
-                                          color: colors.secondaryText,
-                                        ),
-                                      ))
-                                : const SizedBox.shrink(),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.primaryText,
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                            child: Text(
-                              'Visit',
-                              style: WaUi.label.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: colors.surface,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _ExploreSkeleton extends StatelessWidget {
   final _ExploreTheme colors;

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tapni_app/utils/business_feature_hub.dart';
+import 'package:tapni_app/utils/business_tools.dart';
 import 'package:tapni_app/utils/business_features.dart';
 
 void main() {
@@ -55,14 +55,20 @@ void main() {
       expect(access.isAvailable('rooms'), isTrue);
     });
 
-    test('Feature Hub frequent vs more by type', () {
-      final retailFreq = frequentHubItems('products').map((e) => e.id).toList();
-      final stayFreq = frequentHubItems('stay').map((e) => e.id).toList();
-      expect(retailFreq, contains('orders'));
-      expect(retailFreq, contains('website'));
-      expect(stayFreq, contains('rooms'));
-      expect(moreHubItems('products').map((e) => e.id), contains('rooms'));
-      expect(moreHubItems('products').map((e) => e.id), contains('loyalty'));
+    test('business tools match the business type', () {
+      List<String> ids(String type) => businessToolSections(type)
+          .expand((s) => s.tools)
+          .map((t) => t.id)
+          .toList();
+      expect(ids('restaurant'), containsAll(['catalog', 'hours', 'ordering', 'pos']));
+      expect(ids('services'), containsAll(['catalog', 'schedule', 'calendar']));
+      expect(ids('services'), isNot(contains('ordering')));
+      expect(ids('stay'), contains('calendar'));
+      expect(ids('portfolio'), isNot(contains('loyalty')));
+      for (final type in kBusinessTypes) {
+        expect(ids(type).toSet().length, ids(type).length);
+        expect(ids(type), containsAll(['catalog', 'website', 'details']));
+      }
     });
   });
 }

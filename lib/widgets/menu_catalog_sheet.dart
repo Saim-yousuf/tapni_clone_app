@@ -20,7 +20,6 @@ import 'package:tapni_app/utils/document_file.dart';
 import 'package:tapni_app/utils/money_format.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
-import 'package:tapni_app/widgets/business_completeness_sheet.dart';
 import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'package:tapni_app/widgets/catalog_item_detail_sheet.dart';
 import 'package:tapni_app/widgets/catalog_modifier_library_sheet.dart';
@@ -145,6 +144,12 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
   bool get _isServices => widget.catalogType == 'services';
   bool get _isProducts => widget.catalogType == 'products';
   bool get _isDocuments => widget.catalogType == 'documents';
+  bool get _isStay =>
+      _isProducts &&
+      (widget.provider ?? context.read<ProfileProvider>())
+              .profile
+              .businessType ==
+          'stay';
   bool get _isMenu =>
       !_isDocuments &&
       !_isServices &&
@@ -315,7 +320,7 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
       case 'services':
         return 'Manage Services';
       case 'products':
-        return 'Manage Products';
+        return _isStay ? 'Manage Rooms' : 'Manage Products';
       case 'portfolio':
         return 'Manage Portfolio';
       case 'documents':
@@ -538,7 +543,9 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
       case 'services':
         return 'Organize sections and services customers can book.';
       case 'products':
-        return 'Organize sections and products customers can browse.';
+        return _isStay
+            ? 'Add each room type with its nightly price and room count.'
+            : 'Organize sections and products customers can browse.';
       case 'portfolio':
         return 'Organize sections and work you want to showcase.';
       case 'documents':
@@ -553,7 +560,7 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
       case 'services':
         return 'Add service';
       case 'products':
-        return 'Add product';
+        return _isStay ? 'Add room' : 'Add product';
       case 'portfolio':
         return 'Add portfolio item';
       case 'documents':
@@ -641,8 +648,8 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
                   children: [
                     Text(
                       count == 0
-                          ? 'No modifiers yet'
-                          : '$count modifier${count == 1 ? '' : 's'}',
+                          ? 'No add-ons yet'
+                          : '$count add-on group${count == 1 ? '' : 's'}',
                       style: WaUi.toolsTitleOf(
                         size: 15,
                         weight: FontWeight.w700,
@@ -652,7 +659,11 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
                     const SizedBox(height: 3),
                     Text(
                       count == 0
-                          ? 'Add toppings, sizes, sauces, and more'
+                          ? (_isStay
+                              ? 'Optional: breakfast, extra bed'
+                              : _isMenu
+                                  ? 'Optional: toppings, sauces, extra cheese'
+                                  : 'Optional: gift wrap, extras')
                           : preview,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -696,15 +707,6 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
             color: BarqodyChrome.bodyText,
           ),
         ),
-        if (_isMenu || _isProducts) ...[
-          const SizedBox(height: 18),
-          _sectionHeader(
-            title: 'Modifiers',
-            actionLabel: 'Edit',
-            onAction: _openModifierLibrary,
-          ),
-          _buildModifiersSummaryCard(),
-        ],
         const SizedBox(height: 20),
         if (!_isDocuments)
           _sectionHeader(
@@ -740,7 +742,13 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
                 Text(
                   _isDocuments
                       ? 'Add your first document to get started.'
-                      : 'Create a section, then add your first item.',
+                      : _isServices
+                          ? 'Add your first service to get started.'
+                          : _isMenu
+                              ? 'Add your first dish or drink to get started.'
+                              : _isStay
+                                  ? 'Add your first room type to get started.'
+                                  : 'Add your first item to get started.',
                   textAlign: TextAlign.center,
                   style: WaUi.body.copyWith(
                     fontSize: 13.5,
@@ -776,6 +784,15 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
             (category) =>
                 _categoryAccordionCard(category, grouped[category]!),
           ),
+        if (_isMenu || _isProducts) ...[
+          const SizedBox(height: 18),
+          _sectionHeader(
+            title: 'Add-ons & extras',
+            actionLabel: 'Edit',
+            onAction: _openModifierLibrary,
+          ),
+          _buildModifiersSummaryCard(),
+        ],
       ],
     );
   }
@@ -917,91 +934,128 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
     );
   }
 
+  Future<void> _toggleItemActive(int index) async {
+    final item = _items[index];
+    setState(() => _items[index] = item.copyWith(isActive: !item.isActive));
+    await _persistCatalog();
+  }
+
+  Future<void> _confirmDeleteItem(int index) async {
+    final item = _items[index];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text('Delete ${item.name}?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _items.remove(item));
+    await _persistCatalog();
+  }
+
   Widget _businessItemTile(int index) {
     final item = _items[index];
-    final subtitle = _isDocuments
+    final priceText = _isDocuments
         ? (item.description.isNotEmpty
             ? item.description
             : context.l10n.viewDocument)
-        : (item.hasConfiguration
+        : widget.catalogType == 'portfolio'
+            ? (item.description.isNotEmpty ? item.description : 'Project')
+            : (item.hasConfiguration
             ? (item.startingPrice > 0
                 ? 'From ${formatMoney(item.startingPrice, currency: _currency)}'
                 : 'From Free')
             : (item.displayPrice > 0
                 ? formatMoney(item.displayPrice, currency: _currency)
                 : 'Free'));
+    final subtitle = _isStay
+        ? '$priceText / night \u00b7 ${item.units} room${item.units == 1 ? '' : 's'}'
+        : priceText;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          _itemImage(item, size: 56),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: WaUi.toolsTitleOf(
-                    size: 15,
-                    weight: FontWeight.w700,
-                    color: Colors.black,
+    return InkWell(
+      onTap: () => _editItem(index),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+        child: Row(
+          children: [
+            Opacity(
+              opacity: item.isActive ? 1 : 0.45,
+              child: _itemImage(item, size: 56),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: WaUi.toolsTitleOf(
+                      size: 15,
+                      weight: FontWeight.w700,
+                      color: item.isActive
+                          ? Colors.black
+                          : BarqodyChrome.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.isActive
+                        ? subtitle
+                        : 'Hidden from customers \u00b7 $subtitle',
+                    maxLines: _isDocuments ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: WaUi.body.copyWith(
+                      fontSize: 13,
+                      color: BarqodyChrome.secondaryText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Item options',
+              color: Colors.white,
+              icon: const Icon(
+                Icons.more_vert_rounded,
+                color: BarqodyChrome.secondaryText,
+              ),
+              onSelected: (value) {
+                if (value == 'edit') _editItem(index);
+                if (value == 'toggle') _toggleItemActive(index);
+                if (value == 'delete') _confirmDeleteItem(index);
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(
+                  value: 'toggle',
+                  child: Text(
+                    item.isActive
+                        ? 'Hide from customers'
+                        : 'Show to customers',
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  maxLines: _isDocuments ? 2 : 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: WaUi.body.copyWith(
-                    fontSize: 13,
-                    fontWeight:
-                        _isDocuments ? FontWeight.w400 : FontWeight.w600,
-                    color: _isDocuments
-                        ? BarqodyChrome.secondaryText
-                        : Colors.black87,
-                  ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete', style: TextStyle(color: Colors.red)),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          _circleIconButton(
-            icon: Image.asset(
-              'assets/images/png/edit-icon-1.png',
-              width: 16,
-              height: 16,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) =>
-                  const Icon(Icons.edit_outlined, size: 16, color: Colors.black),
-            ),
-            onTap: () => _editItem(index),
-          ),
-          const SizedBox(width: 8),
-          _circleIconButton(
-            icon: Image.asset(
-              'assets/images/png/trash-bin-icon.png',
-              width: 16,
-              height: 16,
-              fit: BoxFit.contain,
-              color: Colors.white,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.delete_outline,
-                size: 16,
-                color: Colors.white,
-              ),
-            ),
-            bg: const Color(0xFFE53935),
-            borderColor: const Color(0xFFE53935),
-            onTap: () async {
-              setState(() => _items.removeAt(index));
-              await _persistCatalog();
-            },
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1128,7 +1182,11 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
-                        'Add sections in display order (e.g. New Arrivals, Best Sellers).',
+                        _isMenu
+                            ? 'Add sections in display order (e.g. Starters, Mains, Drinks).'
+                            : _isServices
+                                ? 'Add sections in display order (e.g. Hair, Skin, Packages).'
+                                : 'Add sections in display order (e.g. New Arrivals, Best Sellers).',
                         textAlign: TextAlign.center,
                         style: WaUi.body.copyWith(
                           fontSize: 13,
@@ -2123,19 +2181,7 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
   // ---------------------------------------------------------------------
 
   Future<void> _addItem() async {
-    // Full-screen add (menu / service / product / portfolio).
-    if (!widget.isCustomerView) {
-      final ok = await ensureBusinessProfileComplete(context);
-      if (!ok || !mounted) return;
-    }
-    if (!_isDocuments && _catalogCategories.isEmpty) {
-      showAppToast(
-            context,
-            'Add at least one section before adding products.',
-            kind: AppToastKind.info,
-          );
-      return;
-    }
+    // Sections are created in the form; location is only needed to publish.
     final result = await Navigator.push<CatalogItem>(
       context,
       AppPageRoute(
@@ -2204,7 +2250,13 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
             ? (DocumentFileHelper.isPdf(image)
                 ? Icons.picture_as_pdf_outlined
                 : Icons.insert_drive_file_outlined)
-            : Icons.fastfood_outlined,
+            : _isServices
+                ? Icons.design_services_outlined
+                : _isProducts
+                    ? Icons.inventory_2_outlined
+                    : widget.catalogType == 'portfolio'
+                        ? Icons.photo_outlined
+                        : Icons.fastfood_outlined,
         color: BarqodyChrome.secondaryText,
         size: 28,
       ),

@@ -4,12 +4,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:tapni_app/models/catalog_order.dart';
+import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/repository/catalog_repo.dart';
 import 'package:tapni_app/screens/orders/customer_order_chrome.dart';
 import 'package:tapni_app/screens/orders/order_detail_screen.dart';
+import 'package:tapni_app/screens/subscription_screen.dart';
+import 'package:tapni_app/utils/release_features.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
+import 'package:tapni_app/widgets/biz_ui.dart';
 import 'package:tapni_app/widgets/order_ui.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 
@@ -22,10 +27,14 @@ class OrdersListScreen extends StatefulWidget {
   /// When true, no outer [SafeArea] and title bar has no back (suite tab).
   final bool embedded;
 
+  /// A new value reloads the list (the suite bumps it when the tab is opened).
+  final int refreshTick;
+
   const OrdersListScreen({
     super.key,
     required this.isBusinessView,
     this.embedded = false,
+    this.refreshTick = 0,
   });
 
   @override
@@ -43,6 +52,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
 
   _StatusGroup _group = _StatusGroup.all;
   String _search = '';
+  bool _bookingsTab = false;
 
   // Applied advanced filters
   String _catalogType = ''; // menu|products|services|'' ; stay/appt use bookingKind
@@ -56,8 +66,23 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
   @override
   void initState() {
     super.initState();
+    final type = context.read<ProfileProvider>().profile.businessType;
+    _bookingsTab =
+        widget.isBusinessView && (type == 'services' || type == 'stay');
     _load();
   }
+
+  @override
+  void didUpdateWidget(OrdersListScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) _load();
+  }
+
+  static bool _isBooking(CatalogOrder o) => o.isAppointment || o.isStay;
+
+  List<CatalogOrder> get _visibleOrders => widget.isBusinessView
+      ? _orders.where((o) => _isBooking(o) == _bookingsTab).toList()
+      : _orders;
 
   @override
   void dispose() {
@@ -115,6 +140,19 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
         return o.status == OrderStatus.cancelled ||
             o.status == OrderStatus.noShow;
     }
+  }
+
+  /// The server refuses business orders without an active plan.
+  bool get _planInactive =>
+      widget.isBusinessView &&
+      ReleaseFeatures.canUseBusinessPro &&
+      !context.read<ProfileProvider>().isProUser;
+
+  Future<void> _openPlans() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => SubscriptionScreen()),
+    );
+    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -200,6 +238,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
       builder: (ctx) => _OrdersFiltersSheet(
+        showTypes: !widget.isBusinessView,
         initial: _OrdersFilterDraft(
           catalogType: _catalogType,
           stayOnly: _stayOnly,
@@ -294,6 +333,9 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
       case OrderStatus.pending:
         return 'Pending';
       case OrderStatus.confirmed:
+        if (order.isAppointment || order.isStay || order.isTable) {
+          return 'Confirmed';
+        }
         return 'Preparing';
       case OrderStatus.outForDelivery:
         return order.isDelivery ? 'On the way' : 'Ready';
@@ -307,6 +349,15 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
   }
 
   String _emptyTitle() {
+    if (widget.isBusinessView) {
+      final noun = _bookingsTab ? 'bookings' : 'orders';
+      return switch (_group) {
+        _StatusGroup.all => 'No $noun yet',
+        _StatusGroup.active => 'No active $noun',
+        _StatusGroup.completed => 'No completed $noun',
+        _StatusGroup.cancelled => 'No cancelled $noun',
+      };
+    }
     switch (_group) {
       case _StatusGroup.all:
         return 'No orders or bookings yet';
@@ -330,6 +381,17 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
       ),
     );
     _load();
+  }
+
+  String _segmentLabel(String label, bool bookings) {
+    final open = _orders
+        .where(
+          (o) =>
+              _isBooking(o) == bookings &&
+              (o.status == OrderStatus.held || o.status == OrderStatus.pending),
+        )
+        .length;
+    return open == 0 ? label : '$label ($open new)';
   }
 
   @override
@@ -417,6 +479,23 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
             ],
           ),
         ),
+        if (widget.isBusinessView)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              OrderUi.sidePad,
+              0,
+              OrderUi.sidePad,
+              10,
+            ),
+            child: BizSegment(
+              labels: [
+                _segmentLabel('Orders', false),
+                _segmentLabel('Bookings', true),
+              ],
+              index: _bookingsTab ? 1 : 0,
+              onChanged: (i) => setState(() => _bookingsTab = i == 1),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: OrderUi.sidePad),
           child: _StatusGroupTabs(
@@ -426,7 +505,6 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
               setState(() => _group = g);
               _load();
             },
-            opsLabels: true,
           ),
         ),
         if (_hasAdvancedFilters)
@@ -471,9 +549,26 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
                       ),
                     ],
                   )
+                : _failed && _planInactive
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          const OrderEmptyState(
+                            title: 'Your Business plan is not active',
+                            subtitle:
+                                'Renew your plan to see and manage customer orders and bookings.',
+                          ),
+                          Center(
+                            child: TextButton(
+                              onPressed: _openPlans,
+                              child: const Text('View plans'),
+                            ),
+                          ),
+                        ],
+                      )
                 : _failed
                     ? OrderErrorState(onRetry: _load)
-                    : _orders.isEmpty
+                    : _visibleOrders.isEmpty
                         ? ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
@@ -493,11 +588,11 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
                               OrderUi.sidePad,
                               28,
                             ),
-                            itemCount: _orders.length,
+                            itemCount: _visibleOrders.length,
                             separatorBuilder: (context, index) =>
                                 const SizedBox(height: 10),
                             itemBuilder: (context, index) {
-                              final order = _orders[index];
+                              final order = _visibleOrders[index];
                               if (!widget.isBusinessView) {
                                 return CxOrderListCard(
                                   order: order,
@@ -653,12 +748,10 @@ class _StatusGroupTabs extends StatelessWidget {
   const _StatusGroupTabs({
     required this.group,
     required this.onChanged,
-    this.opsLabels = false,
   });
 
   final _StatusGroup group;
   final ValueChanged<_StatusGroup> onChanged;
-  final bool opsLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -666,11 +759,11 @@ class _StatusGroupTabs extends StatelessWidget {
       (_StatusGroup.all, 'All'),
       (
         _StatusGroup.active,
-        opsLabels ? 'Preparing' : 'Active',
+        'Active',
       ),
       (
         _StatusGroup.completed,
-        opsLabels ? 'Delivered' : 'Completed',
+        'Done',
       ),
       (_StatusGroup.cancelled, 'Cancelled'),
     ];
@@ -716,9 +809,13 @@ class _StatusGroupTabs extends StatelessWidget {
 }
 
 class _OrdersFiltersSheet extends StatefulWidget {
-  const _OrdersFiltersSheet({required this.initial});
+  const _OrdersFiltersSheet({
+    required this.initial,
+    required this.showTypes,
+  });
 
   final _OrdersFilterDraft initial;
+  final bool showTypes;
 
   @override
   State<_OrdersFiltersSheet> createState() => _OrdersFiltersSheetState();
@@ -811,6 +908,7 @@ class _OrdersFiltersSheetState extends State<_OrdersFiltersSheet> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
                 children: [
+                  if (widget.showTypes)
                   _SheetSection(
                     title: 'Business type',
                     child: Wrap(

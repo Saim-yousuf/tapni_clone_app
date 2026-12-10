@@ -8,6 +8,7 @@ class BookableResource {
   final String refUserName;
   final String refUserPhoto;
   final bool isActive;
+  final bool fromCatalog;
 
   const BookableResource({
     required this.id,
@@ -19,6 +20,7 @@ class BookableResource {
     this.refUserName = '',
     this.refUserPhoto = '',
     this.isActive = true,
+    this.fromCatalog = false,
   });
 
   factory BookableResource.fromJson(Map<String, dynamic> json) {
@@ -32,6 +34,8 @@ class BookableResource {
       refUserName: json['refUserName']?.toString() ?? '',
       refUserPhoto: json['refUserPhoto']?.toString() ?? '',
       isActive: json['isActive'] as bool? ?? true,
+      fromCatalog: json['meta'] is Map &&
+          (json['meta']['catalogItemId']?.toString() ?? '').isNotEmpty,
     );
   }
 }

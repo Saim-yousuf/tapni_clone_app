@@ -76,7 +76,27 @@ class LinkPlatformIcon extends StatelessWidget {
     );
   }
 
+  Widget _businessIcon() {
+    final type = (link.catalogType ?? '').trim().toLowerCase();
+    final icon = switch (type) {
+      'menu' => Icons.restaurant_menu_rounded,
+      'products' => Icons.shopping_bag_rounded,
+      'services' => Icons.event_available_rounded,
+      'portfolio' => Icons.photo_library_rounded,
+      _ => Icons.language_rounded,
+    };
+    return ColoredBox(
+      color: const Color(0xFFF1F5F9),
+      child: Center(
+        child: Icon(icon, size: size * 0.42, color: const Color(0xFF0F172A)),
+      ),
+    );
+  }
+
   Widget _assetFallback() {
+    if (link.isCatalogLink || link.isBusinessWebsiteLink) {
+      return _businessIcon();
+    }
     if (fit == BoxFit.cover) {
       return _edgeFill(
         Image.asset(

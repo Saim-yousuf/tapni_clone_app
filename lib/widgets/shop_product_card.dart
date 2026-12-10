@@ -30,6 +30,8 @@ class ShopProductCard extends StatelessWidget {
   final String badgeLabel;
   final VoidCallback onTap;
   final bool isDark;
+  final double? originalPrice;
+  final double? distanceKm;
 
   const ShopProductCard({
     super.key,
@@ -43,6 +45,8 @@ class ShopProductCard extends StatelessWidget {
     this.badgeLabel = 'Shop Product',
     required this.onTap,
     this.isDark = false,
+    this.originalPrice,
+    this.distanceKm,
   });
 
   /// Approximate card height for a given width (grid / skeleton).
@@ -237,17 +241,45 @@ class ShopProductCard extends StatelessWidget {
                     ],
                     Divider(height: 1, thickness: 1, color: dividerColor),
                     const SizedBox(height: 6),
-                    Text(
-                      formatPrice(price, currency: currency),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: priceOrange,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            formatPrice(price, currency: currency),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: priceOrange,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                        ),
+                        if ((originalPrice ?? 0) > price) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              formatPrice(originalPrice!, currency: currency),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: sellerColor,
+                                fontSize: 11,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
+                    if (distanceKm != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        '${distanceKm!.toStringAsFixed(1)} km away',
+                        style: TextStyle(color: sellerColor, fontSize: 10),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -197,6 +197,7 @@ class _BusinessWebsiteSetupScreenState
     }
 
     final catalog = filtered ?? parsed;
+    _putOwnCategoryFirst(catalog);
     // Resolve skips before first paint so progress never flashes 3 steps.
     final defaults = _resolveKnownBusinessTypeDefaults(catalog);
     final noTemplates = (catalog?.templates.isEmpty ?? true);
@@ -230,6 +231,31 @@ class _BusinessWebsiteSetupScreenState
       _template = null;
       _loading = false;
     });
+  }
+
+  /// The owner's signup category leads the list instead of being searched for.
+  void _putOwnCategoryFirst(BusinessWebsiteCatalog? catalog) {
+    const keywords = {
+      'Beauty & Salon': 'beauty',
+      'Health': 'health',
+      'Education': 'education',
+      'Entertainment': 'entertainment',
+      'Technology': 'professional',
+      'Finance': 'professional',
+      'Creative & Portfolio': 'professional',
+      'Hotel & Guest House': 'hospitality',
+      'Retail': 'retail',
+      'Food & Beverage': 'food',
+    };
+    final own = context.read<ProfileProvider>().profile.businessCategory;
+    final keyword = keywords[(own ?? '').trim()];
+    if (catalog == null || keyword == null) return;
+    final index = catalog.categories
+        .indexWhere((c) => c.name.toLowerCase().contains(keyword));
+    if (index > 0) {
+      final match = catalog.categories.removeAt(index);
+      catalog.categories.insert(0, match);
+    }
   }
 
   /// Auto-pick category / niche when unambiguous. Null = show step 0.
@@ -333,7 +359,7 @@ class _BusinessWebsiteSetupScreenState
         return 'Create $_typeLabel';
       case 1:
         // Website pack niche — not User.businessType re-selection.
-        return _resolvedBusinessType.isNotEmpty ? 'Choose niche' : 'Business type';
+        return _resolvedBusinessType.isNotEmpty ? 'Your business' : 'Business type';
       case 2:
         return 'Choose style';
       default:
@@ -494,7 +520,9 @@ class _BusinessWebsiteSetupScreenState
   }
 
   Future<void> _confirmStyleAndContinue() async {
-    if (_creating || _blockTemplateSelect || _template == null) return;
+    if (_creating || _blockTemplateSelect) return;
+    _template ??= _templatesForSelection.firstOrNull;
+    if (_template == null) return;
     HapticFeedback.selectionClick();
     await _goNextStep();
   }
@@ -520,7 +548,7 @@ class _BusinessWebsiteSetupScreenState
           ? BwBottomCta(
               label: 'Use Template',
               loading: _creating,
-              onPressed: _template == null ? null : _confirmStyleAndContinue,
+              onPressed: _confirmStyleAndContinue,
             )
           : null,
       body: _loading || _creating
@@ -627,7 +655,7 @@ class _BusinessWebsiteSetupScreenState
           index: 0,
           child: Text(
             known
-                ? 'Pick a niche for your templates'
+                ? 'What do you run?'
                 : 'What type of business is this?',
             style: WaUi.toolsTitleOf(
               size: 26,
@@ -707,7 +735,7 @@ class _BusinessWebsiteSetupScreenState
         AppAppear(
           index: 1,
           child: Text(
-            'Pick a ${_typeLabel.toLowerCase()} template.',
+            'Choose how your website looks.',
             style: const TextStyle(
               fontSize: 15,
               color: AuthUi.textSecondary,
@@ -743,7 +771,8 @@ class _BusinessWebsiteSetupScreenState
                 ),
                 child: _TemplateCard(
                   template: templates[i],
-                  selected: _template?.id == templates[i].id,
+                  selected:
+                      (_template?.id ?? templates.first.id) == templates[i].id,
                   onSelect: () {
                     if (_creating || _blockTemplateSelect) return;
                     HapticFeedback.selectionClick();

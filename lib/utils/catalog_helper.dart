@@ -1,6 +1,7 @@
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/models/catalog_item.dart';
 import 'package:tapni_app/models/catalog_order.dart';
+import 'package:tapni_app/models/social_link.dart';
 
 /// Treat empty / menu / catalog as the same family for profile tiles.
 bool catalogTypesMatch(String? a, String? b) {
@@ -10,6 +11,27 @@ bool catalogTypesMatch(String? a, String? b) {
   if (left == right) return true;
   const menuish = {'', 'menu', 'catalog'};
   return menuish.contains(left) && menuish.contains(right);
+}
+
+SocialLink? resolveCatalogInventoryLink({
+  required List<SocialLink> links,
+  required String catalogType,
+  String catalogLinkId = '',
+}) {
+  SocialLink? byId;
+  SocialLink? byType;
+  for (final link in links) {
+    if (!link.isCatalogLink) continue;
+    if (!catalogTypesMatch(link.catalogType, catalogType)) continue;
+    if (catalogLinkId.isNotEmpty && link.id == catalogLinkId) byId = link;
+    if ((link.catalogItems?.length ?? 0) >
+        (byType?.catalogItems?.length ?? -1)) {
+      byType = link;
+    }
+  }
+  if (byId == null) return byType;
+  final typeCount = byType?.catalogItems?.length ?? 0;
+  return typeCount > (byId.catalogItems?.length ?? 0) ? byType : byId;
 }
 
 class CatalogHelper {

@@ -35,6 +35,7 @@ import 'package:tapni_app/models/business_website/business_website_models.dart';
 
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:tapni_app/repository/business_website_repo.dart';
 
 class ProfileScreen extends StatefulWidget {
   /// Incremented by [MainShell] when My Card is opened so the sheet enter
@@ -773,7 +774,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                               horizontal: padH,
                                                             ),
                                                             child:
-                                                                ProfileEmptyState(
+                                                                (profileProvider.profile.businessType ?? '')
+                                                                        .isNotEmpty
+                                                                    ? const SizedBox.shrink()
+                                                                    : ProfileEmptyState(
                                                               icon: Icons
                                                                   .add_link_rounded,
                                                               title: context
@@ -1194,7 +1198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     decoration: InputDecoration(
                       filled: true,
                       fillColor: const Color(0xFFF5F5F5),
-                      hintText: 'Enter your name or business name',
+                      hintText: 'Your name or business name',
                       hintStyle: WaUi.body.copyWith(
                         fontSize: 15,
                         fontWeight: FontWeight.w400,
@@ -1607,6 +1611,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
           return;
         }
         if (link.isBusinessWebsiteLink || link.isCatalogLink) {
+          // An unpublished site is a 404 for its own owner too: open its settings.
+          final repo = BusinessWebsiteRepo();
+          final res = await repo.getMine(
+            websiteType: websiteTypeFromCatalogType(
+              link.catalogType?.isNotEmpty == true ? link.catalogType : 'menu',
+            ),
+          );
+          if (!context.mounted) return;
+          final site = res.success ? repo.parseWebsite(res.data) : null;
+          if (site != null && !site.isPublished) {
+            showAppToast(
+              context,
+              'Publish your website so customers can see it.',
+              kind: AppToastKind.info,
+            );
+            await Navigator.of(context).push(
+              AppPageRoute(
+                builder: (_) =>
+                    BusinessWebsiteSettingsScreen(initialWebsite: site),
+              ),
+            );
+            return;
+          }
           final p = profileProvider.profile;
           await Launcher.openLink(
             link,

@@ -146,6 +146,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return double.parse((_subtotal - _totalAmount).toStringAsFixed(2));
   }
 
+  String get _currency {
+    final plans =
+        Provider.of<SubscriptionProvider>(context, listen: false).plans;
+    return plans.isEmpty || plans.first.currency.isEmpty
+        ? 'SAR'
+        : plans.first.currency;
+  }
+
   double? _planPriceFromApi() {
     final plans =
         Provider.of<SubscriptionProvider>(context, listen: false).plans;
@@ -192,7 +200,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               (_isYearlySelected ? 'Yearly Plan' : 'Monthly Plan'),
           planLabel: _planLabel,
           amount: sub?.amount != null && sub!.amount > 0 ? sub.amount : amount,
-          currency: sub?.currency.isNotEmpty == true ? sub!.currency : 'SAR',
+          currency: sub?.currency.isNotEmpty == true ? sub!.currency : _currency,
           transactionId: () {
             final pub = sub?.publicPaymentRef.trim() ?? '';
             if (pub.isNotEmpty) return pub;
@@ -437,6 +445,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         return '📚';
       case 'Finance':
         return '💰';
+      case 'Beauty & Salon':
+        return '💇';
+      case 'Hotel & Guest House':
+        return '🏨';
+      case 'Creative & Portfolio':
+        return '🎨';
       case 'Real Estate':
         return '🏠';
       case 'Food & Beverage':
@@ -579,7 +593,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                   text: TextSpan(
                                     children: [
                                       TextSpan(
-                                        text: 'SAR ${_money(price)}',
+                                        text: '$_currency ${_money(price)}',
                                         style: WaUi.toolsTitleOf(
                                           size: 28,
                                           weight: FontWeight.w700,
@@ -615,6 +629,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       ),
                       const SizedBox(height: 20),
                       const _FeatureRow(label: 'Professional business profile'),
+                      const SizedBox(height: 12),
+                      const _FeatureRow(label: 'Website, menu & online orders'),
                       const SizedBox(height: 12),
                       const _FeatureRow(label: 'Customer Rewards'),
                       const SizedBox(height: 12),
@@ -726,7 +742,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         ),
                       ),
                       Text(
-                        'Sar ${_money(total)}',
+                        '$_currency ${_money(total)}',
                         style: WaUi.bodyMedium.copyWith(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -770,12 +786,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 const SizedBox(height: 28),
                 _PriceRow(
                   label: 'Subtotal',
-                  value: 'SAR ${_money(subtotal)}',
+                  value: '$_currency ${_money(subtotal)}',
                 ),
                 const SizedBox(height: 12),
                 _PriceRow(
                   label: 'Discount',
-                  value: 'SAR ${_money(discount)}',
+                  value: '$_currency ${_money(discount)}',
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 14),
@@ -783,7 +799,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 ),
                 _PriceRow(
                   label: 'Total amount',
-                  value: 'Sar ${_money(total)}',
+                  value: '$_currency ${_money(total)}',
                   boldValue: true,
                 ),
               ],
@@ -800,7 +816,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           child: PillButton(
             label: provider.isLoading
                 ? '…'
-                : 'Pay SAR ${_money(total)}',
+                : 'Pay $_currency ${_money(total)}',
             enabled: !provider.isLoading,
             onPressed: _pay,
           ),

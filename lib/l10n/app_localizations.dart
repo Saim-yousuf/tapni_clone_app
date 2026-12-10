@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @editProfileSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Change your name, photo, and bio'**
+  /// **'Your personal card: name, photo and bio'**
   String get editProfileSubtitle;
 
   /// No description provided for @username.
@@ -3296,7 +3296,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeBack.
   ///
   /// In en, this message translates to:
-  /// **'Welcome Back'**
+  /// **'Welcome'**
   String get welcomeBack;
 
   /// No description provided for @welcomeToAccountCenter.

@@ -852,6 +852,7 @@ class ProfileProvider extends ChangeNotifier {
     required String businessAddress,
     required String city,
     required String area,
+    String? businessType,
     required BuildContext context,
   }) async {
     _isLoading = true;
@@ -859,7 +860,7 @@ class ProfileProvider extends ChangeNotifier {
     CustomDialog.loadingDialog(context);
 
     final resolvedType = resolvePersistedBusinessType(
-      businessType: _profile.businessType,
+      businessType: businessType ?? _profile.businessType,
       businessCategory: businessCategory,
     );
     final updated = _profile.copyWith(
@@ -1348,7 +1349,7 @@ class ProfileProvider extends ChangeNotifier {
         : (websiteType == 'service'
             ? 'Services'
             : websiteType == 'products'
-                ? 'Products'
+                ? (_profile.businessType == 'stay' ? 'Rooms' : 'Products')
                 : websiteType == 'portfolio'
                     ? 'Portfolio'
                     : 'Menu');

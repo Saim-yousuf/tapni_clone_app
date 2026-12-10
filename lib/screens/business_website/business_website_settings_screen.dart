@@ -4,10 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/models/business_website/business_website_models.dart';
 import 'package:tapni_app/models/link_template.dart';
-import 'package:tapni_app/models/service_schedule.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/repository/business_website_repo.dart';
-import 'package:tapni_app/models/social_link.dart';
 import 'package:tapni_app/screens/business_website/business_presence_ui.dart';
 import 'package:tapni_app/screens/business_website/business_website_customize_screen.dart';
 import 'package:tapni_app/screens/business_website/business_website_hours_screen.dart';
@@ -16,15 +14,17 @@ import 'package:tapni_app/screens/business_website/business_website_setup_guide_
 import 'package:tapni_app/screens/business_website/business_website_setup_screen.dart'
     show catalogTypeFromWebsiteType;
 import 'package:tapni_app/screens/business_website/business_website_webview_screen.dart';
-import 'package:tapni_app/screens/orders/orders_list_screen.dart';
+import 'package:tapni_app/screens/business_website/booking_schedule_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
-import 'package:tapni_app/utils/catalog_helper.dart' show catalogTypesMatch;
+import 'package:tapni_app/utils/catalog_helper.dart'
+    show catalogTypesMatch, resolveCatalogInventoryLink;
 import 'package:tapni_app/widgets/auth_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/menu_catalog_sheet.dart';
-import 'package:tapni_app/widgets/service_booking_schedule_editor.dart';
+import 'package:tapni_app/widgets/biz_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:tapni_app/widgets/business_completeness_sheet.dart';
 
 // ignore_for_file: deprecated_member_use
 
@@ -32,11 +32,13 @@ import 'package:tapni_app/widgets/app_toast.dart';
 class BusinessWebsiteSettingsScreen extends StatefulWidget {
   final BusinessWebsite? initialWebsite;
   final LinkTemplate? linkTemplate;
+  final int initialTab;
 
   const BusinessWebsiteSettingsScreen({
     super.key,
     this.initialWebsite,
     this.linkTemplate,
+    this.initialTab = 0,
   });
 
   @override
@@ -55,15 +57,17 @@ class _BusinessWebsiteSettingsScreenState
 
   bool _loading = true;
   bool _togglingStatus = false;
-  bool _savingSchedule = false;
   String? _error;
   int _menuReloadToken = 0;
-  ServiceSchedule _bookingSchedule = const ServiceSchedule();
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTab,
+    );
     _website = widget.initialWebsite;
     _loadAll();
   }
@@ -111,73 +115,9 @@ class _BusinessWebsiteSettingsScreenState
       _website = website;
       _catalog =
           catalogRes.success ? _repo.parseCatalog(catalogRes.data) : null;
-      _bookingSchedule = _scheduleFromCatalogLink(website);
       _loading = false;
       _menuReloadToken++;
     });
-  }
-
-  ServiceSchedule _scheduleFromCatalogLink(BusinessWebsite website) {
-    final provider = Provider.of<ProfileProvider>(context, listen: false);
-    final linked = _resolveCatalogInventoryLink(
-      links: provider.profile.socialLinks,
-      catalogType: catalogTypeFromWebsiteType(website.websiteType),
-      catalogLinkId: website.catalogLinkId,
-    );
-    var schedule = linked?.serviceSchedule ?? const ServiceSchedule();
-    final tpl = (widget.linkTemplate?.label ?? '').toLowerCase();
-    final preferCatering =
-        tpl.contains('cater') || schedule.hasMealWindows;
-    if (preferCatering && !schedule.hasMealWindows) {
-      schedule = schedule.copyWith(
-        namedSlots: ServiceSchedule.defaultCateringSlots,
-      );
-    }
-    return schedule;
-  }
-
-  Future<void> _saveBookingSchedule() async {
-    final website = _website;
-    if (website == null || _savingSchedule) return;
-    final provider = Provider.of<ProfileProvider>(context, listen: false);
-    final linked = _resolveCatalogInventoryLink(
-      links: provider.profile.socialLinks,
-      catalogType: catalogTypeFromWebsiteType(website.websiteType),
-      catalogLinkId: website.catalogLinkId,
-    );
-    if (linked == null) {
-      showAppToast(
-        context,
-        'Add packages first, then save booking schedule.',
-        kind: AppToastKind.warning,
-      );
-      return;
-    }
-    setState(() => _savingSchedule = true);
-    final updated = linked.copyWith(serviceSchedule: _bookingSchedule);
-    final links = List<SocialLink>.from(provider.profile.socialLinks);
-    final idx = links.indexWhere((l) => l.id == linked.id);
-    if (idx < 0) {
-      setState(() => _savingSchedule = false);
-      return;
-    }
-    links[idx] = updated;
-    final res = await provider.updateLinks(links: links, context: context);
-    if (!mounted) return;
-    setState(() => _savingSchedule = false);
-    if (!res.success) {
-      showAppToast(
-        context,
-        res.message ?? 'Could not save schedule',
-        kind: AppToastKind.error,
-      );
-      return;
-    }
-    showAppToast(
-      context,
-      'Booking schedule saved',
-      kind: AppToastKind.success,
-    );
   }
 
   Future<void> _syncProfileLink(BusinessWebsite website) async {
@@ -198,7 +138,7 @@ class _BusinessWebsiteSettingsScreenState
       case 'service':
         return _isCateringSite ? 'Your packages' : 'Your services';
       case 'products':
-        return 'Your products';
+        return _isStaySite ? 'Your rooms' : 'Your products';
       case 'portfolio':
         return 'Your portfolio';
       case 'menu':
@@ -212,7 +152,7 @@ class _BusinessWebsiteSettingsScreenState
       case 'service':
         return _isCateringSite ? 'Packages' : 'Services';
       case 'products':
-        return 'Products';
+        return _isStaySite ? 'Rooms' : 'Products';
       case 'portfolio':
         return 'Portfolio';
       case 'menu':
@@ -226,7 +166,7 @@ class _BusinessWebsiteSettingsScreenState
       case 'service':
         return _isCateringSite ? 'Packages' : 'Services';
       case 'products':
-        return 'Products';
+        return _isStaySite ? 'Rooms' : 'Products';
       case 'portfolio':
         return 'Portfolio';
       case 'menu':
@@ -242,7 +182,7 @@ class _BusinessWebsiteSettingsScreenState
       case 'service':
         return _isCateringSite ? 'packages' : 'services';
       case 'products':
-        return 'products';
+        return _isStaySite ? 'rooms' : 'products';
       case 'portfolio':
         return 'portfolio';
       case 'menu':
@@ -251,52 +191,12 @@ class _BusinessWebsiteSettingsScreenState
     }
   }
 
-  /// Same rules as website render: inventory for this catalog type only.
-  /// Never borrow menu/products/services items for another type.
-  SocialLink? _resolveCatalogInventoryLink({
-    required List<SocialLink> links,
-    required String catalogType,
-    String catalogLinkId = '',
-  }) {
-    SocialLink? bestOf(Iterable<SocialLink> candidates) {
-      SocialLink? best;
-      for (final link in candidates) {
-        if (!link.isCatalogLink) continue;
-        if (!catalogTypesMatch(link.catalogType, catalogType)) continue;
-        final count = link.catalogItems?.length ?? 0;
-        final bestCount = best?.catalogItems?.length ?? -1;
-        if (best == null || count > bestCount) best = link;
-      }
-      return best;
-    }
-
-    SocialLink? byId;
-    if (catalogLinkId.isNotEmpty) {
-      for (final link in links) {
-        if (link.id == catalogLinkId &&
-            link.isCatalogLink &&
-            catalogTypesMatch(link.catalogType, catalogType)) {
-          byId = link;
-          break;
-        }
-      }
-    }
-
-    final byType = bestOf(links);
-
-    final byIdCount = byId?.catalogItems?.length ?? 0;
-    final byTypeCount = byType?.catalogItems?.length ?? 0;
-    if (byType != null && byTypeCount > byIdCount) return byType;
-    if (byId != null) return byId;
-    return byType;
-  }
-
   Future<void> _rebindCatalogAfterSave() async {
     final website = _website;
     if (website == null || !mounted) return;
     final provider = Provider.of<ProfileProvider>(context, listen: false);
     final catalogType = catalogTypeFromWebsiteType(website.websiteType);
-    final linked = _resolveCatalogInventoryLink(
+    final linked = resolveCatalogInventoryLink(
       links: provider.profile.socialLinks,
       catalogType: catalogType,
       catalogLinkId: website.catalogLinkId,
@@ -450,28 +350,32 @@ class _BusinessWebsiteSettingsScreenState
     return t == 'service' || t == 'services';
   }
 
-  /// Catering / package wording when meal windows or catering template.
   bool get _isCateringSite {
     if (!_isServiceSite) return false;
-    final tpl = (widget.linkTemplate?.label ?? '').toLowerCase();
-    if (tpl.contains('cater')) return true;
-    final provider = Provider.of<ProfileProvider>(context, listen: false);
     final website = _website ?? widget.initialWebsite;
-    if (website == null) return tpl.contains('cater');
-    final linked = _resolveCatalogInventoryLink(
-      links: provider.profile.socialLinks,
-      catalogType: catalogTypeFromWebsiteType(website.websiteType),
-      catalogLinkId: website.catalogLinkId,
+    final label = (widget.linkTemplate?.label ?? '').toLowerCase();
+    if (label.contains('cater')) return true;
+    return website != null && isCateringWebsite(website);
+  }
+
+  bool get _isStaySite =>
+      _website?.websiteType == 'products' &&
+      context.read<ProfileProvider>().profile.businessType == 'stay';
+
+  Future<void> _openSchedule() async {
+    final website = _website;
+    if (website == null) return;
+    await Navigator.of(context).push(
+      AppPageRoute(builder: (_) => BookingScheduleScreen(website: website)),
     );
-    return linked?.serviceSchedule?.hasMealWindows == true ||
-        tpl.contains('cater');
+    if (mounted) setState(() => _menuReloadToken++);
   }
 
   int _activeMenuItemCount() {
     final website = _website;
     if (website == null || !mounted) return 0;
     final provider = Provider.of<ProfileProvider>(context, listen: false);
-    final linked = _resolveCatalogInventoryLink(
+    final linked = resolveCatalogInventoryLink(
       links: provider.profile.socialLinks,
       catalogType: catalogTypeFromWebsiteType(website.websiteType),
       catalogLinkId: website.catalogLinkId,
@@ -492,6 +396,8 @@ class _BusinessWebsiteSettingsScreenState
       );
       return;
     }
+    if (published && !await ensureBusinessProfileComplete(context)) return;
+    if (!mounted) return;
     setState(() => _togglingStatus = true);
     final res = await _repo.updateWebsite(
       {'status': published ? 'published' : 'unpublished'},
@@ -513,6 +419,89 @@ class _BusinessWebsiteSettingsScreenState
       setState(() => _website = website);
       await _syncProfileLink(website);
     }
+    if (!mounted) return;
+    showAppToast(
+      context,
+      published
+          ? 'Your website is live. Share the link with customers.'
+          : 'Your website is now hidden from customers.',
+      kind: AppToastKind.success,
+    );
+  }
+
+  static const _timezones = [
+    'Asia/Karachi',
+    'Asia/Kolkata',
+    'Asia/Dhaka',
+    'Asia/Dubai',
+    'Asia/Riyadh',
+    'Asia/Qatar',
+    'Asia/Kuwait',
+    'Asia/Bahrain',
+    'Asia/Muscat',
+    'Asia/Kabul',
+    'Asia/Tehran',
+    'Asia/Kuala_Lumpur',
+    'Asia/Singapore',
+    'Asia/Jakarta',
+    'Asia/Shanghai',
+    'Asia/Tokyo',
+    'Australia/Sydney',
+    'Europe/Istanbul',
+    'Europe/London',
+    'Europe/Paris',
+    'Europe/Berlin',
+    'Europe/Moscow',
+    'Africa/Cairo',
+    'Africa/Lagos',
+    'Africa/Johannesburg',
+    'America/New_York',
+    'America/Chicago',
+    'America/Los_Angeles',
+    'America/Toronto',
+    'America/Sao_Paulo',
+  ];
+
+  Future<void> _pickTimezone() async {
+    final website = _website;
+    if (website == null) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          children: [
+            for (final zone in _timezones)
+              ListTile(
+                title: Text(zone.replaceAll('_', ' ')),
+                trailing: zone == website.ordering.timezone
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => Navigator.pop(sheet, zone),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == website.ordering.timezone) return;
+    final next = website.ordering.copyWith(timezone: picked);
+    final res = await _repo.updateWebsite(
+      {'ordering': next.toJson()},
+      websiteId: website.id,
+      websiteType: website.websiteType,
+    );
+    if (!mounted) return;
+    if (!res.success) {
+      showAppToast(
+        context,
+        res.message ?? 'Could not save timezone',
+        kind: AppToastKind.error,
+      );
+      return;
+    }
+    final updated = _repo.parseWebsite(res.data);
+    setState(() {
+      _website = updated ?? website.copyWith(ordering: next);
+    });
   }
 
   Future<void> _setOrdersPaused(bool paused) async {
@@ -563,14 +552,6 @@ class _BusinessWebsiteSettingsScreenState
     if (result != null && mounted) {
       setState(() => _website = result);
     }
-  }
-
-  void _openOrdersInbox() {
-    Navigator.of(context).push(
-      AppPageRoute(
-        builder: (_) => const OrdersListScreen(isBusinessView: true),
-      ),
-    );
   }
 
   Future<void> _deleteWebsite() async {
@@ -856,13 +837,13 @@ class _BusinessWebsiteSettingsScreenState
     if (website == null) return const SizedBox.shrink();
     final provider = Provider.of<ProfileProvider>(context, listen: false);
     final catalogType = catalogTypeFromWebsiteType(website.websiteType);
-    final existing = _resolveCatalogInventoryLink(
+    final existing = resolveCatalogInventoryLink(
       links: provider.profile.socialLinks,
       catalogType: catalogType,
       catalogLinkId: website.catalogLinkId,
     );
 
-    return MenuCatalogSheet(
+    final sheet = MenuCatalogSheet(
       key: ValueKey('menu-tab-$_menuReloadToken-${existing?.id ?? 'new'}'),
       catalogLabel: _catalogLabel,
       catalogType: catalogType,
@@ -873,6 +854,37 @@ class _BusinessWebsiteSettingsScreenState
       onSaved: () {
         _rebindCatalogAfterSave();
       },
+    );
+    if (website.isPublished) return sheet;
+    return Column(
+      children: [
+        _draftBanner(),
+        Expanded(child: sheet),
+      ],
+    );
+  }
+
+  Widget _draftBanner() {
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFFFFF6E5),
+      padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Not live yet. Customers cannot see this website.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF7A4B00)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.black),
+            onPressed: _togglingStatus ? null : () => _setPublished(true),
+            child: const Text('Publish'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -886,374 +898,208 @@ class _BusinessWebsiteSettingsScreenState
 
   Widget _buildSettingsTab() {
     final w = _website!;
-    final isPublic = w.isPublished;
+    final bookings = _isServiceSite || _isStaySite;
+    final paused = w.ordering.ordersPaused;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      children: [
-        Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            onTap: _openSetupGuide,
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: BwUi.cardBorder),
+    Widget pauseRow(String title) => BizRow(
+          icon: Icons.pause_circle_outline_rounded,
+          title: title,
+          subtitle: paused
+              ? 'Customers can browse but not order or book'
+              : 'Currently accepting',
+          trailing: Switch.adaptive(
+            value: paused,
+            activeTrackColor: Colors.black,
+            onChanged: _setOrdersPaused,
+          ),
+        );
+
+    Widget timezoneRow() => BizRow(
+          icon: Icons.public_rounded,
+          title: 'Time zone',
+          subtitle: w.ordering.timezone.replaceAll('_', ' '),
+          onTap: _pickTimezone,
+        );
+
+    return ColoredBox(
+      color: BizUi.pageBg,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          _statusCard(w),
+          const BizSectionTitle('Design'),
+          BizGroup(
+            children: [
+              BizRow(
+                icon: Icons.dashboard_customize_outlined,
+                title: 'Template',
+                subtitle: w.templateName ?? 'Choose a template',
+                onTap: _changeTemplate,
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: BwUi.iconTileBg,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.route_outlined,
-                      color: Colors.black,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Business guide',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'How this website works — go live, catalog, orders, stamps',
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.3,
-                            color: AuthUi.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right_rounded, color: Colors.black54),
-                ],
+              BizRow(
+                icon: Icons.palette_outlined,
+                title: 'Colours & headline',
+                subtitle: 'Theme colour, headline and branding',
+                onTap: _openCustomize,
               ),
+            ],
+          ),
+          if (_takesOrders) ...[
+            const BizSectionTitle('Orders'),
+            BizGroup(
+              children: [
+                BizRow(
+                  icon: Icons.schedule_rounded,
+                  title: 'Opening hours',
+                  subtitle: 'Days and times you take orders',
+                  onTap: _openHours,
+                ),
+                BizRow(
+                  icon: Icons.delivery_dining_outlined,
+                  title: _isMenuSite ? 'Pickup & delivery' : 'Delivery settings',
+                  subtitle: 'Fees, minimum order and areas',
+                  onTap: _openOrdering,
+                ),
+                timezoneRow(),
+                pauseRow('Pause orders'),
+              ],
+            ),
+          ],
+          if (bookings) ...[
+            const BizSectionTitle('Bookings'),
+            BizGroup(
+              children: [
+                if (_isServiceSite)
+                  BizRow(
+                    icon: Icons.schedule_rounded,
+                    title: 'Booking schedule',
+                    subtitle: 'Working days, hours and slot length',
+                    onTap: _openSchedule,
+                  ),
+                timezoneRow(),
+                pauseRow('Pause bookings'),
+              ],
+            ),
+          ],
+          const BizSectionTitle('More'),
+          BizGroup(
+            children: [
+              BizRow(
+                icon: Icons.help_outline_rounded,
+                title: 'How your website works',
+                subtitle: 'Go live, catalog, orders and rewards',
+                onTap: _openSetupGuide,
+              ),
+              BizRow(
+                icon: Icons.open_in_browser_rounded,
+                title: 'Open in browser',
+                subtitle: w.displayHostPath,
+                onTap: _openInBrowser,
+              ),
+              BizRow(
+                icon: Icons.delete_outline_rounded,
+                title: 'Delete website',
+                subtitle: 'Removes the website, its items and template',
+                danger: true,
+                onTap: _deleteWebsite,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusCard(BusinessWebsite w) {
+    final live = w.isPublished;
+    Widget action(IconData icon, String label, VoidCallback onTap) => Expanded(
+          child: OutlinedButton(
+            onPressed: onTap,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.black,
+              side: const BorderSide(color: BizUi.border),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 19),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BizUi.title(12.5),
+                ),
+              ],
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        _sectionCard(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Status',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Public when on · private when off',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AuthUi.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_togglingStatus)
-                    const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.black,
-                      ),
-                    )
-                  else
-                    Switch.adaptive(
-                      value: isPublic,
-                      activeColor: Colors.black,
-                      onChanged: (v) => _setPublished(v),
-                    ),
-                ],
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BizUi.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              BizPill(
+                label: live ? 'Live' : 'Draft',
+                color: live ? BizUi.liveFg : BizUi.draftFg,
+                background: live ? BizUi.liveBg : BizUi.draftBg,
               ),
-            ),
-            const Divider(height: 1, color: BwUi.cardBorder),
-            _rowTile(
-              title: 'Customize Website',
-              subtitle: 'Theme color, headline & branding',
-              onTap: _openCustomize,
-            ),
-            const Divider(height: 1, color: BwUi.cardBorder),
-            _rowTile(
-              title: 'Template',
-              subtitle: w.templateName ?? 'Choose a template',
-              onTap: _changeTemplate,
-            ),
-            const Divider(height: 1, color: BwUi.cardBorder),
-            _rowTile(
-              title: 'Public URL',
-              subtitle: w.displayHostPath,
-              onTap: () async {
+              const Spacer(),
+              if (_togglingStatus)
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.black,
+                  ),
+                )
+              else
+                Switch.adaptive(
+                  value: live,
+                  activeTrackColor: Colors.black,
+                  onChanged: _setPublished,
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            live
+                ? 'Customers can see your website'
+                : 'Only you can see it. Turn the switch on to publish.',
+            style: BizUi.title(15),
+          ),
+          const SizedBox(height: 4),
+          Text(w.displayHostPath, style: BizUi.sub()),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              action(Icons.visibility_outlined, 'Preview', _preview),
+              const SizedBox(width: 8),
+              action(Icons.ios_share_rounded, 'Share', _sharePublicLink),
+              const SizedBox(width: 8),
+              action(Icons.link_rounded, 'Copy', () async {
                 await Clipboard.setData(
                   ClipboardData(text: w.resolvedPublicUrl),
                 );
                 if (!mounted) return;
                 showAppToast(
-                      context,
-                      'Public URL copied',
-                      kind: AppToastKind.success,
-                    );
-              },
-            ),
-          ],
-        ),
-        if (_takesOrders) ...[
-          const SizedBox(height: 16),
-          _sectionCard(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Pause orders',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            w.ordering.ordersPaused
-                                ? 'Browsing OK · place order blocked'
-                                : 'Accepting orders',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AuthUi.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: w.ordering.ordersPaused,
-                      activeColor: Colors.black,
-                      onChanged: _setOrdersPaused,
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1, color: BwUi.cardBorder),
-              _rowTile(
-                title: 'Hours',
-                subtitle: 'Weekly open / closed times',
-                onTap: _openHours,
-              ),
-              const Divider(height: 1, color: BwUi.cardBorder),
-              _rowTile(
-                title: 'Ordering',
-                subtitle: 'Pickup, delivery & fees',
-                onTap: _openOrdering,
-              ),
-              const Divider(height: 1, color: BwUi.cardBorder),
-              _rowTile(
-                title: 'Orders',
-                subtitle: 'Open your order inbox',
-                onTap: _openOrdersInbox,
-              ),
+                  context,
+                  'Link copied',
+                  kind: AppToastKind.success,
+                );
+              }),
             ],
           ),
         ],
-        if (_isServiceSite) ...[
-          const SizedBox(height: 16),
-          _sectionCard(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                child: ServiceBookingScheduleEditor(
-                  schedule: _bookingSchedule,
-                  cateringPreferred: _isCateringSite,
-                  onChanged: (next) => setState(() => _bookingSchedule = next),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: AuthPrimaryPillButton(
-                  label: 'Save booking schedule',
-                  loading: _savingSchedule,
-                  onPressed: _saveBookingSchedule,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _sectionCard(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Pause bookings',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            w.ordering.ordersPaused
-                                ? 'Browsing OK · new bookings blocked'
-                                : (_isCateringSite
-                                    ? 'Accepting event bookings'
-                                    : 'Accepting appointments'),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AuthUi.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: w.ordering.ordersPaused,
-                      activeColor: Colors.black,
-                      onChanged: _setOrdersPaused,
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1, color: BwUi.cardBorder),
-              _rowTile(
-                title: 'Bookings',
-                subtitle: _isCateringSite
-                    ? 'Event booking inbox'
-                    : 'Appointment inbox',
-                onTap: _openOrdersInbox,
-              ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 16),
-        _sectionCard(
-          children: [
-            _rowTile(
-              title: 'Live Preview',
-              subtitle: 'Open the site inside the app',
-              onTap: _preview,
-            ),
-            const Divider(height: 1, color: BwUi.cardBorder),
-            _rowTile(
-              title: _isMenuSite ? 'Share menu' : 'Share link',
-              subtitle: 'Send your public URL',
-              onTap: _sharePublicLink,
-            ),
-            const Divider(height: 1, color: BwUi.cardBorder),
-            _rowTile(
-              title: 'Open browser',
-              subtitle: 'Open the public link externally',
-              onTap: _openInBrowser,
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _sectionCard(
-          children: [
-            _rowTile(
-              title: 'Delete $_tabMenuLabel',
-              subtitle: 'Removes website, items & template',
-              titleColor: const Color(0xFFE53935),
-              onTap: _deleteWebsite,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _sectionCard({required List<Widget> children}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: BwUi.cardBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
-    );
-  }
-
-  Widget _rowTile({
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    Color? titleColor,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: titleColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AuthUi.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: Color(0xFFC7C7CC)),
-          ],
-        ),
       ),
     );
   }

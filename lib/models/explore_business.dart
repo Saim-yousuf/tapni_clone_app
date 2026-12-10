@@ -19,6 +19,9 @@ class ExploreBusiness {
   final int reviewCount;
   final double? distanceKm;
   final String currency;
+  final String businessType;
+  final bool? openNow;
+  final bool delivers;
 
   const ExploreBusiness({
     required this.id,
@@ -38,6 +41,9 @@ class ExploreBusiness {
     this.reviewCount = 0,
     this.distanceKm,
     this.currency = 'PKR',
+    this.businessType = '',
+    this.openNow,
+    this.delivers = false,
   });
 
   factory ExploreBusiness.fromJson(Map<String, dynamic> json) {
@@ -67,6 +73,9 @@ class ExploreBusiness {
       currency: (json['currency']?.toString().trim().isNotEmpty ?? false)
           ? json['currency'].toString().toUpperCase()
           : 'PKR',
+      businessType: json['businessType']?.toString() ?? '',
+      openNow: json['openNow'] as bool?,
+      delivers: json['delivers'] == true,
     );
   }
 
@@ -192,6 +201,9 @@ class ExploreItem {
   final int reviewCount;
   final double? distanceKm;
   final String currency;
+  final double? originalPrice;
+  final String section;
+  final bool? openNow;
 
   const ExploreItem({
     required this.id,
@@ -209,6 +221,9 @@ class ExploreItem {
     this.reviewCount = 0,
     this.distanceKm,
     this.currency = 'PKR',
+    this.originalPrice,
+    this.section = '',
+    this.openNow,
   });
 
   factory ExploreItem.fromJson(Map<String, dynamic> json) {
@@ -230,16 +245,27 @@ class ExploreItem {
       currency: (json['currency']?.toString().trim().isNotEmpty ?? false)
           ? json['currency'].toString().toUpperCase()
           : 'PKR',
+      originalPrice: (json['originalPrice'] as num?)?.toDouble(),
+      section: json['section']?.toString() ?? '',
+      openNow: json['openNow'] as bool?,
     );
   }
 
   bool get isService => catalogType == 'services';
+
+  int get discountPercent {
+    final original = originalPrice ?? 0;
+    if (original <= 0 || price >= original) return 0;
+    return ((original - price) / original * 100).round();
+  }
 }
 
 class ExploreNearbyResult {
   final List<ExploreBusiness> businesses;
   final List<ExploreOffer> offers;
   final List<ExploreItem> items;
+  final List<ExploreItem> deals;
+  final List<ExploreCoupon> coupons;
   final int page;
   final int total;
   final bool hasMore;
@@ -248,10 +274,79 @@ class ExploreNearbyResult {
     required this.businesses,
     this.offers = const [],
     this.items = const [],
+    this.deals = const [],
+    this.coupons = const [],
     required this.page,
     required this.total,
     required this.hasMore,
   });
+}
+
+class ExploreCoupon {
+  final String id;
+  final String title;
+  final String description;
+  final String code;
+  final String discountType;
+  final double discountValue;
+  final String currency;
+  final String businessName;
+  final String businessUsername;
+  final String? businessPhoto;
+  final double? distanceKm;
+
+  const ExploreCoupon({
+    required this.id,
+    required this.title,
+    this.description = '',
+    this.code = '',
+    this.discountType = 'percentage',
+    this.discountValue = 0,
+    this.currency = 'PKR',
+    this.businessName = '',
+    this.businessUsername = '',
+    this.businessPhoto,
+    this.distanceKm,
+  });
+
+  factory ExploreCoupon.fromJson(Map<String, dynamic> json) {
+    return ExploreCoupon(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      code: json['code']?.toString() ?? '',
+      discountType: json['discountType']?.toString() ?? 'percentage',
+      discountValue: (json['discountValue'] as num?)?.toDouble() ?? 0,
+      currency: json['currency']?.toString() ?? 'PKR',
+      businessName: json['businessName']?.toString() ?? '',
+      businessUsername: json['businessUsername']?.toString() ?? '',
+      businessPhoto: json['businessPhoto']?.toString(),
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+    );
+  }
+}
+
+class ExplorePlace {
+  final String city;
+  final int count;
+  final double latitude;
+  final double longitude;
+
+  const ExplorePlace({
+    required this.city,
+    required this.count,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  factory ExplorePlace.fromJson(Map<String, dynamic> json) {
+    return ExplorePlace(
+      city: json['city']?.toString() ?? '',
+      count: (json['count'] as num?)?.toInt() ?? 0,
+      latitude: (json['lat'] as num?)?.toDouble() ?? 0,
+      longitude: (json['lng'] as num?)?.toDouble() ?? 0,
+    );
+  }
 }
 
 class ExploreBanner {

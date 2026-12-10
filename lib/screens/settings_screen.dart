@@ -1,3 +1,4 @@
+import 'explore_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -202,7 +203,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 Navigator.of(context).push(
                                   AppPageRoute(
                                     builder: (_) =>
-                                        const BusinessSuiteShellScreen(),
+                                        const BusinessSuiteShellScreen(
+                                          initialTab: 0,
+                                        ),
                                   ),
                                 );
                               },
@@ -328,6 +331,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
           
+                    if (ReleaseFeatures.canOpenExplore) ...[
+                      WaSectionHeader(context.l10n.explore),
+                      WaToolsListTile(
+                        icon: Icons.explore_outlined,
+                        title: 'Explore businesses',
+                        subtitle: 'Nearby shops, offers and services',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const ExploreScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+
                     // Orders stay visible whenever menu/public ordering is live,
                     // even if the broader shopping release gate is still off.
                     if (ReleaseFeatures.canUseShopping ||

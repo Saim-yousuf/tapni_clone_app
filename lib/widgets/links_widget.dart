@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:tapni_app/screens/business/open_business_website.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -526,6 +527,15 @@ class LinkSheet {
             ? template
             : (_findCatalogTemplateByType(catalogType, provider) ?? template);
 
+    if (catalogType != 'documents') {
+      await openBusinessWebsite(
+        context,
+        websiteType: websiteTypeFromCatalogType(catalogType),
+        template: template,
+      );
+      return;
+    }
+
     await showMenuCatalogSheet(
       context: context,
       catalogLabel: catalogLabel,
@@ -628,6 +638,15 @@ class LinkSheet {
             _catalogTemplateMatchesType(template, catalogType)
         ? template
         : _findCatalogTemplateByType(catalogType, provider);
+
+    if (catalogType != 'documents') {
+      await openBusinessWebsite(
+        context,
+        websiteType: websiteTypeFromCatalogType(catalogType),
+        template: template,
+      );
+      return;
+    }
 
     await showMenuCatalogSheet(
       context: context,

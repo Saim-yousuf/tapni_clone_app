@@ -241,7 +241,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          'YOUR NAME',
+                          widget.isBusiness ? 'BUSINESS NAME' : 'YOUR NAME',
                           style: _text(
                             m,
                             size: AuthUi.labelSize,
@@ -275,7 +275,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           onTap: () => setState(() {}),
                           onChanged: (_) {},
                           decoration: InputDecoration(
-                            hintText: 'Enter your name or business name',
+                            hintText: widget.isBusiness
+                                ? 'e.g. Karim Kitchen'
+                                : 'Your full name',
                             hintStyle: _text(
                               m,
                               size: 15,

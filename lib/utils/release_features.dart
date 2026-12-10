@@ -19,10 +19,10 @@ class ReleaseFeatures {
   static const bool personalQrScan = true;
   static const bool followDiscovery = true;
 
-  // ---- Disabled for initial release ----
-  static const bool explore = false;
-  static const bool shopping = false;
-  static const bool workplace = false;
+  // ---- Surfaces ----
+  static const bool explore = true;
+  static const bool shopping = true;
+  static const bool workplace = true;
   static const bool businessOwner = true;
   static const bool businessPro = true;
   /// Stripe config + PaymentSheet (Business Pro checkout).

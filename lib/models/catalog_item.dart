@@ -24,6 +24,7 @@ class CatalogItem {
 
   /// Service-only fields (persisted with catalog links).
   final int durationMinutes;
+  final int units;
   final bool offerDiscount;
   final double discountedPrice;
   final int rewardPoints;
@@ -58,6 +59,7 @@ class CatalogItem {
     this.marketplaceSubcategoryId = '',
     this.isActive = true,
     this.durationMinutes = 0,
+    this.units = 1,
     this.offerDiscount = false,
     this.discountedPrice = 0,
     this.rewardPoints = 0,
@@ -265,6 +267,7 @@ class CatalogItem {
       durationMinutes: (json['durationMinutes'] is num)
           ? (json['durationMinutes'] as num).toInt()
           : int.tryParse(json['durationMinutes']?.toString() ?? '') ?? 0,
+      units: int.tryParse(json['units']?.toString() ?? '') ?? 1,
       offerDiscount: json['offerDiscount'] as bool? ?? false,
       discountedPrice: catalogMoneyOf(json['discountedPrice']),
       rewardPoints: (json['rewardPoints'] is num)
@@ -342,6 +345,7 @@ class CatalogItem {
         if (imageUrl.isNotEmpty) 'image': imageUrl,
         'isActive': isActive,
         if (durationMinutes > 0) 'durationMinutes': durationMinutes,
+        'units': units,
         'offerDiscount': offerDiscount,
         if (offerDiscount && discountedPrice > 0)
           'discountedPrice': discountedPrice,
@@ -366,6 +370,7 @@ class CatalogItem {
     String? marketplaceSubcategoryId,
     bool? isActive,
     int? durationMinutes,
+    int? units,
     bool? offerDiscount,
     double? discountedPrice,
     int? rewardPoints,
@@ -390,6 +395,7 @@ class CatalogItem {
           marketplaceSubcategoryId ?? this.marketplaceSubcategoryId,
       isActive: isActive ?? this.isActive,
       durationMinutes: durationMinutes ?? this.durationMinutes,
+      units: units ?? this.units,
       offerDiscount: offerDiscount ?? this.offerDiscount,
       discountedPrice: discountedPrice ?? this.discountedPrice,
       rewardPoints: rewardPoints ?? this.rewardPoints,

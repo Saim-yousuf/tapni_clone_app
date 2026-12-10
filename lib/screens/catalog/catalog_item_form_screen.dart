@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/helper/image_helper.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/models/catalog_item.dart';
@@ -54,6 +56,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
   late final TextEditingController _discountedPriceCtrl;
   late final TextEditingController _rewardPointsCtrl;
   late final TextEditingController _durationCtrl;
+  late final TextEditingController _unitsCtrl;
   late final TextEditingController _slotsCtrl;
   bool _offerDiscount = false;
   int _bookingTypeIndex = 0;
@@ -85,7 +88,13 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
   MarketplaceCategory? _marketplaceSubcategory;
 
   bool get _isEditing => widget.existingItem != null;
-  bool get _showMarketplace => widget.isProduct && !widget.isDocument;
+  bool get _isStayRoom =>
+      !widget.isDocument &&
+      !widget.isService &&
+      !widget.isPortfolio &&
+      context.read<ProfileProvider>().profile.businessType == 'stay';
+  bool get _showMarketplace =>
+      widget.isProduct && !widget.isDocument && !_isStayRoom;
   bool get _isMenuItem =>
       !widget.isDocument &&
       !widget.isService &&
@@ -130,6 +139,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
           ? existing.durationMinutes.toString()
           : '',
     );
+    _unitsCtrl = TextEditingController(text: '${existing?.units ?? 1}');
     _slotsCtrl = TextEditingController();
     _offerDiscount = existing?.offerDiscount ?? false;
     _bookingTypeIndex = switch (existing?.bookingType) {
@@ -141,6 +151,9 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
     _categoryOptions = List<String>.from(widget.existingCategories);
     if (existingCat.isNotEmpty && !_categoryOptions.contains(existingCat)) {
       _categoryOptions.add(existingCat);
+    }
+    if (_selectedCategory == null && _categoryOptions.length == 1) {
+      _selectedCategory = _categoryOptions.first;
     }
     _selectedCategory = existingCat.isNotEmpty ? existingCat : null;
     _savedImageUrl = existing?.imageUrl ?? '';
@@ -231,6 +244,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
     _discountedPriceCtrl.dispose();
     _rewardPointsCtrl.dispose();
     _durationCtrl.dispose();
+    _unitsCtrl.dispose();
     _slotsCtrl.dispose();
     for (final e in _variantEditors) {
       e.dispose();
@@ -332,7 +346,11 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (v) => Navigator.pop(ctx, v),
                 decoration: WaUi.fieldDecoration(
-                  hintText: 'e.g. New Arrivals',
+                  hintText: widget.isService
+                      ? 'e.g. Hair'
+                      : widget.isProduct
+                          ? 'e.g. New Arrivals'
+                          : 'e.g. Starters',
                 ),
               ),
               const SizedBox(height: 20),
@@ -516,6 +534,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
         imageUrl: imageValue,
         isActive: _isActive,
         durationMinutes: int.tryParse(_durationCtrl.text.trim()) ?? 0,
+        units: (int.tryParse(_unitsCtrl.text.trim()) ?? 1).clamp(1, 200),
         offerDiscount: !widget.isDocument && _offerDiscount,
         discountedPrice: !widget.isDocument && _offerDiscount
             ? (double.tryParse(_discountedPriceCtrl.text.trim()) ?? 0)
@@ -674,7 +693,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                           WaUi.fieldDecoration(hintText: 'e.g. Haircut'),
                     ),
                     const SizedBox(height: 20),
-                    const _FieldLabel('BUSINESS SECTION'),
+                    const _FieldLabel('SECTION'),
                     const SizedBox(height: 8),
                     _buildCategoryField(hint: 'Select section'),
                     const SizedBox(height: 6),
@@ -699,25 +718,6 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                     ),
                     const SizedBox(height: 20),
                     _buildDiscountFields(priceHint: 'e.g. 100'),
-                    const SizedBox(height: 20),
-                    const _FieldLabel('REWARD POINTS'),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _rewardPointsCtrl,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                      style: WaUi.body.copyWith(fontSize: 15),
-                      decoration:
-                          WaUi.fieldDecoration(hintText: 'Enter points'),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Give customers points as a reward for this service',
-                      style: WaUi.body.copyWith(
-                        fontSize: 12,
-                        color: BarqodyChrome.secondaryText,
-                      ),
-                    ),
                     const SizedBox(height: 20),
                     const _FieldLabel('BOOKING TYPE'),
                     const SizedBox(height: 10),
@@ -748,6 +748,25 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                           WaUi.fieldDecoration(hintText: 'e.g. 30'),
                     ),
                     const SizedBox(height: 20),
+                    const _FieldLabel('REWARD POINTS (OPTIONAL)'),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _rewardPointsCtrl,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      style: WaUi.body.copyWith(fontSize: 15),
+                      decoration:
+                          WaUi.fieldDecoration(hintText: 'Enter points'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Give customers points as a reward for this service',
+                      style: WaUi.body.copyWith(
+                        fontSize: 12,
+                        color: BarqodyChrome.secondaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     _publicToggle(filled: false),
                   ],
                 ),
@@ -773,12 +792,16 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
             ? context.l10n.editItem
             : widget.isPortfolio
                 ? 'Edit Project'
-                : 'Edit Item')
+                : _isStayRoom
+                    ? 'Edit Room'
+                    : 'Edit Item')
         : widget.isDocument
             ? context.l10n.addDocument
             : widget.isPortfolio
                 ? 'Add Project'
-                : widget.catalogLabel.toLowerCase().contains('product')
+                : _isStayRoom
+                    ? 'Add Room'
+                    : widget.catalogLabel.toLowerCase().contains('product')
                     ? 'Add Product'
                     : 'Add Item';
 
@@ -795,7 +818,9 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.isProduct) ...[
-                      _sectionHeading('Product Information'),
+                      _sectionHeading(
+                        _isStayRoom ? 'Room Information' : 'Product Information',
+                      ),
                       const SizedBox(height: 14),
                     ],
                     Center(child: _buildImagePicker()),
@@ -805,7 +830,9 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                           ? 'DOCUMENT NAME'
                           : widget.isPortfolio
                               ? 'PROJECT NAME'
-                              : widget.isProduct
+                              : _isStayRoom
+                                  ? 'ROOM NAME'
+                                  : widget.isProduct
                                   ? 'PRODUCT NAME'
                                   : 'ITEM NAME',
                     ),
@@ -819,7 +846,9 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                             ? context.l10n.name
                             : widget.isPortfolio
                                 ? 'e.g. Brand Refresh'
-                                : widget.isProduct
+                                : _isStayRoom
+                                    ? 'e.g. Deluxe Room'
+                                    : widget.isProduct
                                     ? 'e.g. Wireless Earbuds'
                                     : 'e.g. Cheese Burger',
                       ),
@@ -864,26 +893,46 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                       _sectionHeading('Pricing'),
                       const SizedBox(height: 14),
                       _buildDiscountFields(priceHint: '0'),
+                      if (_isStayRoom) ...[
+                        const SizedBox(height: 20),
+                        const _FieldLabel('NUMBER OF ROOMS'),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _unitsCtrl,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.next,
+                          style: WaUi.body.copyWith(fontSize: 15),
+                          decoration: WaUi.fieldDecoration(hintText: '1'),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'How many rooms of this type you have. Guests can book them on your website.',
+                          style: WaUi.body.copyWith(
+                            fontSize: 12,
+                            color: BarqodyChrome.secondaryText,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 28),
-                      _sectionHeading('Business Website Organization'),
+                      _sectionHeading('Website section'),
                       const SizedBox(height: 6),
                       Text(
-                        'Sections group products on your own website only.',
+                        'Items appear under this section on your website.',
                         style: WaUi.body.copyWith(
                           fontSize: 12,
                           color: BarqodyChrome.secondaryText,
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const _FieldLabel('BUSINESS SECTION'),
+                      const _FieldLabel('SECTION'),
                       const SizedBox(height: 8),
                       _buildCategoryField(hint: 'Select section'),
                     ],
                     if (widget.isPortfolio) ...[
                       const SizedBox(height: 28),
-                      _sectionHeading('Business Website Organization'),
+                      _sectionHeading('Website section'),
                       const SizedBox(height: 12),
-                      const _FieldLabel('BUSINESS SECTION'),
+                      const _FieldLabel('SECTION'),
                       const SizedBox(height: 8),
                       _buildCategoryField(hint: 'e.g. Branding'),
                     ],
@@ -987,12 +1036,16 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
                 label: _isEditing
                     ? (widget.isDocument
                         ? context.l10n.updateItem
-                        : widget.isProduct
+                        : _isStayRoom
+                            ? 'Update Room'
+                            : widget.isProduct
                             ? 'Update Product'
                             : 'Update')
                     : (widget.isDocument
                         ? context.l10n.addDocument
-                        : widget.isProduct
+                        : _isStayRoom
+                            ? 'Add Room'
+                            : widget.isProduct
                             ? 'Add Product'
                             : 'Add Item'),
                 loading: _isSaving,
@@ -1530,7 +1583,7 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
       children: [
         Expanded(
           child: Text(
-            'Add a business section first (or tap +).',
+            'Tap + to create your first section.',
             style: WaUi.body.copyWith(
               color: BarqodyChrome.secondaryText,
               fontSize: 13,

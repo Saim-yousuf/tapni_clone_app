@@ -16,8 +16,8 @@ class Api {
   static void init(
     // Environment env
   ) {
-    baseUrl = _localBaseUrl;
-    // baseUrl = _liveBaseUrl;
+    // baseUrl = _localBaseUrl;
+    baseUrl = _liveBaseUrl;
 
     // env == Environment.local ? _localBaseUrl : _liveBaseUrl;
   }
@@ -346,6 +346,7 @@ class _FollowApi {
 
 class _ExploreApi {
   String get nearby => "${Api.baseUrl}/api/explore/nearby";
+  String get places => "${Api.baseUrl}/api/explore/places";
   String get banners => "${Api.baseUrl}/api/explore/banners";
   String get categories => "${Api.baseUrl}/api/explore/categories";
   String get bannerPlans => "${Api.baseUrl}/api/explore/banner-plans";

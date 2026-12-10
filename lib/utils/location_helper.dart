@@ -14,7 +14,7 @@ class LocationResult {
 }
 
 class LocationHelper {
-  static Future<bool> ensurePermission() async {
+  static Future<bool> ensurePermission({bool openSettings = true}) async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return false;
 
@@ -24,7 +24,7 @@ class LocationHelper {
     }
 
     if (permission == LocationPermission.deniedForever) {
-      await openAppSettings();
+      if (openSettings) await openAppSettings();
       return false;
     }
 
@@ -32,16 +32,23 @@ class LocationHelper {
         permission == LocationPermission.whileInUse;
   }
 
-  static Future<LocationResult?> getCurrentLocation() async {
-    final allowed = await ensurePermission();
-    if (!allowed) return null;
+  static Future<LocationResult?> getCurrentLocation({
+    bool openSettings = true,
+  }) async {
+    final Position position;
+    try {
+      final allowed = await ensurePermission(openSettings: openSettings);
+      if (!allowed) return null;
 
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 20),
-      ),
-    );
+      position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
 
     return LocationResult(
       latitude: position.latitude,

@@ -72,7 +72,7 @@ class _ChooseProfileTypeScreenState extends State<ChooseProfileTypeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AuthAppBarTitle(
-              'Choose',
+              'Profile type',
               showBack: true,
               allCaps: false,
               onBack: () => Navigator.of(context).pop(),
@@ -89,7 +89,7 @@ class _ChooseProfileTypeScreenState extends State<ChooseProfileTypeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Choose your profile type to get\nstarted',
+                      'How will you use BarQody?',
                       style: _text(
                         m,
                         size: 24,

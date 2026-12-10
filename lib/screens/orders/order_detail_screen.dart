@@ -1116,11 +1116,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   /// Same backend status (`no_show`); copy differs by fulfillment.
-  String _noShowLabel(CatalogOrder order) =>
-      order.isDelivery ? 'Not delivered' : 'Not collected';
+  String _noShowLabel(CatalogOrder order) {
+    if (order.isAppointment || order.isStay || order.isTable) return 'No-show';
+    return order.isDelivery ? 'Not delivered' : 'Not collected';
+  }
 
   String _noShowSubtitle(CatalogOrder order) {
     if (order.isDelivery) return 'Delivery couldn’t be completed';
+    if (order.isAppointment || order.isStay || order.isTable) {
+      return widget.isBusinessView
+          ? 'Customer didn’t arrive'
+          : 'You didn’t arrive';
+    }
     return widget.isBusinessView
         ? 'Customer didn’t pick up'
         : 'You didn’t pick up';
@@ -1128,11 +1135,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   String _noShowHeroTitle(CatalogOrder order) {
     final noun = order.nounLabel;
-    return order.isDelivery ? '$noun Not Delivered' : '$noun Not Collected';
+    return '$noun · ${_noShowLabel(order)}';
   }
 
   String _noShowHeroFallback(CatalogOrder order) {
     final noun = order.nounLabel.toLowerCase();
+    if (!order.isDelivery &&
+        (order.isAppointment || order.isStay || order.isTable)) {
+      return widget.isBusinessView
+          ? 'Customer didn’t arrive for this $noun'
+          : 'You didn’t arrive for your $noun';
+    }
     if (widget.isBusinessView) {
       return order.isDelivery
           ? 'This $noun couldn’t be delivered'
@@ -1143,12 +1156,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         : "You didn’t collect your $noun";
   }
 
-  String _noShowEta(CatalogOrder order) => order.isDelivery
-      ? 'Marked as not delivered'
-      : 'Marked as not collected';
+  String _noShowEta(CatalogOrder order) =>
+      'Marked as ${_noShowLabel(order).toLowerCase()}';
 
   String _noShowActionLabel(CatalogOrder order) =>
-      order.isDelivery ? 'Couldn’t deliver' : 'Not collected';
+      order.isDelivery ? 'Couldn’t deliver' : _noShowLabel(order);
 
   String _noShowConfirmTitle(CatalogOrder order) => order.isDelivery
       ? 'Mark as not delivered?'
@@ -1811,22 +1823,71 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  String _bookingDay(String raw) {
+    final d = DateTime.tryParse(raw.trim());
+    return d == null ? raw.trim() : DateFormat('EEE, d MMM yyyy').format(d);
+  }
+
+  String _bookingClock(String raw) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(raw.trim());
+    if (m == null) return raw.trim();
+    final h = int.parse(m.group(1)!);
+    return '${h % 12 == 0 ? 12 : h % 12}:${m.group(2)} ${h < 12 ? 'AM' : 'PM'}';
+  }
+
+  int _stayNights(CatalogOrder order) {
+    if (!order.isStay) return 0;
+    final a = DateTime.tryParse(order.checkInDate.trim());
+    final b = DateTime.tryParse(order.checkOutDate.trim());
+    if (a == null || b == null) return 0;
+    return DateTime.utc(b.year, b.month, b.day)
+        .difference(DateTime.utc(a.year, a.month, a.day))
+        .inDays;
+  }
+
+  List<Widget> _bookingPanel(CatalogOrder order) {
+    final rows = _whenRows(order);
+    if (rows.isEmpty) return const [];
+    return [
+      const SizedBox(height: 20),
+      Text(
+        order.isStay ? 'Stay details' : 'Appointment',
+        style: WaUi.body.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
+      ),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        decoration: BoxDecoration(
+          color: Cx.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: _InfoCard(rows: rows),
+      ),
+    ];
+  }
+
   List<(String, String)> _whenRows(CatalogOrder order) {
     final rows = <(String, String)>[];
     if (order.isStay) {
-      final cin = _prettyDate(order.checkInDate);
-      final cout = _prettyDate(order.checkOutDate);
+      final cin = _bookingDay(order.checkInDate);
+      final cout = _bookingDay(order.checkOutDate);
       if (cin.isNotEmpty) rows.add(('Check-in', cin));
       if (cout.isNotEmpty) rows.add(('Check-out', cout));
+      final nights = _stayNights(order);
+      if (nights > 0) rows.add(('Nights', '$nights'));
       if (order.resourceNames.isNotEmpty) {
         rows.add(('Room', order.resourceNames.join(', ')));
       }
     } else if (order.isAppointment) {
-      final date = _prettyDate(order.bookingDate ?? '');
-      final time = (order.bookingTime ?? '').trim();
+      final date = _bookingDay(order.bookingDate ?? '');
+      final label = order.bookingTimeLabel.trim();
+      final clock = _bookingClock(order.bookingTime ?? '');
+      final time = label.isNotEmpty && label != (order.bookingTime ?? '').trim()
+          ? '$label · $clock'
+          : clock;
       if (date.isNotEmpty) rows.add(('Date', date));
       if (time.isNotEmpty) rows.add(('Time', time));
-      if (order.resourceNames.isNotEmpty) {
+      if (order.resourceNames.any((n) => n != 'Any')) {
         rows.add(('Specialist', order.resourceNames.join(', ')));
       }
     }
@@ -1963,9 +2024,46 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         ? 'Delivery'
         : (order.isPickup ? 'Pickup' : order.orderTypeLabel);
 
+    final placed = order.createdAt == null
+        ? ''
+        : DateFormat('MMM d · h:mm a').format(order.createdAt!.toLocal());
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    totalText,
+                    style: WaUi.toolsTitleOf(
+                      size: 26,
+                      weight: FontWeight.w800,
+                      color: Colors.black,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      if (order.listReference.isNotEmpty) order.listReference,
+                      if (placed.isNotEmpty) placed,
+                    ].join(' · '),
+                    style: WaUi.caption.copyWith(color: Cx.muted),
+                  ),
+                ],
+              ),
+            ),
+            CxStatusChip(
+              label: CxProgressStep.statusLabelBusiness(order),
+              status: order.status,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
           decoration: BoxDecoration(
@@ -2017,7 +2115,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       Text(
                         order.isDelivery
                             ? 'This order was delivered to the customer.'
-                            : 'This order was collected.',
+                            : order.isAppointment || order.isStay
+                                ? 'This booking is complete.'
+                                : 'This order was collected.',
                         style: WaUi.caption.copyWith(
                           color: BarqodyChrome.bodyText,
                           height: 1.35,
@@ -2153,9 +2253,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
           ),
         ],
+        ..._bookingPanel(order),
         const SizedBox(height: 20),
         Text(
-          'Order items',
+          order.isStay
+              ? 'Room'
+              : order.isAppointment
+                  ? 'Service'
+                  : 'Order items',
           style: WaUi.body.copyWith(
             fontWeight: FontWeight.w800,
             fontSize: 16,
@@ -2509,9 +2614,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
           ),
         ],
+        ..._bookingPanel(order),
         const SizedBox(height: 20),
         Text(
-          'Order items',
+          order.isStay
+              ? 'Room'
+              : order.isAppointment
+                  ? 'Service'
+                  : 'Order items',
           style: WaUi.body.copyWith(
             color: Cx.text,
             fontWeight: FontWeight.w800,
@@ -2613,11 +2723,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final variant = item.variantName.trim();
     final note = item.notes.trim();
     final img = item.imageUrl.trim();
+    final nights = _stayNights(order);
     final line = formatMoney(
-      item.price * item.quantity,
+      item.price * item.quantity * (nights > 0 ? nights : 1),
       currency: order.currency,
     );
+    final placeholder = order.isStay
+        ? Icons.hotel_rounded
+        : order.isAppointment
+            ? Icons.event_rounded
+            : order.catalogType == 'menu'
+                ? Icons.fastfood_rounded
+                : Icons.shopping_bag_outlined;
     final sub = [
+      if (nights > 0)
+        '$nights night${nights == 1 ? '' : 's'} × '
+            '${formatMoney(item.price, currency: order.currency)}',
       if (variant.isNotEmpty) variant,
       if (note.isNotEmpty) note,
     ].join(' · ');
@@ -2636,14 +2757,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ? Image.network(
                       img,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(
+                      errorBuilder: (_, __, ___) => ColoredBox(
                         color: Cx.surface2,
-                        child: Icon(Icons.fastfood_rounded, color: Cx.muted),
+                        child: Icon(placeholder, color: Cx.muted),
                       ),
                     )
-                  : const ColoredBox(
+                  : ColoredBox(
                       color: Cx.surface2,
-                      child: Icon(Icons.fastfood_rounded, color: Cx.muted),
+                      child: Icon(placeholder, color: Cx.muted),
                     ),
             ),
           ),
@@ -3160,7 +3281,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   OrderStatus.confirmed,
                   title: order.isAppointment || order.isStay
                       ? 'Confirm this booking?'
-                      : 'Confirm this order and start preparing?',
+                      : order.catalogType == 'products'
+                          ? 'Confirm this order and start packing?'
+                          : 'Confirm this order and start preparing?',
                 ),
               ),
               const SizedBox(height: 10),

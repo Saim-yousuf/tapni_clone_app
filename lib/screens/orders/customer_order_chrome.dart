@@ -317,7 +317,70 @@ class CxProgressStep {
     this.bad = false,
   });
 
+  static bool _isRetail(CatalogOrder order) =>
+      order.catalogType.trim().toLowerCase() == 'products';
+
+  static bool _isBooking(CatalogOrder order) =>
+      order.isAppointment || order.isStay || order.isTable;
+
+  static List<CxProgressStep> _forBooking(CatalogOrder order) {
+    final status = order.status;
+    final pending =
+        status == OrderStatus.held || status == OrderStatus.pending;
+    final completed = status == OrderStatus.completed;
+    const requested = Icons.receipt_long_rounded;
+    if (status == OrderStatus.cancelled || status == OrderStatus.noShow) {
+      return [
+        const CxProgressStep(title: 'Requested', icon: requested, done: true),
+        CxProgressStep(
+          title: status == OrderStatus.cancelled ? 'Cancelled' : 'No-show',
+          icon: Icons.close_rounded,
+          done: true,
+          bad: true,
+          active: true,
+        ),
+      ];
+    }
+    return [
+      CxProgressStep(
+          title: 'Requested', icon: requested, done: true, active: pending),
+      CxProgressStep(
+        title: 'Confirmed',
+        icon: Icons.event_available_rounded,
+        done: !pending,
+        active: !pending && !completed,
+      ),
+      CxProgressStep(
+          title: 'Completed', icon: Icons.check_rounded, done: completed),
+    ];
+  }
+
+  static String _bookingCaption(CatalogOrder order, {required bool business}) {
+    switch (order.status) {
+      case OrderStatus.held:
+      case OrderStatus.pending:
+        return business
+            ? 'Confirm or decline this booking'
+            : 'Waiting for the business to confirm';
+      case OrderStatus.confirmed:
+      case OrderStatus.outForDelivery:
+        if (!business) return 'Your booking is confirmed';
+        return order.isStay
+            ? 'Confirmed — complete it after check-out'
+            : 'Confirmed — complete it after the visit';
+      case OrderStatus.completed:
+        return 'Booking completed';
+      case OrderStatus.cancelled:
+        return business ? 'Booking cancelled' : 'This booking was cancelled';
+      case OrderStatus.noShow:
+        return business
+            ? 'Marked as no-show'
+            : 'You missed this booking';
+    }
+  }
+
   static List<CxProgressStep> forOrder(CatalogOrder order) {
+    if (_isBooking(order)) return _forBooking(order);
     final status = order.status;
     final pending =
         status == OrderStatus.held || status == OrderStatus.pending;
@@ -361,8 +424,10 @@ class CxProgressStep {
         active: pending,
       ),
       CxProgressStep(
-        title: 'Preparing',
-        icon: Icons.restaurant_rounded,
+        title: _isRetail(order) ? 'Packing' : 'Preparing',
+        icon: _isRetail(order)
+            ? Icons.inventory_2_outlined
+            : Icons.restaurant_rounded,
         done: pastPreparing,
         active: confirmed,
       ),
@@ -381,6 +446,7 @@ class CxProgressStep {
   }
 
   static String captionFor(CatalogOrder order) {
+    if (_isBooking(order)) return _bookingCaption(order, business: false);
     switch (order.status) {
       case OrderStatus.held:
       case OrderStatus.pending:
@@ -389,7 +455,9 @@ class CxProgressStep {
         final prep = order.prepTimeLabel;
         if (prep.isNotEmpty) return prep;
         return order.isDelivery
-            ? 'Kitchen is preparing your order'
+            ? (_isRetail(order)
+                ? 'Your order is being packed'
+                : 'Kitchen is preparing your order')
             : 'Being prepared for pickup';
       case OrderStatus.outForDelivery:
         return order.isDelivery
@@ -409,16 +477,20 @@ class CxProgressStep {
   }
 
   static String captionForBusiness(CatalogOrder order) {
+    if (_isBooking(order)) return _bookingCaption(order, business: true);
     switch (order.status) {
       case OrderStatus.held:
       case OrderStatus.pending:
-        return 'Confirm this order to start preparing';
+        return _isRetail(order)
+            ? 'Confirm this order to start packing'
+            : 'Confirm this order to start preparing';
       case OrderStatus.confirmed:
         final prep = order.prepTimeLabel;
-        if (prep.isNotEmpty) return 'Preparing · $prep';
+        final stage = _isRetail(order) ? 'Packing' : 'Preparing';
+        if (prep.isNotEmpty) return '$stage · $prep';
         return order.isDelivery
-            ? 'Preparing — mark out for delivery next'
-            : 'Preparing — mark ready when packed';
+            ? '$stage — mark out for delivery next'
+            : '$stage — mark ready when packed';
       case OrderStatus.outForDelivery:
         return order.isDelivery
             ? 'Out for delivery — mark delivered when done'
@@ -440,7 +512,8 @@ class CxProgressStep {
       case OrderStatus.pending:
         return 'Needs action';
       case OrderStatus.confirmed:
-        return 'Preparing';
+        if (_isBooking(order)) return 'Confirmed';
+        return _isRetail(order) ? 'Packing' : 'Preparing';
       case OrderStatus.outForDelivery:
         return order.isDelivery ? 'On the way' : 'Ready';
       case OrderStatus.completed:
@@ -486,8 +559,11 @@ class BizOrderListCard extends StatelessWidget {
         : (order.isPickup ? 'Pickup' : order.orderTypeLabel);
 
     return Material(
-      color: BarqodyChrome.fieldFill,
-      borderRadius: BorderRadius.circular(16),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFEBEBEF)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -538,7 +614,7 @@ class BizOrderListCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            ref.isNotEmpty ? ref : title,
+                            title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: WaUi.body.copyWith(
@@ -558,7 +634,7 @@ class BizOrderListCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       [
-                        title,
+                        if (ref.isNotEmpty) ref,
                         if (type.isNotEmpty) type,
                       ].join(' · '),
                       maxLines: 1,
@@ -568,6 +644,19 @@ class BizOrderListCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if ((order.isAppointment || order.isStay) &&
+                        order.whenLine.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        order.whenLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: WaUi.caption.copyWith(
+                          color: Colors.black,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Row(
                       children: [

@@ -30,7 +30,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editProfile => 'Edit Profile';
 
   @override
-  String get editProfileSubtitle => 'Change your name, photo, and bio';
+  String get editProfileSubtitle => 'Your personal card: name, photo and bio';
 
   @override
   String get username => 'Username';
@@ -1612,7 +1612,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get website => 'Website';
 
   @override
-  String get welcomeBack => 'Welcome Back';
+  String get welcomeBack => 'Welcome';
 
   @override
   String get welcomeToAccountCenter => 'Welcome to Account Center';

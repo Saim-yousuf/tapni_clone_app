@@ -689,11 +689,32 @@ class CatalogOrder {
       status == OrderStatus.cancelled ||
       status == OrderStatus.noShow;
 
+  static String _shortDay(String raw) {
+    final value = raw.trim();
+    final d = DateTime.tryParse(value);
+    if (d == null) return value;
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
+  }
+
+  static String _clock(String raw) {
+    final value = raw.trim();
+    final parts = value.split(':');
+    final hour = parts.length == 2 ? int.tryParse(parts.first) : null;
+    if (hour == null || parts.last.length != 2) return value;
+    return '${hour % 12 == 0 ? 12 : hour % 12}:${parts.last} '
+        '${hour < 12 ? 'AM' : 'PM'}';
+  }
+
   /// One-line schedule for list cards (empty for plain orders).
   String get whenLine {
     if (isStay) {
-      final cin = checkInDate.trim();
-      final cout = checkOutDate.trim();
+      final cin = _shortDay(checkInDate);
+      final cout = _shortDay(checkOutDate);
       final range = (cin.isNotEmpty && cout.isNotEmpty)
           ? '$cin – $cout'
           : (cin.isNotEmpty ? cin : '');
@@ -704,9 +725,9 @@ class CatalogOrder {
       return '$range · $room';
     }
     if (isAppointment) {
-      final date = (bookingDate ?? '').trim();
+      final date = _shortDay(bookingDate ?? '');
       final label = bookingTimeLabel.trim();
-      final time = (bookingTime ?? '').trim();
+      final time = _clock(bookingTime ?? '');
       final when = label.isNotEmpty ? label : time;
       final who = resourceNames.isNotEmpty ? resourceNames.join(', ') : '';
       final slot = [

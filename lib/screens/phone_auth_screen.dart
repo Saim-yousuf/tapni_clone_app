@@ -232,7 +232,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const AuthAppBarTitle('LOGIN'),
+                const AuthAppBarTitle('SIGN IN'),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(
@@ -625,7 +625,7 @@ class _PhoneField extends StatelessWidget {
                     filled: false,
                     fillColor: Colors.transparent,
                     contentPadding: EdgeInsets.zero,
-                    hintText: '(555) 123-4567',
+                    hintText: 'Phone number',
                     hintStyle: hintStyle,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
