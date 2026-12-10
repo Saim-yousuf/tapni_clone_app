@@ -192,7 +192,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     const SizedBox(height: 8),
                     if (ReleaseFeatures.canShowBusinessSuite)
-                      profile.isPro
+                      profile.isPro ||
+                              context
+                                      .watch<SubscriptionProvider>()
+                                      .planState
+                                      ?.needsRenewal ==
+                                  true
                           ? _BusinessSuiteCard(
                               showBadge: leadsProvider.notifications.any(
                                 (n) =>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
+import 'package:tapni_app/providers/subscription_provider.dart';
 import 'package:tapni_app/repository/business_feature_repo.dart';
 import 'package:tapni_app/screens/banner_ads/banner_ads_plans_screen.dart';
 import 'package:tapni_app/screens/booking/booking_calendar_screen.dart';
@@ -125,6 +126,8 @@ class _BusinessHomeTabState extends State<BusinessHomeTab> {
   Widget build(BuildContext context) {
     final profile = context.watch<ProfileProvider>().profile;
     final access = _access(profile);
+    final plan = context.watch<SubscriptionProvider>().planState;
+    final renew = plan?.needsRenewal == true;
     final name = (profile.businessName ?? '').trim().isNotEmpty
         ? profile.businessName!.trim()
         : profile.name;
@@ -154,15 +157,18 @@ class _BusinessHomeTabState extends State<BusinessHomeTab> {
                   ].toSet().join(' · '),
                   photo: profile.profilePhotoUrl,
                 ),
-                if (!profile.isPro) ...[
+                if (!profile.isPro || renew) ...[
                   const SizedBox(height: 12),
                   BizGroup(
                     children: [
                       BizRow(
                         icon: Icons.workspace_premium_outlined,
-                        title: 'Your Business plan is not active',
-                        subtitle:
-                            'Choose a plan to use these tools and take orders.',
+                        title: renew
+                            ? plan!.title
+                            : 'Your Business plan is not active',
+                        subtitle: renew
+                            ? plan!.shortMessage
+                            : 'Choose a plan to use these tools and take orders.',
                         onTap: () => SubcriptionSheet.show(context),
                       ),
                     ],

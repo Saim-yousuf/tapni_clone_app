@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:tapni_app/models/plan_state.dart';
 import 'package:tapni_app/models/subscription.dart';
 import 'package:tapni_app/repository/payment_repo.dart';
 import 'package:tapni_app/repository/subscription_repo.dart';
@@ -24,6 +25,9 @@ class SubscriptionProvider extends ChangeNotifier {
 
   bool get isSubscribed => _currentSubscription?.isActive ?? false;
 
+  PlanState? _planState;
+  PlanState? get planState => _planState;
+
   void setLoading(bool value) {
     _isLoading = value;
     notifyListeners();
@@ -36,6 +40,7 @@ class SubscriptionProvider extends ChangeNotifier {
 
   void clearData() {
     _plans.clear();
+    _planState = null;
     _currentSubscription = null;
     notifyListeners();
   }
@@ -76,6 +81,8 @@ class SubscriptionProvider extends ChangeNotifier {
 
     if (response.success && response.data != null) {
       final data = response.data;
+      _planState =
+          data is Map ? PlanState.fromJson(data['planState']) : null;
       final subscriptionJson = data is Map<String, dynamic>
           ? data['subscription'] ?? data
           : data;

@@ -27,6 +27,7 @@ import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/release_features.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/curved_bottom_nav.dart';
+import 'package:tapni_app/widgets/plan_reminder_dialog.dart';
 import 'package:tapni_app/widgets/profile_photo_avatar.dart';
 
 class MainShell extends StatefulWidget {
@@ -37,7 +38,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   /// Links = SocialLinksScreen (replaces Explore for personal-card release).
   /// Analytics sits before Settings. CurvedBottomNav requires exactly 4 items.
   static const _navPages = ['Links', 'Contacts', 'Analytics', 'Settings'];
@@ -85,6 +86,7 @@ class _MainShellState extends State<MainShell> {
     final index = _navPages.indexOf(_currentPage);
     _navIndex = index >= 0 ? index : 0;
     _pageController = PageController(initialPage: _stackIndex);
+    WidgetsBinding.instance.addObserver(this);
     DeviceSessionGuard.instance.start();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -102,8 +104,16 @@ class _MainShellState extends State<MainShell> {
       }
       _loadCatalogNotifications();
       await _maybePromptContactsSync();
+      if (mounted) await PlanReminder.maybeShow(context);
       await CallerIdService.ensureDefaultEnabled();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(PlanReminder.maybeShow(context));
+    }
   }
 
   Future<void> _maybePromptContactsSync() async {
@@ -196,6 +206,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     super.dispose();
   }

@@ -109,7 +109,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         _selectedCategory = cat;
       }
       provider.fetchPlans();
-      provider.checkSubscriptionStatus();
+      provider.checkSubscriptionStatus().then((_) {
+        if (!mounted || provider.planState?.needsRenewal != true) return;
+        if (_step < 2) setState(() => _step = 2);
+      });
       _loadCategories();
     });
   }
@@ -299,7 +302,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   void _onBack(bool isActive) {
-    if (_step > 0 && !isActive) {
+    final renewing =
+        context.read<SubscriptionProvider>().planState?.needsRenewal == true;
+    if (_step > (renewing ? 2 : 0) && !isActive) {
       setState(() => _step -= 1);
       return;
     }
@@ -318,10 +323,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Widget build(BuildContext context) {
     final provider = Provider.of<SubscriptionProvider>(context);
     final subscription = provider.currentSubscription;
-    final isActive = subscription?.isActive == true;
+    final renewing = provider.planState?.needsRenewal == true;
+    final isActive = subscription?.isActive == true && !renewing;
 
     return PopScope(
-      canPop: !widget.fromRegistration || isActive,
+      canPop: isActive ||
+          (!widget.fromRegistration && !(renewing && _step > 2)),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         _onBack(isActive);
@@ -368,7 +375,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                   ],
                 )
-              : subscription?.isPendingPayment == true
+              : subscription?.isPendingPayment == true && !renewing
                   ? Column(
                       children: [
                         BarqodyTitleBar(
@@ -386,7 +393,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         ),
                       ],
                     )
-                  : subscription?.isFailed == true
+                  : subscription?.isFailed == true && !renewing
                       ? Column(
                           children: [
                             BarqodyTitleBar(

@@ -10,8 +10,6 @@ import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/repository/catalog_repo.dart';
 import 'package:tapni_app/screens/orders/customer_order_chrome.dart';
 import 'package:tapni_app/screens/orders/order_detail_screen.dart';
-import 'package:tapni_app/screens/subscription_screen.dart';
-import 'package:tapni_app/utils/release_features.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/biz_ui.dart';
@@ -140,19 +138,6 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
         return o.status == OrderStatus.cancelled ||
             o.status == OrderStatus.noShow;
     }
-  }
-
-  /// The server refuses business orders without an active plan.
-  bool get _planInactive =>
-      widget.isBusinessView &&
-      ReleaseFeatures.canUseBusinessPro &&
-      !context.read<ProfileProvider>().isProUser;
-
-  Future<void> _openPlans() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => SubscriptionScreen()),
-    );
-    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -549,23 +534,6 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
                       ),
                     ],
                   )
-                : _failed && _planInactive
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          const OrderEmptyState(
-                            title: 'Your Business plan is not active',
-                            subtitle:
-                                'Renew your plan to see and manage customer orders and bookings.',
-                          ),
-                          Center(
-                            child: TextButton(
-                              onPressed: _openPlans,
-                              child: const Text('View plans'),
-                            ),
-                          ),
-                        ],
-                      )
                 : _failed
                     ? OrderErrorState(onRetry: _load)
                     : _visibleOrders.isEmpty
