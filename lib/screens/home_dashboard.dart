@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
+import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/subscription_provider.dart';
 import 'package:tapni_app/providers/theme_provider.dart';
 import 'package:tapni_app/screens/notifications_screen.dart';
@@ -120,7 +121,7 @@ class HomeDashboard extends StatelessWidget {
                           );
                         },
                       ),
-                      if (leadsProvider.unreadNotificationsCount > 0)
+                      if (context.watch<NotificationProvider>().unreadCount > 0)
                         Positioned(
                           right: 8,
                           top: 8,
@@ -135,7 +136,7 @@ class HomeDashboard extends StatelessWidget {
                               minHeight: 16,
                             ),
                             child: Text(
-                              '${leadsProvider.unreadNotificationsCount}',
+                              '${context.watch<NotificationProvider>().unreadCount}',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 9,

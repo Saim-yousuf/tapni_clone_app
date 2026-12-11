@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:tapni_app/widgets/scroll_reveal_bar.dart';
 import 'package:tapni_app/helper/image_helper.dart';
 import 'package:tapni_app/helper/launcher.dart';
 import 'package:tapni_app/models/profile.dart';
@@ -420,7 +421,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Text(
                 'BARQODY',
                 style: WaUi.toolsTitleOf(
-                  size: 24,
+                  size: 19,
                   weight: FontWeight.w800,
                   color: Colors.black,
                   letterSpacing: 0.6,
@@ -481,21 +482,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildViewMode(ProfileProvider profileProvider, UserProfile profile) {
     final bio = profile.bio.trim();
     final bottomPad = MediaQuery.paddingOf(context).bottom;
-    const padH = 25.0;
+    const padH = 20.0;
 
     // Cover 270 at rest; after scroll 100 stays visible.
     // Missing cover uses [ProfileCoverPlaceholder] at the same size.
-    const coverHeight = 270.0;
+    const coverHeight = 220.0;
     const collapsedCoverVisible = 100.0;
     const sheetOverlapOnCover = 28.0;
-    const avatarSize = 118.0;
+    const avatarSize = 96.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final h = constraints.maxHeight;
         if (h <= 0) return const SizedBox.shrink();
 
-        final coverH = math.min(coverHeight, h * 0.48);
+        final coverH = math.min(coverHeight, h * 0.40);
         // Sheet sits on cover bottom.
         final sheetTop = coverH - sheetOverlapOnCover;
         final initial = ((h - sheetTop) / h).clamp(0.40, 0.90).toDouble();
@@ -661,10 +662,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                             .toUpperCase(),
                                                         verified:
                                                             profile.isPro,
-                                                        badgeSize: 20,
+                                                        badgeSize: 17,
                                                         style:
                                                             WaUi.toolsTitleOf(
-                                                          size: 22,
+                                                          size: 18,
                                                           weight:
                                                               FontWeight.w800,
                                                           color: Colors.black,
@@ -681,7 +682,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                               TextAlign.center,
                                                           style: WaUi.body
                                                               .copyWith(
-                                                            fontSize: 15,
+                                                            fontSize: 13,
                                                             fontWeight:
                                                                 FontWeight
                                                                     .w400,
@@ -982,11 +983,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final topInset = MediaQuery.paddingOf(context).top;
     // Screenshot cover ~35% of a 844pt canvas ≈ 284 (same as view mode).
     const coverHeight = 284.0;
-    const avatarSize = 118.0;
+    const avatarSize = 96.0;
 
     return Form(
       key: _formKey,
-      child: SingleChildScrollView(
+      child: ScrollRevealBar(
+        barBuilder: (context, progress) =>
+            _editTopBar(profileProvider, topInset, progress),
+        child: SingleChildScrollView(
         physics: _isReorderingLink
             ? const NeverScrollableScrollPhysics()
             : null,
@@ -1041,50 +1045,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               (profile.coverPhotoUrl != null &&
                                   profile.coverPhotoUrl!.trim().isNotEmpty))
                             const ColoredBox(color: Color(0x66FFFFFF)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: topInset + 6,
-                    left: 16,
-                    right: 16,
-                    child: SizedBox(
-                      height: 44,
-                      child: Row(
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.10),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: CircleBackButton(
-                              onTap: () => _exitEditMode(profileProvider),
-                              color: Colors.white,
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              context.l10n.editProfile,
-                              textAlign: TextAlign.center,
-                              style: WaUi.toolsTitleOf(
-                                size: 20,
-                                weight: FontWeight.w700,
-                                color: Colors.black,
-                                height: 1.1,
-                              ),
-                            ),
-                          ),
-                          // Screenshot: pencil on cover = edit cover (save is FAB ✓).
-                          _editCircleButton(
-                            onTap: _pickCoverPhoto,
-                          ),
                         ],
                       ),
                     ),
@@ -1307,6 +1267,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
       ),
+      ),
+    );
+  }
+
+  Widget _editTopBar(
+    ProfileProvider profileProvider,
+    double topInset,
+    double progress,
+  ) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, topInset + 6, 16, 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: progress),
+        border: Border(
+          bottom: BorderSide(
+            color: const Color(0xFFEDEDF0).withValues(alpha: progress),
+          ),
+        ),
+      ),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: CircleBackButton(
+                onTap: () => _exitEditMode(profileProvider),
+                color: Colors.white,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                context.l10n.editProfile,
+                textAlign: TextAlign.center,
+                style: WaUi.toolsTitleOf(
+                  size: 20,
+                  weight: FontWeight.w700,
+                  color: Colors.black,
+                  height: 1.1,
+                ),
+              ),
+            ),
+            _editCircleButton(onTap: _pickCoverPhoto),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1316,7 +1331,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         profile.coverPhotoUrl!.trim().isNotEmpty);
     // Figma cover height: 284.
     const coverHeight = 284.0;
-    const avatarSize = 118.0;
+    const avatarSize = 96.0;
     final avatar = Container(
       width: isCover ? avatarSize : 130,
       height: isCover ? avatarSize : 130,
@@ -1428,10 +1443,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const columns = 3;
+        const columns = 4;
         // Equal 3-col tiles; corner radius matches Add Link catalog (130→24).
-        const spacing = 21.0;
-        const runSpacing = 41.0;
+        const spacing = 14.0;
+        const runSpacing = 40.0;
         final cellWidth =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
         // Fill cell so every app tile is identical size (no 112 cap).
@@ -1694,7 +1709,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.black,
-                fontSize: 13,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
                 height: 1.2,
               ),
@@ -1721,7 +1736,7 @@ class _ProfileActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final h = AuthScale.of(context).buttonH;
+    const h = 46.0;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1748,7 +1763,7 @@ class _ProfileActionPill extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: WaUi.body.copyWith(
-                fontSize: AuthScale.of(context).s(AuthUi.buttonLabelSize),
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: filled ? Colors.white : Colors.black,
                 height: 1,

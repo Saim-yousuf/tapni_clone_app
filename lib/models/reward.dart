@@ -350,3 +350,51 @@ class RewardEnrollment {
     );
   }
 }
+
+class BusinessRewards {
+  final int points;
+  final List<ProgramProgress> programs;
+
+  const BusinessRewards({this.points = 0, this.programs = const []});
+
+  bool get isEmpty => programs.isEmpty;
+
+  ProgramProgress? forItem(String itemId) {
+    if (itemId.isEmpty) return null;
+    for (final p in programs) {
+      if (p.program.eligibleCatalogItemId == itemId) return p;
+    }
+    return null;
+  }
+
+  factory BusinessRewards.fromJson(Map<String, dynamic> json) {
+    return BusinessRewards(
+      points: (json['points'] as num?)?.toInt() ?? 0,
+      programs: [
+        for (final raw in (json['programs'] as List? ?? const []))
+          if (raw is Map<String, dynamic>)
+            ProgramProgress(
+              program: RewardProgram.fromJson(raw),
+              enrollment: raw['enrollment'] is Map<String, dynamic>
+                  ? RewardEnrollment.fromJson(
+                      raw['enrollment'] as Map<String, dynamic>,
+                    )
+                  : null,
+            ),
+      ],
+    );
+  }
+}
+
+class ProgramProgress {
+  final RewardProgram program;
+  final RewardEnrollment? enrollment;
+
+  const ProgramProgress({required this.program, this.enrollment});
+
+  int get stamps => enrollment?.stamps ?? 0;
+
+  String get rewardName => program.rewardTitle.trim().isNotEmpty
+      ? program.rewardTitle.trim()
+      : 'a reward';
+}

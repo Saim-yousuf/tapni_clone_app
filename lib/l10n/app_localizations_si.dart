@@ -3998,6 +3998,9 @@ class AppLocalizationsSi extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
+
+  @override
+  String get itemNoteHint => 'Any special request? (optional)';
 }
 
 /// The translations for Sinhala Sinhalese, as used in Sri Lanka (`si_LK`).

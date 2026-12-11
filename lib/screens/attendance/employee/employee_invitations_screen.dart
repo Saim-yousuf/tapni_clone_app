@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/models/attendance.dart';
-import 'package:tapni_app/providers/leads_provider.dart';
+import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/repository/attendance_repo.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/alert.dart';
@@ -62,8 +62,7 @@ class _EmployeeInvitationsScreenState extends State<EmployeeInvitationsScreen> {
     );
 
     if (res.success) {
-      Provider.of<LeadsProvider>(context, listen: false)
-          .fetchEmployeeInvitationNotifications();
+      Provider.of<NotificationProvider>(context, listen: false).refresh();
       _load();
     }
   }

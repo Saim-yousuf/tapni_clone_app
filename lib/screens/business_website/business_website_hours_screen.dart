@@ -127,7 +127,8 @@ class _BusinessWebsiteHoursScreenState
               ),
               Switch.adaptive(
                 value: !day.closed,
-                activeColor: Colors.black,
+                activeTrackColor: Colors.black,
+                activeThumbColor: Colors.white,
                 onChanged: (open) {
                   setState(() {
                     _hours[key] = day.copyWith(closed: !open);

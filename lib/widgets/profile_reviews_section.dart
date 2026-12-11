@@ -1,11 +1,9 @@
-import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tapni_app/models/business_review.dart';
 import 'package:tapni_app/models/catalog_item.dart';
 import 'package:tapni_app/models/profile.dart';
 import 'package:tapni_app/repository/review_repo.dart';
-import 'package:tapni_app/screens/reviews_list_screen.dart';
 import 'package:tapni_app/utils/constant.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
@@ -40,8 +38,6 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
   List<ItemReviewSummary> _itemSummaries = [];
   bool _loading = true;
   String? _error;
-
-  static const int _previewLimit = 3;
 
   bool get _showItemTab =>
       _itemSummaries.isNotEmpty ||
@@ -84,7 +80,8 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
     final summaries = itemsRes.success
         ? _repo.parseItemSummaries(itemsRes.data)
         : <ItemReviewSummary>[];
-    final showItems = summaries.isNotEmpty ||
+    final showItems =
+        summaries.isNotEmpty ||
         (!widget.isOwnProfile && widget.catalogItems.isNotEmpty);
 
     setState(() {
@@ -95,26 +92,14 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
     });
   }
 
-  Future<void> _openReviewsList() async {
-    await Navigator.of(context).push(
-      AppPageRoute(
-        builder: (_) => ReviewsListScreen(
-          profile: widget.profile,
-          isOwnProfile: widget.isOwnProfile,
-          catalogItems: widget.catalogItems,
-        ),
-      ),
-    );
-    if (mounted) _load();
-  }
-
   Future<void> _writeBusinessReview() async {
     final businessId = widget.profile.id;
     if (businessId == null) return;
 
     final result = await showWriteReviewSheet(
       context,
-      title: 'Review ${widget.profile.name.trim().isNotEmpty ? widget.profile.name : (widget.profile.businessName ?? '')}',
+      title:
+          'Review ${widget.profile.name.trim().isNotEmpty ? widget.profile.name : (widget.profile.businessName ?? '')}',
     );
     if (result == null) return;
 
@@ -131,12 +116,10 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
 
     if (!mounted) return;
     showAppToast(
-          context,
-          res.success
-                  ? 'Review saved'
-                  : (res.message ?? 'Could not save review'),
-          kind: res.success ? AppToastKind.success : AppToastKind.error,
-        );
+      context,
+      res.success ? 'Review saved' : (res.message ?? 'Could not save review'),
+      kind: res.success ? AppToastKind.success : AppToastKind.error,
+    );
     if (res.success) _load();
   }
 
@@ -161,22 +144,20 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
 
     if (!mounted) return;
     showAppToast(
-          context,
-          res.success
-                  ? 'Review saved'
-                  : (res.message ?? 'Could not save review'),
-          kind: res.success ? AppToastKind.success : AppToastKind.error,
-        );
+      context,
+      res.success ? 'Review saved' : (res.message ?? 'Could not save review'),
+      kind: res.success ? AppToastKind.success : AppToastKind.error,
+    );
     if (res.success) _load();
   }
 
   Future<void> _writeNewItemReview() async {
     if (widget.catalogItems.isEmpty) {
       showAppToast(
-            context,
-            'No catalog items to review yet',
-            kind: AppToastKind.warning,
-          );
+        context,
+        'No catalog items to review yet',
+        kind: AppToastKind.warning,
+      );
       return;
     }
 
@@ -234,36 +215,17 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
 
     if (!mounted) return;
     showAppToast(
-          context,
-          res.success
-                  ? 'Review saved'
-                  : (res.message ?? 'Could not save review'),
-          kind: res.success ? AppToastKind.success : AppToastKind.error,
-        );
+      context,
+      res.success ? 'Review saved' : (res.message ?? 'Could not save review'),
+      kind: res.success ? AppToastKind.success : AppToastKind.error,
+    );
     if (res.success) _load();
   }
 
   Future<void> _report(String id) async {
     await _repo.reportReview(id);
     if (!mounted) return;
-    showAppToast(
-          context,
-          'Review reported',
-          kind: AppToastKind.info,
-        );
-  }
-
-  void _onPlus() {
-    HapticFeedback.selectionClick();
-    if (widget.isOwnProfile) {
-      _openReviewsList();
-      return;
-    }
-    if (_tabIndex == 0) {
-      _writeBusinessReview();
-    } else {
-      _writeNewItemReview();
-    }
+    showAppToast(context, 'Review reported', kind: AppToastKind.info);
   }
 
   @override
@@ -271,14 +233,22 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
     if (!Constants.reviewsEnabled) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _YourReviewsHeader(
-            onTitleTap: _openReviewsList,
-            onPlus: _onPlus,
-          ),
+          if (!_loading && _error == null && _businessReviews.isNotEmpty)
+            _ReviewsSummary(reviews: _businessReviews),
+          if (!widget.isOwnProfile && !_loading && _error == null) ...[
+            const SizedBox(height: 14),
+            PillButton(
+              label: _tabIndex == 0 ? 'Write a review' : 'Review an item',
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                _tabIndex == 0 ? _writeBusinessReview() : _writeNewItemReview();
+              },
+            ),
+          ],
           if (_showItemTab) ...[
             const SizedBox(height: 14),
             _ReviewsSegmentedTabs(
@@ -309,20 +279,14 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
           else if (_tabIndex == 0)
             _BusinessReviewsBody(
               reviews: _businessReviews,
-              previewLimit: _previewLimit,
               isOwnProfile: widget.isOwnProfile,
-              onWrite: _writeBusinessReview,
               onReport: _report,
-              onSeeAll: _businessReviews.length > _previewLimit
-                  ? _openReviewsList
-                  : null,
             )
           else
             _ItemReviewsBody(
               summaries: _itemSummaries,
               isOwnProfile: widget.isOwnProfile,
               onWriteSummary: _writeItemReview,
-              onWriteNew: _writeNewItemReview,
             ),
         ],
       ),
@@ -330,73 +294,82 @@ class _ProfileReviewsSectionState extends State<ProfileReviewsSection> {
   }
 }
 
-class _YourReviewsHeader extends StatelessWidget {
-  final VoidCallback onTitleTap;
-  final VoidCallback onPlus;
+class _ReviewsSummary extends StatelessWidget {
+  final List<BusinessReview> reviews;
 
-  const _YourReviewsHeader({
-    required this.onTitleTap,
-    required this.onPlus,
-  });
+  const _ReviewsSummary({required this.reviews});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: onTitleTap,
-          behavior: HitTestBehavior.opaque,
-          child: Text(
-            'Your Reviews',
-            style: WaUi.toolsTitleOf(
-              size: 17,
-              weight: FontWeight.w700,
-              color: Colors.black,
-              height: 1.1,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Container(
-            height: 1,
-            color: const Color(0xFFE8E8E8),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onPlus,
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFFD1D1D6),
-                  width: 1.2,
-                ),
-              ),
-              child: Center(
-                child: Image.asset(
-                  'assets/images/png/plus-icon.png',
-                  width: 12,
-                  height: 12,
+    final count = reviews.length;
+    final avg = reviews.fold<double>(0, (sum, r) => sum + r.rating) / count;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ReviewUi.cardBg,
+        borderRadius: BorderRadius.circular(ReviewUi.cardRadius),
+      ),
+      child: Row(
+        children: [
+          Column(
+            children: [
+              Text(
+                avg.toStringAsFixed(1),
+                style: WaUi.toolsTitleOf(
+                  size: 36,
+                  weight: FontWeight.w800,
                   color: Colors.black,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.add,
-                    size: 16,
-                    color: Colors.black,
-                  ),
                 ),
               ),
+              Text(
+                '$count review${count == 1 ? '' : 's'}',
+                style: WaUi.label.copyWith(color: BarqodyChrome.secondaryText),
+              ),
+            ],
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              children: [
+                for (var star = 5; star >= 1; star--)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 12,
+                          child: Text('$star', style: WaUi.label),
+                        ),
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 12,
+                          color: ReviewUi.starActive,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              minHeight: 6,
+                              value:
+                                  reviews
+                                      .where((r) => r.rating.round() == star)
+                                      .length /
+                                  count,
+                              backgroundColor: const Color(0xFFE5E5EA),
+                              color: Colors.black,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -489,19 +462,13 @@ class _SegTab extends StatelessWidget {
 
 class _BusinessReviewsBody extends StatelessWidget {
   final List<BusinessReview> reviews;
-  final int previewLimit;
   final bool isOwnProfile;
-  final VoidCallback onWrite;
   final ValueChanged<String> onReport;
-  final VoidCallback? onSeeAll;
 
   const _BusinessReviewsBody({
     required this.reviews,
-    required this.previewLimit,
     required this.isOwnProfile,
-    required this.onWrite,
     required this.onReport,
-    this.onSeeAll,
   });
 
   @override
@@ -513,21 +480,12 @@ class _BusinessReviewsBody extends StatelessWidget {
         subtitle: isOwnProfile
             ? 'Customer reviews will appear here.'
             : 'Be the first to share your experience.',
-        action: isOwnProfile
-            ? null
-            : TextButton(
-                onPressed: onWrite,
-                style: TextButton.styleFrom(foregroundColor: Colors.black),
-                child: const Text('Write a review'),
-              ),
       );
     }
 
-    final preview = reviews.take(previewLimit).toList();
-
     return Column(
       children: [
-        ...preview.asMap().entries.map(
+        ...reviews.asMap().entries.map(
           (e) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: BarqodyReviewCard(
@@ -537,18 +495,6 @@ class _BusinessReviewsBody extends StatelessWidget {
             ),
           ),
         ),
-        if (onSeeAll != null)
-          TextButton(
-            onPressed: onSeeAll,
-            style: TextButton.styleFrom(foregroundColor: Colors.black),
-            child: Text(
-              'See all ${reviews.length} reviews',
-              style: WaUi.body.copyWith(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -558,13 +504,11 @@ class _ItemReviewsBody extends StatelessWidget {
   final List<ItemReviewSummary> summaries;
   final bool isOwnProfile;
   final ValueChanged<ItemReviewSummary> onWriteSummary;
-  final VoidCallback onWriteNew;
 
   const _ItemReviewsBody({
     required this.summaries,
     required this.isOwnProfile,
     required this.onWriteSummary,
-    required this.onWriteNew,
   });
 
   @override
@@ -576,27 +520,11 @@ class _ItemReviewsBody extends StatelessWidget {
         subtitle: isOwnProfile
             ? 'Reviews for your items and services will show here.'
             : 'Review an item or service you have used.',
-        action: isOwnProfile
-            ? null
-            : TextButton(
-                onPressed: onWriteNew,
-                style: TextButton.styleFrom(foregroundColor: Colors.black),
-                child: const Text('Review an item'),
-              ),
       );
     }
 
     return Column(
       children: [
-        if (!isOwnProfile)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: onWriteNew,
-              style: TextButton.styleFrom(foregroundColor: Colors.black),
-              child: const Text('Review an item'),
-            ),
-          ),
         ...summaries.map((summary) {
           return Container(
             margin: const EdgeInsets.only(bottom: 10),

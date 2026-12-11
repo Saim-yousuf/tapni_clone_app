@@ -1,7 +1,20 @@
+import 'package:tapni_app/models/reward.dart';
 import 'package:tapni_app/utils/api_handler.dart';
 import 'package:tapni_app/utils/api_endpoint.dart';
 
 class RewardRepo {
+  Future<BusinessRewards> getBusinessRewards(String businessId) async {
+    if (businessId.isEmpty) return const BusinessRewards();
+    final res = await ApiHandler.request(
+      api: Api.enrollment.business(businessId),
+      method: ApiMethod.get,
+      authorization: true,
+    );
+    final data = res.data is Map ? res.data['data'] ?? res.data : null;
+    if (!res.success || data is! Map) return const BusinessRewards();
+    return BusinessRewards.fromJson(Map<String, dynamic>.from(data));
+  }
+
   Future<ApiResponse> getPrograms() async {
     return await ApiHandler.request(
       api: Api.loyalty.programs,

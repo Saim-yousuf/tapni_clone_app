@@ -1599,5 +1599,6 @@
   "requestAccepted": "تم قبول الطلب",
   "removeAccess": "إزالة الوصول",
   "noInternetConnection": "لا يوجد اتصال بالإنترنت",
-  "pleaseCheckYourConnection": "يرجى التحقق من الاتصال الخاص بك"
+  "pleaseCheckYourConnection": "يرجى التحقق من الاتصال الخاص بك",
+  "itemNoteHint": "أي طلب خاص؟ (اختياري)"
 }

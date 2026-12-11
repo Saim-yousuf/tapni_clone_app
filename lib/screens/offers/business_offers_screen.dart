@@ -146,11 +146,13 @@ class _BusinessOffersScreenState extends State<BusinessOffersScreen> {
           children: [
             BarqodyTitleBar(
               title: 'Offers',
-              trailing: IconButton(
-                onPressed: () => _openForm(),
-                icon: const Icon(Icons.add, color: Colors.black),
-                tooltip: 'New offer',
-              ),
+              trailing: _offers.isEmpty
+                  ? IconButton(
+                      onPressed: () => _openForm(),
+                      icon: const Icon(Icons.add, color: Colors.black),
+                      tooltip: 'New offer',
+                    )
+                  : null,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),

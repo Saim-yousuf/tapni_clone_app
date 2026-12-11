@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 class PlanState {
   const PlanState({
     required this.state,
@@ -38,6 +40,13 @@ class PlanState {
     if (isExpiring) return 'Renew early, your days are kept.';
     if (isGrace) return 'Orders stop in ${_days(graceDaysLeft)}. Tap to renew.';
     return 'Orders are paused. Tap to renew.';
+  }
+
+  String get summary {
+    if (needsRenewal) return shortMessage;
+    final end = endDate?.toLocal();
+    if (end == null) return 'Active';
+    return 'Active until ${DateFormat('d MMM yyyy').format(end)}';
   }
 
   List<String> get points => isExpired

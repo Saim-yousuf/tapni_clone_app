@@ -18,6 +18,30 @@ class ExploreItemDetailLoaderScreen extends StatefulWidget {
   @override
   State<ExploreItemDetailLoaderScreen> createState() =>
       _ExploreItemDetailLoaderScreenState();
+
+  static SocialLink? findCatalogLink(
+    List<SocialLink> links,
+    ExploreItem item,
+  ) {
+    final wantedType = item.catalogType;
+    SocialLink? fallback;
+
+    for (final link in links) {
+      if (!link.isActive || !link.isCatalogLink) continue;
+      final items = link.catalogItems ?? const [];
+      final hasItem = items.any(
+        (c) => c.isActive && c.name.trim() == item.name.trim(),
+      );
+      if (!hasItem) continue;
+
+      final type = link.catalogType ?? '';
+      if (wantedType.isNotEmpty && type == wantedType) {
+        return link;
+      }
+      fallback ??= link;
+    }
+    return fallback;
+  }
 }
 
 class _ExploreItemDetailLoaderScreenState
@@ -63,7 +87,10 @@ class _ExploreItemDetailLoaderScreenState
           ? Map<String, dynamic>.from(data['user'] as Map)
           : data;
       final profile = UserProfile.fromApiJson(userJson);
-      final match = _findCatalogLink(profile.socialLinks, widget.item);
+      final match = ExploreItemDetailLoaderScreen.findCatalogLink(
+        profile.socialLinks,
+        widget.item,
+      );
 
       if (match == null || profile.id == null) {
         setState(() {
@@ -105,30 +132,6 @@ class _ExploreItemDetailLoaderScreenState
         _error = e.toString();
       });
     }
-  }
-
-  static SocialLink? _findCatalogLink(
-    List<SocialLink> links,
-    ExploreItem item,
-  ) {
-    final wantedType = item.catalogType;
-    SocialLink? fallback;
-
-    for (final link in links) {
-      if (!link.isActive || !link.isCatalogLink) continue;
-      final items = link.catalogItems ?? const [];
-      final hasItem = items.any(
-        (c) => c.isActive && c.name.trim() == item.name.trim(),
-      );
-      if (!hasItem) continue;
-
-      final type = link.catalogType ?? '';
-      if (wantedType.isNotEmpty && type == wantedType) {
-        return link;
-      }
-      fallback ??= link;
-    }
-    return fallback;
   }
 
   @override

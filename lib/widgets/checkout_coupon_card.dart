@@ -46,6 +46,7 @@ class CheckoutCouponCard extends StatefulWidget {
   final String? catalogType;
   final List<Map<String, dynamic>> items;
   final int pointsToRedeem;
+  final String heading;
   final ValueChanged<CheckoutCouponSelection> onChanged;
 
   const CheckoutCouponCard({
@@ -57,13 +58,15 @@ class CheckoutCouponCard extends StatefulWidget {
     required this.onChanged,
     this.catalogType,
     this.pointsToRedeem = 0,
+    this.heading = 'Coupon',
   });
 
   @override
   State<CheckoutCouponCard> createState() => _CheckoutCouponCardState();
 }
 
-class _CheckoutCouponCardState extends State<CheckoutCouponCard> {
+class _CheckoutCouponCardState extends State<CheckoutCouponCard>
+    with AutomaticKeepAliveClientMixin {
   final _repo = OfferRepo();
   final _codeCtrl = TextEditingController();
   bool _quoting = false;
@@ -72,6 +75,9 @@ class _CheckoutCouponCardState extends State<CheckoutCouponCard> {
   String _title = '';
   String? _error;
   bool _applied = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void didUpdateWidget(covariant CheckoutCouponCard oldWidget) {
@@ -135,6 +141,7 @@ class _CheckoutCouponCardState extends State<CheckoutCouponCard> {
       setState(() {
         _quoting = false;
         _discount = 0;
+        _offerId = '';
         _error = res.message ?? 'Invalid coupon';
       });
       _emit();
@@ -190,8 +197,12 @@ class _CheckoutCouponCardState extends State<CheckoutCouponCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final m = AuthScale.of(context);
-    final money = formatMoney(_discount, currency: widget.currency);
+    final money = formatMoney(
+      _discount,
+      currency: widget.currency,
+    ).replaceAll(' ', '\u00A0');
 
     return Container(
       width: double.infinity,
@@ -209,7 +220,9 @@ class _CheckoutCouponCardState extends State<CheckoutCouponCard> {
             children: [
               Expanded(
                 child: Text(
-                  'Coupon',
+                  widget.heading,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: WaUi.toolsTitleOf(
                     size: m.s(15).clamp(13.0, 16.0),
                     weight: FontWeight.w700,
@@ -265,14 +278,14 @@ class _CheckoutCouponCardState extends State<CheckoutCouponCard> {
                           const BorderSide(color: Colors.black, width: 2),
                     ),
                   ),
-                  onSubmitted: (_) => _quote(),
+                  onSubmitted: (_) => _quote(offerId: ''),
                 ),
               ),
               const SizedBox(width: 8),
               SizedBox(
                 height: 44,
                 child: ElevatedButton(
-                  onPressed: _quoting ? null : () => _quote(),
+                  onPressed: _quoting ? null : () => _quote(offerId: ''),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.black,
                     foregroundColor: Colors.white,

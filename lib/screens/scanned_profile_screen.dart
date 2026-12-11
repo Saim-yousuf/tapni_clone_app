@@ -30,7 +30,8 @@ import 'package:tapni_app/utils/release_features.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/auth_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
-import 'package:tapni_app/widgets/profile_reviews_section.dart';
+import 'package:tapni_app/screens/reviews_list_screen.dart';
+import 'package:tapni_app/screens/loyalty_program/customer/business_rewards_screen.dart';
 import 'package:tapni_app/widgets/profile_empty_state.dart';
 import 'package:tapni_app/widgets/profile_photo_avatar.dart';
 import 'package:tapni_app/widgets/explore_detail_shimmers.dart';
@@ -75,6 +76,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
   bool _enrollmentStatusChecked = false;
   List<RewardEnrollment> _customerProgramEnrollments = [];
   bool _followBusy = false;
+  BusinessRewards _rewards = const BusinessRewards();
   /// Local override after a successful exchange on this screen.
   bool? _contactExchangedOverride;
   final ValueNotifier<double> _sheetExpandProgress = ValueNotifier<double>(0);
@@ -295,6 +297,11 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
           }
         }
         final isOwn = _isOwnProfile(profile);
+        if (!isOwn && (profile.businessName ?? '').trim().isNotEmpty) {
+          RewardRepo().getBusinessRewards(profile.id ?? '').then((rewards) {
+            if (mounted) setState(() => _rewards = rewards);
+          });
+        }
         setState(() {
           _profile = profile;
           _scannedCard = scannedCard;
@@ -369,7 +376,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
   }
 
   /// Content inset (profile body). Title-bar back uses 16 — see chrome below.
-  static const double _padH = 25.0;
+  static const double _padH = 20.0;
 
   Widget _buildSimpleTopBar() {
     final m = AuthScale.of(context);
@@ -690,7 +697,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                 VerifiedName(
                   name: displayName.toUpperCase(),
                   verified: profile.isPro,
-                  badgeSize: 26,
+                  badgeSize: 18,
                   style: WaUi.toolsTitleOf(
                     size: 22,
                     weight: FontWeight.w800,
@@ -841,17 +848,17 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
     final coverUrl = displayCover?.trim();
     final hasCoverUrl = coverUrl != null && coverUrl.isNotEmpty;
 
-    const coverHeight = 270.0;
+    const coverHeight = 220.0;
     const collapsedCoverVisible = 100.0;
     const sheetOverlapOnCover = 28.0;
-    const avatarSize = 118.0;
+    const avatarSize = 96.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final h = constraints.maxHeight;
         if (h <= 0) return const SizedBox.shrink();
 
-        final coverH = min(coverHeight, h * 0.48);
+        final coverH = min(coverHeight, h * 0.40);
         final sheetTop = coverH - sheetOverlapOnCover;
         final initial = ((h - sheetTop) / h).clamp(0.40, 0.90).toDouble();
         final minSize = initial;
@@ -984,9 +991,10 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                       builder: (context) {
                                         final linksEmpty =
                                             !_hasVisibleActiveLinks(
-                                          profile,
-                                          card,
-                                        );
+                                                  profile,
+                                                  card,
+                                                ) &&
+                                                _extraTiles(profile).isEmpty;
                                         final bottomInset = 32 + bottomPad;
 
                                         Widget headerBlock() {
@@ -1011,10 +1019,10 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                                             .toUpperCase(),
                                                         verified:
                                                             profile.isPro,
-                                                        badgeSize: 26,
+                                                        badgeSize: 18,
                                                         style:
                                                             WaUi.toolsTitleOf(
-                                                          size: 22,
+                                                          size: 18,
                                                           weight:
                                                               FontWeight.w800,
                                                           color: Colors.black,
@@ -1071,7 +1079,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                                               .center,
                                                           style: WaUi.body
                                                               .copyWith(
-                                                            fontSize: 15,
+                                                            fontSize: 13,
                                                             fontWeight:
                                                                 FontWeight
                                                                     .w400,
@@ -1183,38 +1191,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                           );
                                         }
 
-                                        Widget? reviewsBlock() {
-                                          if (!Constants.reviewsEnabled ||
-                                              ((profile.businessName ?? '')
-                                                      .trim()
-                                                      .isEmpty &&
-                                                  profile.reviewCount <= 0 &&
-                                                  isOwn)) {
-                                            return null;
-                                          }
-                                          return Padding(
-                                            padding: EdgeInsets.fromLTRB(
-                                              padH,
-                                              16,
-                                              padH,
-                                              0,
-                                            ),
-                                            child: ProfileReviewsSection(
-                                              profile: profile,
-                                              isOwnProfile: isOwn,
-                                              catalogItems: profile.socialLinks
-                                                  .expand(
-                                                    (l) =>
-                                                        l.catalogItems ??
-                                                        const <CatalogItem>[],
-                                                  )
-                                                  .toList(),
-                                            ),
-                                          );
-                                        }
-
                                         if (linksEmpty) {
-                                          final reviews = reviewsBlock();
                                           return CustomScrollView(
                                             controller: scrollController,
                                             physics:
@@ -1263,8 +1240,6 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                                         ),
                                                       ),
                                                       actionButtons(top: 8),
-                                                      if (reviews != null)
-                                                        reviews,
                                                     ],
                                                   ),
                                                 ),
@@ -1273,7 +1248,6 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                           );
                                         }
 
-                                        final reviews = reviewsBlock();
                                         return ListView(
                                           controller: scrollController,
                                           physics:
@@ -1295,7 +1269,6 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                               ),
                                             ),
                                             actionButtons(),
-                                            if (reviews != null) reviews,
                                           ],
                                         );
                                       },
@@ -1499,7 +1472,8 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
           .toList();
     }
 
-    if (activeLinks.isEmpty) {
+    final extras = _extraTiles(profile);
+    if (activeLinks.isEmpty && extras.isEmpty) {
       final isOwn = _isOwnProfile(profile);
       return ProfileEmptyState(
         icon: isOwn ? Icons.add_link_rounded : Icons.link_off_rounded,
@@ -1514,9 +1488,9 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const columns = 3;
-        const spacing = 21.0;
-        const runSpacing = 41.0;
+        const columns = 4;
+        const spacing = 14.0;
+        const runSpacing = 40.0;
         final cellWidth =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
         final iconSize = cellWidth;
@@ -1526,7 +1500,8 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
           spacing: spacing,
           runSpacing: runSpacing,
           alignment: WrapAlignment.start,
-          children: activeLinks.map((link) {
+          children: [
+            ...activeLinks.map((link) {
             return SizedBox(
               width: cellWidth,
               child: GestureDetector(
@@ -1569,7 +1544,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.black,
-                        fontSize: 16,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                         height: 1.2,
                       ),
@@ -1578,10 +1553,87 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                 ),
               ),
             );
-          }).toList(),
+          }),
+            for (final tile in extras)
+              SizedBox(
+                width: cellWidth,
+                child: GestureDetector(
+                  onTap: tile.onTap,
+                  child: Column(
+                    children: [
+                      BusinessLinkIcon(
+                        catalogType: null,
+                        icon: tile.icon,
+                        size: iconSize,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tile.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
+  }
+
+  List<({IconData icon, String label, VoidCallback onTap})> _extraTiles(
+    UserProfile profile,
+  ) {
+    final isBusiness = (profile.businessName ?? '').trim().isNotEmpty;
+    final name = profile.name.trim().isNotEmpty
+        ? profile.name
+        : (profile.businessName ?? '');
+    return [
+      if (Constants.reviewsEnabled && (isBusiness || profile.reviewCount > 0))
+        (
+          icon: Icons.star_rounded,
+          label: 'Reviews',
+          onTap: () async {
+            await Navigator.of(context).push(
+              AppPageRoute(
+                builder: (_) => ReviewsListScreen(
+                  profile: profile,
+                  isOwnProfile: _isOwnProfile(profile),
+                  catalogItems: profile.socialLinks
+                      .expand(
+                        (l) => l.catalogItems ?? const <CatalogItem>[],
+                      )
+                      .toList(),
+                ),
+              ),
+            );
+            if (mounted) _fetchProfile();
+          },
+        ),
+      if (!_rewards.isEmpty)
+        (
+          icon: Icons.card_giftcard_rounded,
+          label: 'Rewards',
+          onTap: () {
+            Navigator.of(context).push(
+              AppPageRoute(
+                builder: (_) => BusinessRewardsScreen(
+                  businessId: profile.id ?? '',
+                  businessName: name,
+                ),
+              ),
+            );
+          },
+        ),
+    ];
   }
 
   Future<void> _openScannedLink(SocialLink link, UserProfile profile) async {
@@ -1700,7 +1752,7 @@ class _ScannedActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final h = AuthScale.of(context).buttonH;
+    const h = 46.0;
     final enabled = onTap != null;
     return Material(
       color: Colors.transparent,
@@ -1754,7 +1806,7 @@ class _ScannedActionPill extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: WaUi.body.copyWith(
                       fontSize:
-                          AuthScale.of(context).s(AuthUi.buttonLabelSize),
+                          14,
                       fontWeight: FontWeight.w700,
                       color: !enabled
                           ? const Color(0xFF111827)

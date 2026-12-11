@@ -3991,4 +3991,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '$hours گھنٹے $minutes منٹ';
   }
+
+  @override
+  String get itemNoteHint => 'کوئی خاص ہدایت؟ (اختیاری)';
 }

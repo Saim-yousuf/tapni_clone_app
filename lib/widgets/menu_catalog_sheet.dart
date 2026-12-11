@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:tapni_app/widgets/reward_hint.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/models/cart_line_item.dart';
 import 'package:tapni_app/models/catalog_item.dart';
@@ -2035,6 +2036,14 @@ class _MenuCatalogSheetState extends State<MenuCatalogSheet> {
         children: [
           if (businessId != null &&
               businessId.isNotEmpty &&
+              widget.isCustomerView)
+            RewardHint(
+              businessId: businessId,
+              businessName: widget.businessName ?? '',
+              padding: const EdgeInsets.only(bottom: 10),
+            ),
+          if (businessId != null &&
+              businessId.isNotEmpty &&
               itemCount > 0 &&
               widget.isCustomerView) ...[
             CheckoutCouponCard(
@@ -2667,7 +2676,7 @@ class _CartBagIndicator extends StatelessWidget {
     return CircleAssetButton(
       asset: 'assets/images/png/bag-icon.png',
       iconSize: 16,
-      badge: count > 0,
+      count: count,
     );
   }
 }

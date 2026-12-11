@@ -23,6 +23,7 @@ class ApiHandler {
     bool authorization = false,
     bool multiFileAdd = false,
     String? tokenKey,
+    String? authToken,
     Map<String, String>? headers,
   }) async {
     try {
@@ -30,7 +31,7 @@ class ApiHandler {
         'Content-Type': 'application/json',
         if (authorization)
           'Authorization':
-              "Bearer ${SharedPrefHelper.getString(tokenKey ?? SharedPrefHelper.utils.authorizedToken)}",
+              "Bearer ${authToken ?? SharedPrefHelper.getString(tokenKey ?? SharedPrefHelper.utils.authorizedToken)}",
         ...?headers,
       };
 
@@ -127,7 +128,15 @@ class ApiHandler {
       // Any HTTP response means we are reachable — clear false offline state.
       ConnectivityProvider.instance?.reportApiReachable();
 
-      return _handleResponse(response);
+      return _handleResponse(
+        response,
+        activeSession:
+            authToken == null ||
+            authToken ==
+                SharedPrefHelper.getString(
+                  SharedPrefHelper.utils.authorizedToken,
+                ),
+      );
     } catch (e) {
       PrintLog.logMessage("Request failed: $e");
       return ApiResponse<dynamic>(
@@ -138,7 +147,10 @@ class ApiHandler {
     }
   }
 
-  static ApiResponse<dynamic> _handleResponse(http.Response response) {
+  static ApiResponse<dynamic> _handleResponse(
+    http.Response response, {
+    bool activeSession = true,
+  }) {
     final statusCode = response.statusCode;
     dynamic decoded;
 
@@ -158,7 +170,7 @@ class ApiHandler {
 
     final apiResponse = ApiResponse.fromJson(statusCode, decoded);
 
-    if (statusCode == 401) {
+    if (statusCode == 401 && activeSession) {
       final message = (apiResponse.message ?? '').toLowerCase();
       if (message.contains('device session') ||
           message.contains('logged out')) {

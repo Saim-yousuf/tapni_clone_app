@@ -1,27 +1,12 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:tapni_app/models/lead.dart';
 import 'package:tapni_app/models/contact_category.dart';
 import 'package:tapni_app/models/activity.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
-import 'package:tapni_app/repository/catalog_repo.dart';
-import 'package:tapni_app/repository/attendance_repo.dart';
-import 'package:tapni_app/repository/invitation_repo.dart';
-import 'package:tapni_app/repository/follow_repo.dart';
-import 'package:tapni_app/models/attendance.dart';
-import 'package:tapni_app/models/invitation.dart';
-import 'package:tapni_app/utils/preference_helper.dart';
 
 class LeadsProvider extends ChangeNotifier {
   final AuthRepo _authRepo = AuthRepo();
-  final CatalogRepo _catalogRepo = CatalogRepo();
-  final AttendanceRepo _attendanceRepo = AttendanceRepo();
-  final InvitationRepo _invitationRepo = InvitationRepo();
-  final FollowRepo _followRepo = FollowRepo();
 
-  static const _pushLeadTypes = {'profile_scan', 'contact_exchange'};
-  static const _maxPushLeadNotifications = 50;
 
   List<Lead> _leads = [];
   List<ContactCategory> _categories = [];
@@ -37,9 +22,6 @@ class LeadsProvider extends ChangeNotifier {
   DateTime? _startDate;
   DateTime? _endDate;
   List<String> _activeMarkers = [];
-
-  // ── Notifications (API + local push inbox) ─────────────────────────────────
-  final List<Map<String, dynamic>> _notifications = [];
 
   // ── Activities (local mock state) ───────────────────────────────────────────
   final List<Activity> _activities = [];
@@ -117,16 +99,10 @@ class LeadsProvider extends ChangeNotifier {
   DateTime? get endDate => _endDate;
   List<String> get activeMarkers => _activeMarkers;
 
-  // ── Notifications getters ───────────────────────────────────────────────────
-  List<Map<String, dynamic>> get notifications => _notifications;
-  int get unreadNotificationsCount =>
-      _notifications.where((n) => n['isRead'] == false).length;
-
   // ── Activities getter ────────────────────────────────────────────────────────
   List<Activity> get activities => _activities;
 
   LeadsProvider() {
-    _loadPushLeadNotifications();
     fetchCategories();
     fetchLeads();
   }
@@ -241,7 +217,6 @@ class LeadsProvider extends ChangeNotifier {
   void clearData() {
     _leads.clear();
     _categories.clear();
-    _notifications.clear();
     _activities.clear();
     _isLoading = false;
     _hasLoadedLeads = false;
@@ -253,7 +228,6 @@ class LeadsProvider extends ChangeNotifier {
     _activeMarkers = [];
     _activeCategoryId = null;
     _searchQuery = '';
-    _persistPushLeadNotifications();
     notifyListeners();
   }
 
@@ -422,402 +396,6 @@ class LeadsProvider extends ChangeNotifier {
       debugPrint("Error deleting category: $e");
     }
     return false;
-  }
-
-  // ── Notifications management ─────────────────────────────────────────────────
-  Future<void> refreshNotifications({required bool isBusinessUser}) async {
-    _loadPushLeadNotifications();
-    await fetchEmployeeInvitationNotifications();
-    await fetchEventInvitationNotifications();
-    await fetchFollowNotifications();
-    if (isBusinessUser) {
-      await fetchCatalogOrderNotifications(isBusinessUser: true);
-    }
-  }
-
-  /// Inserts / updates a push-only lead notification so it appears in-app.
-  void upsertPushLeadNotification({
-    required String type,
-    required String title,
-    required String body,
-    String? id,
-    String? action,
-    String? actorName,
-  }) {
-    if (!_pushLeadTypes.contains(type)) return;
-
-    final notifId = (id != null && id.isNotEmpty)
-        ? id
-        : '${type}_${DateTime.now().millisecondsSinceEpoch}';
-
-    _notifications.removeWhere((n) => n['id'] == notifId);
-    _notifications.insert(0, {
-      'id': notifId,
-      'type': type,
-      'title': title,
-      'body': body,
-      'time': 'Just now',
-      'isRead': false,
-      if (action != null && action.isNotEmpty) 'action': action,
-      if (actorName != null && actorName.isNotEmpty) 'actorName': actorName,
-      'createdAt': DateTime.now().toIso8601String(),
-    });
-
-    // Cap persisted push inbox size.
-    final pushItems =
-        _notifications.where((n) => _pushLeadTypes.contains(n['type'])).toList();
-    if (pushItems.length > _maxPushLeadNotifications) {
-      for (final extra in pushItems.skip(_maxPushLeadNotifications)) {
-        _notifications.removeWhere((n) => n['id'] == extra['id']);
-      }
-    }
-
-    _sortNotifications();
-    _persistPushLeadNotifications();
-    notifyListeners();
-  }
-
-  void _loadPushLeadNotifications() {
-    try {
-      final raw = SharedPrefHelper.getString(
-        SharedPrefHelper.utils.leadPushNotifications,
-      );
-      if (raw.isEmpty) return;
-
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
-
-      _notifications.removeWhere((n) => _pushLeadTypes.contains(n['type']));
-
-      for (final item in decoded.whereType<Map>()) {
-        final map = Map<String, dynamic>.from(item);
-        final type = map['type']?.toString() ?? '';
-        if (!_pushLeadTypes.contains(type)) continue;
-        _notifications.add({
-          'id': map['id']?.toString() ??
-              '${type}_${DateTime.now().millisecondsSinceEpoch}',
-          'type': type,
-          'title': map['title']?.toString() ?? _defaultPushTitle(type),
-          'body': map['body']?.toString() ?? '',
-          'time': map['time']?.toString() ??
-              _formatOrderTime(map['createdAt']?.toString()),
-          'isRead': map['isRead'] == true,
-          if (map['action'] != null) 'action': map['action'].toString(),
-          if (map['actorName'] != null)
-            'actorName': map['actorName'].toString(),
-          if (map['createdAt'] != null)
-            'createdAt': map['createdAt'].toString(),
-        });
-      }
-      _sortNotifications();
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Error loading push lead notifications: $e');
-    }
-  }
-
-  void _persistPushLeadNotifications() {
-    try {
-      final pushItems = _notifications
-          .where((n) => _pushLeadTypes.contains(n['type']))
-          .map(
-            (n) => {
-              'id': n['id'],
-              'type': n['type'],
-              'title': n['title'],
-              'body': n['body'],
-              'time': n['time'],
-              'isRead': n['isRead'] == true,
-              if (n['action'] != null) 'action': n['action'],
-              if (n['actorName'] != null) 'actorName': n['actorName'],
-              if (n['createdAt'] != null) 'createdAt': n['createdAt'],
-            },
-          )
-          .toList();
-      SharedPrefHelper.putString(
-        SharedPrefHelper.utils.leadPushNotifications,
-        jsonEncode(pushItems),
-      );
-    } catch (e) {
-      debugPrint('Error persisting push lead notifications: $e');
-    }
-  }
-
-  String _defaultPushTitle(String type) {
-    switch (type) {
-      case 'profile_scan':
-        return 'New Card Scan';
-      case 'contact_exchange':
-        return 'Contact Update';
-      default:
-        return 'Notification';
-    }
-  }
-
-  Future<void> fetchEmployeeInvitationNotifications() async {
-    try {
-      final res = await _attendanceRepo.getMyInvitations();
-      if (!res.success) return;
-
-      _notifications.removeWhere((n) => n['type'] == 'employee_invitation');
-
-      final invitations = parseAttendanceList(
-        res.data,
-        AttendanceEmployee.fromJson,
-      );
-
-      for (final invitation in invitations) {
-        _notifications.add({
-          'id': invitation.id,
-          'type': 'employee_invitation',
-          'title': 'Employee Invitation',
-          'body':
-              '${invitation.business.displayName} invited you to join their team',
-          'time': 'Just now',
-          'isRead': false,
-        });
-      }
-
-      _sortNotifications();
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Error fetching employee invitations: $e');
-    }
-  }
-
-  Future<void> fetchEventInvitationNotifications() async {
-    try {
-      final res = await _invitationRepo.getReceived();
-      if (!res.success || res.data == null) return;
-
-      _notifications.removeWhere((n) => n['type'] == 'event_invitation');
-
-      final data = res.data;
-      final list = data is Map<String, dynamic> && data['data'] != null
-          ? data['data']
-          : data;
-
-      if (list is! List) return;
-
-      for (final item in list.whereType<Map<String, dynamic>>()) {
-        final invitation = EventInvitation.fromJson(item);
-        _notifications.add({
-          'id': invitation.id,
-          'type': 'event_invitation',
-          'title': invitation.title,
-          'body':
-              '${invitation.sender.displayName} invited you · ${invitation.typeDisplay}',
-          'time': invitation.createdAt != null ? 'Recently' : 'Just now',
-          'isRead': false,
-        });
-      }
-
-      _sortNotifications();
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Error fetching event invitations: $e');
-    }
-  }
-
-  Future<void> fetchFollowNotifications() async {
-    try {
-      final res = await _followRepo.notifications();
-      if (!res.success || res.data == null) return;
-
-      _notifications.removeWhere(
-        (n) => n['type'] == 'follow_request' || n['type'] == 'follow_accepted',
-      );
-
-      final data = res.data;
-      final map = data is Map<String, dynamic> ? data : <String, dynamic>{};
-      final requests = map['requests'] as List? ?? [];
-      final accepted = map['accepted'] as List? ?? [];
-
-      for (final item in requests.whereType<Map>()) {
-        final json = Map<String, dynamic>.from(item);
-        final user = json['user'] is Map
-            ? Map<String, dynamic>.from(json['user'] as Map)
-            : <String, dynamic>{};
-        final name = (user['name'] ?? user['username'] ?? '').toString();
-        _notifications.add({
-          'id': json['id']?.toString() ?? '',
-          'type': 'follow_request',
-          'title': 'Follow request',
-          'body': '$name wants to view your profile',
-          'time': 'Just now',
-          'isRead': json['isRead'] == true,
-          'userId': user['id']?.toString(),
-          'username': user['username']?.toString(),
-          'userName': name,
-          'profilePhoto': user['profilePhoto']?.toString(),
-        });
-      }
-
-      for (final item in accepted.whereType<Map>()) {
-        final json = Map<String, dynamic>.from(item);
-        final user = json['user'] is Map
-            ? Map<String, dynamic>.from(json['user'] as Map)
-            : <String, dynamic>{};
-        final name = (user['name'] ?? user['username'] ?? '').toString();
-        _notifications.add({
-          'id': json['id']?.toString() ?? '',
-          'type': 'follow_accepted',
-          'title': 'Request accepted',
-          'body': '$name accepted your request',
-          'time': 'Just now',
-          'isRead': json['isRead'] == true,
-          'userId': user['id']?.toString(),
-          'username': user['username']?.toString(),
-          'userName': name,
-          'profilePhoto': user['profilePhoto']?.toString(),
-        });
-      }
-
-      _sortNotifications();
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Error fetching follow notifications: $e');
-    }
-  }
-
-  Future<bool> acceptFollowRequest(String followId) async {
-    final res = await _followRepo.accept(followId: followId);
-    if (res.success) {
-      await fetchFollowNotifications();
-    }
-    return res.success;
-  }
-
-  Future<bool> declineFollowRequest(String followId) async {
-    final res = await _followRepo.decline(followId: followId);
-    if (res.success) {
-      await fetchFollowNotifications();
-    }
-    return res.success;
-  }
-
-  void _sortNotifications() {
-    _notifications.sort((a, b) {
-      if (a['isRead'] == b['isRead']) return 0;
-      return (a['isRead'] as bool) ? 1 : -1;
-    });
-  }
-
-  Future<void> fetchCatalogOrderNotifications({required bool isBusinessUser}) async {
-    if (!isBusinessUser) return;
-
-    try {
-      final orders = await _catalogRepo.getBusinessOrders();
-      if (orders == null) return;
-
-      _notifications.removeWhere((n) => n['type'] == 'catalog_order');
-
-      for (final order in orders) {
-        _notifications.add({
-          'id': order.id,
-          'type': 'catalog_order',
-          'catalogType': order.catalogType,
-          'title': order.catalogType,
-          'body': order.hasToken
-              ? '${order.tokenLabel} · ${order.customerName} ordered: ${order.itemsSummary}'
-              : '${order.customerName} ordered: ${order.itemsSummary}',
-          'time': _formatOrderTime(order.createdAt?.toIso8601String()),
-          'isRead': order.isRead,
-        });
-      }
-
-      _sortNotifications();
-
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Error fetching catalog orders: $e');
-    }
-  }
-
-  String _formatOrderTime(String? iso) {
-    if (iso == null || iso.isEmpty) return 'Just now';
-    try {
-      final dt = DateTime.parse(iso).toLocal();
-      final now = DateTime.now();
-      final diff = now.difference(dt);
-      if (diff.inMinutes < 1) return 'Just now';
-      if (diff.inHours < 1) return '${diff.inMinutes}m ago';
-      if (diff.inDays < 1) return '${diff.inHours}h ago';
-      return '${diff.inDays}d ago';
-    } catch (_) {
-      return 'Just now';
-    }
-  }
-
-  void markAllNotificationsAsRead() {
-    for (final n in _notifications) {
-      n['isRead'] = true;
-    }
-    _catalogRepo.markAllOrdersRead();
-    _followRepo.markAllRead();
-    _persistPushLeadNotifications();
-    notifyListeners();
-  }
-
-  void clearNotification(String id) {
-    final item = _notifications.firstWhere(
-      (n) => n['id'] == id,
-      orElse: () => {},
-    );
-    if (item['type'] == 'catalog_order') {
-      _catalogRepo.markOrderRead(id);
-    }
-    _notifications.removeWhere((n) => n['id'] == id);
-    if (_pushLeadTypes.contains(item['type'])) {
-      _persistPushLeadNotifications();
-    }
-    notifyListeners();
-  }
-
-  void toggleNotificationRead(String id) {
-    final idx = _notifications.indexWhere((n) => n['id'] == id);
-    if (idx != -1) {
-      final wasRead = _notifications[idx]['isRead'] as bool;
-      _notifications[idx]['isRead'] = !wasRead;
-      if (!wasRead && _notifications[idx]['type'] == 'catalog_order') {
-        _catalogRepo.markOrderRead(id);
-      }
-      if (!wasRead &&
-          (_notifications[idx]['type'] == 'follow_request' ||
-              _notifications[idx]['type'] == 'follow_accepted')) {
-        _followRepo.markRead(followId: id);
-      }
-      if (_pushLeadTypes.contains(_notifications[idx]['type'])) {
-        _persistPushLeadNotifications();
-      }
-      notifyListeners();
-    }
-  }
-
-  void addNotification({
-    required String title,
-    required String body,
-    String? time,
-    String? type,
-  }) {
-    final resolvedType = type?.trim() ?? '';
-    if (_pushLeadTypes.contains(resolvedType)) {
-      upsertPushLeadNotification(
-        type: resolvedType,
-        title: title,
-        body: body,
-      );
-      return;
-    }
-    _notifications.insert(0, {
-      'id': DateTime.now().millisecondsSinceEpoch.toString(),
-      'title': title,
-      'body': body,
-      'time': time ?? 'Just now',
-      'isRead': false,
-      if (resolvedType.isNotEmpty) 'type': resolvedType,
-    });
-    notifyListeners();
   }
 
   // ── Activities management ────────────────────────────────────────────────────

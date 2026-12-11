@@ -5,12 +5,59 @@ import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/business_categories.dart';
 import 'package:tapni_app/utils/constant.dart';
 import 'package:tapni_app/utils/explore_actions.dart';
+import 'package:tapni_app/utils/explore_location.dart';
 import 'package:tapni_app/utils/money_format.dart';
+import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'package:tapni_app/widgets/shop_product_card.dart';
 
 const _green = Color(0xFF10A375);
-const _muted = Color(0xFF6B7280);
+const _red = Color(0xFFDC2626);
+
+class ExplorePalette {
+  final bool isDark;
+
+  const ExplorePalette._(this.isDark);
+
+  factory ExplorePalette.of(BuildContext context) =>
+      ExplorePalette._(Theme.of(context).brightness == Brightness.dark);
+
+  Color get text => isDark ? Colors.white : WaUi.primaryText;
+  Color get inverse => isDark ? Colors.black : Colors.white;
+  Color get muted => isDark ? const Color(0xFFB0B3B8) : const Color(0xFF8E8E93);
+  Color get background => isDark ? Colors.black : WaUi.toolsScaffold;
+  Color get surface => isDark ? const Color(0xFF1A1A1A) : WaUi.surface;
+  Color get fill => isDark ? const Color(0xFF2A2B2C) : const Color(0xFFF2F2F7);
+  Color get border =>
+      isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
+
+  BoxDecoration card() => BoxDecoration(
+    color: surface,
+    borderRadius: BorderRadius.circular(WaUi.radiusLg),
+    border: Border.all(color: border),
+  );
+}
+
+class ExploreCard extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  const ExploreCard({super.key, required this.child, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ExplorePalette.of(context);
+    return Material(
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(WaUi.radiusLg),
+        side: BorderSide(color: palette.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: child),
+    );
+  }
+}
 
 void openExploreBusiness(BuildContext context, String username) {
   if (username.isEmpty) return;
@@ -25,14 +72,9 @@ class ExploreItemCard extends StatelessWidget {
   const ExploreItemCard({super.key, required this.item});
 
   String get _badge {
-    if (item.openNow == false) return 'Closed now';
+    if (item.openNow == false) return 'Closed';
     if (item.discountPercent > 0) return '${item.discountPercent}% OFF';
-    return switch (item.section) {
-      'food' => 'Food',
-      'services' => 'Service',
-      'stays' => 'Stay',
-      _ => 'Product',
-    };
+    return '';
   }
 
   @override
@@ -40,7 +82,6 @@ class ExploreItemCard extends StatelessWidget {
     return ShopProductCard(
       title: item.name,
       imageUrl: item.image,
-      category: item.category,
       sellerName: item.businessName,
       price: item.price,
       originalPrice: item.originalPrice,
@@ -72,7 +113,10 @@ class ExploreItemWrap extends StatelessWidget {
           runSpacing: spacing,
           children: [
             for (final item in items)
-              SizedBox(width: width, child: ExploreItemCard(item: item)),
+              SizedBox(
+                width: width,
+                child: ExploreItemCard(item: item),
+              ),
           ],
         );
       },
@@ -87,128 +131,110 @@ class ExploreBusinessTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final text = isDark ? Colors.white : const Color(0xFF111827);
-    final imageBg = isDark ? const Color(0xFF2A2B2C) : const Color(0xFFF4F4F5);
+    final palette = ExplorePalette.of(context);
     final photo = business.coverPhoto?.isNotEmpty == true
         ? business.coverPhoto!
         : (business.profilePhoto ?? '');
     final fallback = ColoredBox(
-      color: imageBg,
-      child: const Icon(Icons.storefront_outlined, color: _muted),
+      color: palette.fill,
+      child: Icon(Icons.storefront_outlined, color: palette.muted),
     );
     final details = [
       if (business.businessCategory.isNotEmpty)
         businessCategoryLabel(context, business.businessCategory),
       if (business.distanceKm != null)
-        '${business.distanceKm!.toStringAsFixed(1)} km'
+        formatDistanceKm(business.distanceKm!)
       else if (business.city.isNotEmpty)
         business.city,
     ].join(' · ');
+    final statusStyle = TextStyle(color: palette.muted, fontSize: 12);
 
-    return Material(
-      color: isDark ? const Color(0xFF1A1A1A) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: isDark ? const Color(0xFF3A3B3C) : const Color(0xFFE8E8ED),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => openExploreBusiness(context, business.username),
+    return ExploreCard(
+      onTap: () => openExploreBusiness(context, business.username),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
         child: Row(
           children: [
-            SizedBox(
-              width: 92,
-              height: 96,
-              child: photo.isEmpty
-                  ? fallback
-                  : CachedAppImage(
-                      url: photo,
-                      width: 92,
-                      height: 96,
-                      fit: BoxFit.cover,
-                      placeholder: ColoredBox(color: imageBg),
-                      error: fallback,
-                    ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      business.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                width: 80,
+                height: 80,
+                child: photo.isEmpty
+                    ? fallback
+                    : CachedAppImage(
+                        url: photo,
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
+                        placeholder: ColoredBox(color: palette.fill),
+                        error: fallback,
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      details,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _muted, fontSize: 12),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (Constants.reviewsEnabled)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 14,
-                                color: Color(0xFFF5A623),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                business.reviewCount > 0
-                                    ? '${business.avgRating.toStringAsFixed(1)} (${business.reviewCount})'
-                                    : 'New',
-                                style: TextStyle(
-                                  color: text,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (business.openNow != null)
-                          Text(
-                            business.openNow! ? 'Open' : 'Closed',
-                            style: TextStyle(
-                              color: business.openNow!
-                                  ? _green
-                                  : const Color(0xFFDC2626),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        if (business.delivers)
-                          const Text(
-                            'Delivery',
-                            style: TextStyle(color: _muted, fontSize: 12),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(right: 10),
-              child: Icon(Icons.chevron_right_rounded, color: _muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    business.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: palette.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: statusStyle,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (business.openNow != null)
+                        Text(
+                          business.openNow! ? 'Open' : 'Closed',
+                          style: TextStyle(
+                            color: business.openNow! ? _green : _red,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      if (Constants.reviewsEnabled && business.reviewCount > 0)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              size: 14,
+                              color: palette.text,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              '${business.avgRating.toStringAsFixed(1)} (${business.reviewCount})',
+                              style: TextStyle(
+                                color: palette.text,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (business.delivers)
+                        Text('Delivery', style: statusStyle),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -231,78 +257,113 @@ class ExploreCouponCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => openExploreBusiness(context, coupon.businessUsername),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 72,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _value,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFFFBBF24),
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
+    final palette = ExplorePalette.of(context);
+    return _OfferShell(
+      onTap: () => openExploreBusiness(context, coupon.businessUsername),
+      leading: Padding(
+        padding: const EdgeInsets.all(6),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _value,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: palette.text,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
+          ),
+        ),
+      ),
+      title: coupon.title,
+      subtitle: [
+        coupon.businessName,
+        if (coupon.distanceKm != null)
+          formatDistanceKm(coupon.distanceKm!),
+      ].join(' · '),
+      footnote: coupon.code.isEmpty ? '' : 'Code: ${coupon.code}',
+    );
+  }
+}
+
+class _OfferShell extends StatelessWidget {
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final String footnote;
+  final VoidCallback onTap;
+
+  const _OfferShell({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.footnote,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ExplorePalette.of(context);
+    return ExploreCard(
+      onTap: onTap,
+      child: Container(
+        width: 264,
+        constraints: const BoxConstraints(minHeight: 108),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: palette.fill,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: leading,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: palette.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: palette.muted, fontSize: 12),
+                  ),
+                  if (footnote.isNotEmpty) ...[
+                    const SizedBox(height: 5),
                     Text(
-                      coupon.title,
+                      footnote,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      [
-                        coupon.businessName,
-                        if (coupon.distanceKm != null)
-                          '${coupon.distanceKm!.toStringAsFixed(1)} km',
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white70,
+                      style: TextStyle(
+                        color: palette.text,
                         fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (coupon.code.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        'Code: ${coupon.code}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-              const Icon(Icons.chevron_right_rounded, color: Colors.white54),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

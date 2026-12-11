@@ -1,3 +1,4 @@
+import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:tapni_app/models/explore_business.dart';
@@ -161,10 +162,10 @@ class _ExploreOfferDetailScreenState extends State<ExploreOfferDetailScreen> {
                                 height: 44,
                                 color: BarqodyChrome.fieldFill,
                                 child: logo != null && logo.isNotEmpty
-                                    ? Image.network(
-                                        logo,
+                                    ? CachedAppImage(
+                                        url: logo,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) =>
+                                        error:
                                             _Initial(name: offer.businessName),
                                       )
                                     : _Initial(name: offer.businessName),
@@ -380,12 +381,12 @@ class _OfferStampCard extends StatelessWidget {
         children: [
           if (logoUrl != null && logoUrl!.isNotEmpty)
             ClipOval(
-              child: Image.network(
-                logoUrl!,
+              child: CachedAppImage(
+                url: logoUrl!,
                 width: 64,
                 height: 64,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
+                error:
                     _Initial(name: offer.businessName, size: 64),
               ),
             )

@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/models/business_website/business_website_models.dart';
 import 'package:tapni_app/models/link_template.dart';
+import 'package:tapni_app/helper/image_helper.dart';
+import 'package:tapni_app/models/social_link.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/repository/business_website_repo.dart';
 import 'package:tapni_app/screens/business_website/business_presence_ui.dart';
@@ -896,6 +898,71 @@ class _BusinessWebsiteSettingsScreenState
     );
   }
 
+  Future<void> _changeProfileIcon() async {
+    final website = _website;
+    if (website == null) return;
+    final provider = Provider.of<ProfileProvider>(context, listen: false);
+    final catalogType = catalogTypeFromWebsiteType(website.websiteType);
+    bool matches(SocialLink link) =>
+        (link.isBusinessWebsiteLink || link.isCatalogLink) &&
+        catalogTypesMatch(link.catalogType, catalogType);
+    if (!provider.profile.socialLinks.any(matches)) {
+      showAppToast(
+        context,
+        'Publish your website first, then change its icon.',
+        kind: AppToastKind.info,
+      );
+      return;
+    }
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(BarqodyChrome.sheetRadius),
+        ),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.photo_outlined, color: Colors.black),
+              title: const Text('Choose my own image'),
+              onTap: () => Navigator.pop(ctx, 'pick'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.refresh_rounded, color: Colors.black),
+              title: const Text('Use default icon'),
+              onTap: () => Navigator.pop(ctx, 'reset'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+
+    var logo = '';
+    if (choice == 'pick') {
+      final file = await pickFile();
+      if (file == null || !file.hasData) return;
+      logo = await pickedToBase64(file);
+    }
+    if (!mounted) return;
+    await provider.updateLinks(
+      links: [
+        for (final link in provider.profile.socialLinks)
+          matches(link) ? link.copyWith(logoUrl: logo) : link,
+      ],
+      context: context,
+    );
+    if (!mounted) return;
+    showAppToast(context, 'Icon updated', kind: AppToastKind.success);
+  }
+
   Widget _buildSettingsTab() {
     final w = _website!;
     final bookings = _isServiceSite || _isStaySite;
@@ -935,6 +1002,12 @@ class _BusinessWebsiteSettingsScreenState
                 title: 'Template',
                 subtitle: w.templateName ?? 'Choose a template',
                 onTap: _changeTemplate,
+              ),
+              BizRow(
+                icon: Icons.apps_rounded,
+                title: 'Profile icon',
+                subtitle: 'The icon customers tap on your profile',
+                onTap: _changeProfileIcon,
               ),
               BizRow(
                 icon: Icons.palette_outlined,

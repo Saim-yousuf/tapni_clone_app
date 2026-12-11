@@ -5,6 +5,7 @@ import 'package:tapni_app/l10n/l10n_lookup.dart';
 import 'package:tapni_app/models/stored_account.dart';
 import 'package:tapni_app/providers/invitation_provider.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
+import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/providers/subscription_provider.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
@@ -72,7 +73,14 @@ class AuthProvider extends ChangeNotifier {
       _clearLeadsData(context),
       _clearSubscriptionData(context),
       _clearInvitationData(context),
+      _clearNotificationData(context),
     ]);
+  }
+
+  Future<void> _clearNotificationData(BuildContext context) async {
+    if (context.mounted) {
+      Provider.of<NotificationProvider>(context, listen: false).clearData();
+    }
   }
 
   Future<void> _clearProfileData(BuildContext context) async {
@@ -516,11 +524,6 @@ class AuthProvider extends ChangeNotifier {
     final active = AccountStorage.getActiveAccount();
     if (active?.userId == userId) return true;
 
-    try {
-      await PushNotificationService.removeTokenFromBackend()
-          .timeout(const Duration(seconds: 3));
-    } catch (_) {}
-
     final ok = await AccountStorage.switchTo(userId);
     if (!ok) return false;
 
@@ -582,12 +585,10 @@ class AuthProvider extends ChangeNotifier {
         deviceSessionId.isNotEmpty &&
         activeSession.isNotEmpty &&
         activeSession != deviceSessionId) {
+      await AccountStorage.removeBySessionId(deviceSessionId);
+      refreshAccounts();
       return;
     }
-
-    try {
-      await PushNotificationService.removeTokenFromBackend();
-    } catch (_) {}
 
     await _clearAllUserData(context);
     final next = await AccountStorage.removeActive();
@@ -648,7 +649,7 @@ class AuthProvider extends ChangeNotifier {
     // Remove push token while this device session is still valid.
     // Must not block logout (FCM can throw on web / misconfigured Firebase).
     try {
-      await PushNotificationService.removeTokenFromBackend();
+      await PushNotificationService.removeTokenFromBackend(accounts: accounts);
     } catch (e) {
       debugPrint('AuthProvider.logout: push token cleanup failed — $e');
     }

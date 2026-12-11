@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -229,7 +230,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           children: [
             WaChatsHeader(
               title: context.l10n.analyticsDashboard,
-              actions: [NotificationIconButton()],
+              leading: widget.showBackButton
+                  ? CircleBackButton(onTap: () => Navigator.of(context).pop())
+                  : null,
+              actions: [if (!widget.showBackButton) NotificationIconButton()],
             ),
             Expanded(
               child: ClipRect(

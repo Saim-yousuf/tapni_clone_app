@@ -4001,6 +4001,9 @@ class AppLocalizationsKy extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
+
+  @override
+  String get itemNoteHint => 'Any special request? (optional)';
 }
 
 /// The translations for Kirghiz Kyrgyz, as used in Kyrgyzstan (`ky_KG`).

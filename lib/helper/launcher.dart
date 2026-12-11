@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/helper/link_entries_cache.dart';
@@ -117,6 +118,17 @@ bool isDuplicateCatalogInventoryLink(SocialLink link, List<SocialLink> all) {
   return false;
 }
 
+Future<bool> _isSiteLive(String url) async {
+  try {
+    final res = await http
+        .head(Uri.parse(url))
+        .timeout(const Duration(seconds: 6));
+    return res.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<bool> openPublishedWebsiteForCatalog(
   BuildContext context,
   SocialLink catalogLink, {
@@ -233,10 +245,10 @@ Future<bool> openPublishedWebsiteForCatalog(
           return catalogTypesMatch(catalogTypeFromWebsiteLink(l), wanted) ||
               catalogTypesMatch(l.catalogType, wanted);
         });
+    final vanity = Api.businessWebsite.vanitySite(username, websiteType);
     final preferTemplateOverSheet =
         hasWebsiteTile || !ReleaseFeatures.canUseShopping;
-    if (preferTemplateOverSheet) {
-      final vanity = Api.businessWebsite.vanitySite(username, websiteType);
+    if (preferTemplateOverSheet || await _isSiteLive(vanity)) {
       return openUrl(vanity, titleFallback);
     }
   }

@@ -104,17 +104,17 @@ class ProfileScreenShimmer extends StatelessWidget {
             children: [
               const SizedBox(height: 20),
               const ShimmerBox(
-                width: 130,
-                height: 130,
+                width: 96,
+                height: 96,
                 shape: BoxShape.circle,
               ),
               const SizedBox(height: 20),
-              const ShimmerBox(width: 180, height: 28, borderRadius: 8),
+              const ShimmerBox(width: 160, height: 22, borderRadius: 8),
               const SizedBox(height: 30),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  const columns = 3;
-                  const spacing = 12.0;
+                  const columns = 4;
+                  const spacing = 14.0;
                   final cellWidth =
                       (constraints.maxWidth - spacing * (columns - 1)) /
                           columns;

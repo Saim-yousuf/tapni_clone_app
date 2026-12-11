@@ -1427,6 +1427,16 @@ class LinkSheet {
     required BuildContext context,
     LinkTemplate? template,
   }) {
+    if (template != null &&
+        (template.actionType == 'menu_catalog' ||
+            isBusinessWebsiteLinkTemplate(template)) &&
+        !isDocumentsLinkTemplate(template)) {
+      return BusinessLinkIcon(
+        catalogType: template.catalogType,
+        label: template.label,
+        size: size,
+      );
+    }
     final isProUser = Provider.of<ProfileProvider>(
       context,
       listen: false,

@@ -255,7 +255,8 @@ class _BusinessWebsiteOrderingScreenState
           ),
           Switch.adaptive(
             value: value,
-            activeColor: Colors.black,
+            activeTrackColor: Colors.black,
+            activeThumbColor: Colors.white,
             onChanged: onChanged,
           ),
         ],

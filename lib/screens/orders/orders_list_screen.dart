@@ -2,6 +2,7 @@ import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -51,6 +52,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
   _StatusGroup _group = _StatusGroup.all;
   String _search = '';
   bool _bookingsTab = false;
+  bool _compactHeader = false;
 
   // Applied advanced filters
   String _catalogType = ''; // menu|products|services|'' ; stay/appt use bookingKind
@@ -379,6 +381,25 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
     return open == 0 ? label : '$label ($open new)';
   }
 
+  bool _onUserScroll(UserScrollNotification notification) {
+    if (notification.depth != 0 ||
+        notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    var compact = _compactHeader;
+    if (notification.direction == ScrollDirection.reverse &&
+        notification.metrics.maxScrollExtent > 160) {
+      compact = true;
+    } else if (notification.direction == ScrollDirection.forward) {
+      compact = false;
+    }
+    if (compact != _compactHeader) {
+      if (compact) FocusScope.of(context).unfocus();
+      setState(() => _compactHeader = compact);
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final title =
@@ -409,78 +430,91 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
                 )
               : null,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            OrderUi.sidePad,
-            0,
-            OrderUi.sidePad,
-            12,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: _onSearchChanged,
-                  style: WaUi.body,
-                  decoration: InputDecoration(
-                    hintText: widget.isBusinessView
-                        ? 'Search customer, #order, item…'
-                        : 'Search business, #order, item…',
-                    hintStyle: WaUi.caption.copyWith(color: OrderUi.muted),
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      color: OrderUi.muted,
-                      size: 20,
-                    ),
-                    suffixIcon: _searchCtrl.text.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _search = '');
-                              _load();
-                            },
-                            icon: const Icon(Icons.clear, size: 18),
+        ClipRect(
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            heightFactor: _compactHeader ? 0 : 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    OrderUi.sidePad,
+                    0,
+                    OrderUi.sidePad,
+                    12,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: _onSearchChanged,
+                          style: WaUi.body,
+                          decoration: InputDecoration(
+                            hintText: widget.isBusinessView
+                                ? 'Search customer, #order, item…'
+                                : 'Search business, #order, item…',
+                            hintStyle: WaUi.caption.copyWith(color: OrderUi.muted),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: OrderUi.muted,
+                              size: 20,
+                            ),
+                            suffixIcon: _searchCtrl.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _search = '');
+                                      _load();
+                                    },
+                                    icon: const Icon(Icons.clear, size: 18),
+                                  ),
+                            filled: true,
+                            fillColor: BarqodyChrome.searchBg,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
-                    filled: true,
-                    fillColor: BarqodyChrome.searchBg,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      _FiltersButton(
+                        count: _activeFilterCount,
+                        onTap: _openFilters,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              _FiltersButton(
-                count: _activeFilterCount,
-                onTap: _openFilters,
-              ),
-            ],
+                if (widget.isBusinessView)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      OrderUi.sidePad,
+                      0,
+                      OrderUi.sidePad,
+                      10,
+                    ),
+                    child: BizSegment(
+                      labels: [
+                        _segmentLabel('Orders', false),
+                        _segmentLabel('Bookings', true),
+                      ],
+                      index: _bookingsTab ? 1 : 0,
+                      onChanged: (i) => setState(() => _bookingsTab = i == 1),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        if (widget.isBusinessView)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              OrderUi.sidePad,
-              0,
-              OrderUi.sidePad,
-              10,
-            ),
-            child: BizSegment(
-              labels: [
-                _segmentLabel('Orders', false),
-                _segmentLabel('Bookings', true),
-              ],
-              index: _bookingsTab ? 1 : 0,
-              onChanged: (i) => setState(() => _bookingsTab = i == 1),
-            ),
-          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: OrderUi.sidePad),
           child: _StatusGroupTabs(
@@ -521,6 +555,8 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
           ),
         const SizedBox(height: 10),
         Expanded(
+          child: NotificationListener<UserScrollNotification>(
+          onNotification: _onUserScroll,
           child: RefreshIndicator(
             color: Colors.black,
             onRefresh: _load,
@@ -576,6 +612,7 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
                               );
                             },
                           ),
+          ),
           ),
         ),
       ],

@@ -560,7 +560,8 @@ class _EmployeeSettingsScreenState extends State<EmployeeSettingsScreen> {
                           ),
                         ),
                         value: _bookableForAppointments,
-                        activeThumbColor: Colors.black,
+                        activeTrackColor: Colors.black,
+                        activeThumbColor: Colors.white,
                         onChanged: (v) =>
                             setState(() => _bookableForAppointments = v),
                       ),

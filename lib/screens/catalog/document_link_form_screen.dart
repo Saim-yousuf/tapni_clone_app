@@ -328,7 +328,8 @@ class _DocumentLinkFormScreenState extends State<DocumentLinkFormScreen> {
                           ),
                           Switch.adaptive(
                             value: _showLink,
-                            activeColor: Colors.black,
+                            activeTrackColor: Colors.black,
+                            activeThumbColor: Colors.white,
                             onChanged: (val) => setState(() => _showLink = val),
                           ),
                         ],

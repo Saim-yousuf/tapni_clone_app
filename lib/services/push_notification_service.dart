@@ -1,4 +1,3 @@
-import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,21 +8,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/firebase_options.dart';
-import 'package:tapni_app/providers/leads_provider.dart';
-import 'package:tapni_app/providers/profile_provider.dart';
-import 'package:tapni_app/providers/subscription_provider.dart';
+import 'package:tapni_app/models/stored_account.dart';
 import 'package:tapni_app/providers/invitation_provider.dart';
+import 'package:tapni_app/providers/notification_provider.dart';
+import 'package:tapni_app/providers/subscription_provider.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
-import 'package:tapni_app/screens/attendance/employee/employee_invitations_screen.dart';
-import 'package:tapni_app/screens/invitations/invitation_detail_screen.dart';
-import 'package:tapni_app/screens/invitations/invitations_home_screen.dart';
-import 'package:tapni_app/screens/loyalty_program/customer/customer_loyalty_home_screen.dart';
-import 'package:tapni_app/screens/main_shell.dart';
-import 'package:tapni_app/screens/orders/order_detail_screen.dart';
-import 'package:tapni_app/screens/subscription_screen.dart';
-import 'package:tapni_app/screens/notifications_screen.dart';
 import 'package:tapni_app/services/account_storage.dart';
 import 'package:tapni_app/services/device_session_guard.dart';
+import 'package:tapni_app/services/notification_router.dart';
 import 'package:tapni_app/utils/preference_helper.dart';
 import 'package:tapni_app/utils/release_features.dart';
 
@@ -35,13 +27,6 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
   final type = message.data['type']?.toString() ?? '';
   final action = message.data['action']?.toString() ?? '';
-
-  // Persist lead pushes so they appear in the in-app Notifications list.
-  if (type == 'profile_scan' || type == 'contact_exchange') {
-    await _persistLeadPushFromBackground(message);
-    return;
-  }
-
   if (type != 'device_session' || action != 'logged_out') return;
 
   final sessionId = message.data['deviceSessionId']?.toString() ?? '';
@@ -51,6 +36,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (sessionId.isNotEmpty &&
       activeSession.isNotEmpty &&
       sessionId != activeSession) {
+    await AccountStorage.removeBySessionId(sessionId);
     return;
   }
 
@@ -69,47 +55,6 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final active = AccountStorage.getActiveAccount();
   if (active != null) {
     await AccountStorage.removeActive();
-  }
-}
-
-Future<void> _persistLeadPushFromBackground(RemoteMessage message) async {
-  final data = message.data;
-  final type = data['type']?.toString() ?? '';
-  if (type != 'profile_scan' && type != 'contact_exchange') return;
-
-  final title = data['title']?.toString() ??
-      message.notification?.title ??
-      (type == 'profile_scan' ? 'New Card Scan' : 'Contact Update');
-  final body = data['body']?.toString() ??
-      message.notification?.body ??
-      '';
-  final id =
-      '${type}_${DateTime.now().millisecondsSinceEpoch}';
-
-  try {
-    final key = SharedPrefHelper.utils.leadPushNotifications;
-    final raw = SharedPrefHelper.getString(key);
-    final List<dynamic> list =
-        raw.isEmpty ? <dynamic>[] : (jsonDecode(raw) as List? ?? <dynamic>[]);
-    list.insert(0, {
-      'id': id,
-      'type': type,
-      'title': title,
-      'body': body,
-      'time': 'Just now',
-      'isRead': false,
-      if ((data['action']?.toString() ?? '').isNotEmpty)
-        'action': data['action'].toString(),
-      if ((data['actorName']?.toString() ?? '').isNotEmpty)
-        'actorName': data['actorName'].toString(),
-      'createdAt': DateTime.now().toIso8601String(),
-    });
-    while (list.length > 50) {
-      list.removeLast();
-    }
-    await SharedPrefHelper.putString(key, jsonEncode(list));
-  } catch (e) {
-    debugPrint('FCM background: failed to persist lead push — $e');
   }
 }
 
@@ -153,6 +98,11 @@ class PushNotificationService {
       id: 'invitations',
       name: 'Invitations',
       description: 'Event invitations from contacts',
+    ),
+    'reminders': (
+      id: 'reminders',
+      name: 'Reminders',
+      description: 'Daily tips and booking reminders',
     ),
   };
 
@@ -254,78 +204,77 @@ class PushNotificationService {
         );
         return;
       }
+      final recipient = data['recipientId']?.toString() ?? '';
+      if (recipient.isNotEmpty &&
+          AccountStorage.getActiveAccount()?.userId != 'legacy' &&
+          AccountStorage.findAccountByEmailOrId(userId: recipient) == null) {
+        return;
+      }
       await _showLocalNotification(message);
-      _refreshInAppState(
-        data,
-        title: message.notification?.title ?? data['title']?.toString(),
-        body: message.notification?.body ?? data['body']?.toString(),
-      );
+      _refreshInAppState(data);
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen(_handleMessage);
 
     _messaging.getInitialMessage().then((message) {
-      if (message != null) {
-        Future.delayed(const Duration(milliseconds: 800), () {
-          _handleMessage(message);
-        });
+      if (message != null) _handleMessage(message);
+    });
+
+    _localNotifications.getNotificationAppLaunchDetails().then((details) {
+      final payload = details?.notificationResponse?.payload;
+      if (details?.didNotificationLaunchApp == true && payload != null) {
+        _handlePayload(payload);
       }
     });
   }
 
   static Future<void> syncTokenWithBackend() => _syncTokenWithBackend();
 
-  static Future<void> removeTokenFromBackend() async {
+  /// Stops push for the given accounts on this phone. Defaults to the active one.
+  static Future<void> removeTokenFromBackend({
+    List<StoredAccount>? accounts,
+  }) async {
     // Never block logout if FCM/web Firebase is unavailable.
     try {
-      String? token = _currentToken;
+      var token = _currentToken;
       if (token == null || token.isEmpty) {
-        if (kIsWeb) {
-          _currentToken = null;
-          return;
-        }
+        if (kIsWeb) return;
         token = await _messaging.getToken();
       }
-      if (token == null || token.isEmpty) {
-        _currentToken = null;
-        return;
-      }
+      if (token == null || token.isEmpty) return;
 
-      final authToken = SharedPrefHelper.getString(
-        SharedPrefHelper.utils.authorizedToken,
-      );
-      if (authToken.isEmpty) {
-        _currentToken = null;
-        return;
+      final active = AccountStorage.getActiveAccount();
+      for (final account in accounts ?? [if (active != null) active]) {
+        await _authRepo.removeFcmToken(token: token, authToken: account.token);
       }
-
-      await _authRepo.removeFcmToken(token: token);
     } catch (e) {
       debugPrint('PushNotificationService: removeToken failed — $e');
-    } finally {
-      _currentToken = null;
     }
   }
 
+  /// Every account on this phone stays registered, so each one keeps
+  /// receiving its notifications while another is open.
   static Future<void> _syncTokenWithBackend({String? forceToken}) async {
-    final authToken = SharedPrefHelper.getString(
-      SharedPrefHelper.utils.authorizedToken,
-    );
-    if (authToken.isEmpty) return;
+    final accounts = AccountStorage.getAccounts();
+    if (accounts.isEmpty || kIsWeb) return;
 
     try {
       final token = forceToken ?? await _messaging.getToken();
       if (token == null || token.isEmpty) return;
 
       _currentToken = token;
-      await _authRepo.saveFcmToken(
-        token: token,
-        platform: Platform.isAndroid
-            ? 'android'
-            : Platform.isIOS
-                ? 'ios'
-                : 'unknown',
-      );
+      final platform = Platform.isAndroid
+          ? 'android'
+          : Platform.isIOS
+          ? 'ios'
+          : 'unknown';
+      for (final account in accounts) {
+        await _authRepo.saveFcmToken(
+          token: token,
+          platform: platform,
+          authToken: account.token,
+        );
+      }
     } catch (e) {
       debugPrint('PushNotificationService: token sync failed — $e');
     }
@@ -340,7 +289,12 @@ class PushNotificationService {
       case 'employee_invitation':
       case 'follow_request':
       case 'follow_accepted':
+      case 'review':
+      case 'security':
+      case 'username_claim':
         return 'account';
+      case 'reminder':
+        return 'reminders';
       case 'event_invitation':
         return 'invitations';
       case 'loyalty_stamp':
@@ -353,7 +307,7 @@ class PushNotificationService {
 
   static Future<void> _showLocalNotification(RemoteMessage message) async {
     final notification = message.notification;
-    if (notification == null) return;
+    if (notification == null || Platform.isIOS) return;
 
     final data = message.data;
     final channelId = _channelIdForType(data['type']?.toString());
@@ -382,7 +336,7 @@ class PushNotificationService {
   static void _handlePayload(String payload) {
     try {
       final data = jsonDecode(payload) as Map<String, dynamic>;
-      _routeNotification(data);
+      NotificationRouter.open(data);
     } catch (e) {
       debugPrint('PushNotificationService: invalid payload — $e');
     }
@@ -397,171 +351,27 @@ class PushNotificationService {
       );
       return;
     }
-    _routeNotification(data);
-    _refreshInAppState(
-      data,
-      title: message.notification?.title ?? data['title']?.toString(),
-      body: message.notification?.body ?? data['body']?.toString(),
-    );
+    NotificationRouter.open(data);
   }
 
-  static void _routeNotification(Map<String, dynamic> data) {
-    final type = data['type']?.toString() ?? '';
+  static void _refreshInAppState(Map<String, dynamic> data) {
     final context = navigatorKey.currentContext;
     if (context == null) return;
 
-    switch (type) {
-      case 'catalog_order':
-        if (!ReleaseFeatures.canUseShopping &&
-            !ReleaseFeatures.canShowBusinessSuite) {
-          return;
-        }
-        final orderId = data['orderId']?.toString();
-        if (orderId == null || orderId.isEmpty) return;
-        final isBusinessView = data['isBusinessView']?.toString() == 'true';
-        _openOrderDetail(context, orderId, isBusinessView);
-      case 'profile_scan':
-        _openMainShell(context, 'My Card');
-      case 'contact_exchange':
-        _openMainShell(context, 'Contacts');
-      case 'subscription':
-        if (!ReleaseFeatures.canUseBusinessPro) return;
-        _openSubscriptionScreen(context);
-      case 'loyalty_stamp':
-        if (!ReleaseFeatures.canUseShopping) return;
-        _openLoyaltyHome(context);
-      case 'employee_invitation':
-        if (!ReleaseFeatures.canUseWorkplace) return;
-        _openEmployeeInvitations(context);
-      case 'event_invitation':
-        _openEventInvitation(context, data['invitationId']?.toString());
-      case 'follow_request':
-      case 'follow_accepted':
-        Navigator.of(context).push(
-          AppPageRoute(builder: (_) => const NotificationsScreen()),
-        );
-      default:
-        break;
-    }
-  }
+    Provider.of<NotificationProvider>(context, listen: false).refresh();
 
-  static void _openOrderDetail(
-    BuildContext context,
-    String orderId,
-    bool isBusinessView,
-  ) {
-    Navigator.of(context).push(
-      AppPageRoute(
-        builder: (_) => OrderDetailScreen(
-          orderId: orderId,
-          isBusinessView: isBusinessView,
-        ),
-      ),
-    );
-  }
+    final recipient = data['recipientId']?.toString() ?? '';
+    final active = AccountStorage.getActiveAccount()?.userId ?? '';
+    if (recipient.isNotEmpty && active.isNotEmpty && recipient != active) return;
 
-  static void _openMainShell(BuildContext context, String page) {
-    Navigator.of(context).pushAndRemoveUntil(
-      AppPageRoute(builder: (_) => MainShell(currentPage: page)),
-      (route) => false,
-    );
-  }
-
-  static void _openSubscriptionScreen(BuildContext context) {
-    Provider.of<SubscriptionProvider>(context, listen: false)
-        .checkSubscriptionStatus();
-    Navigator.of(context).push(
-      AppPageRoute(builder: (_) =>  SubscriptionScreen()),
-    );
-  }
-
-  static void _openLoyaltyHome(BuildContext context) {
-    Navigator.of(context).push(
-      AppPageRoute(builder: (_) => const CustomerLoyaltyHomeScreen()),
-    );
-  }
-
-  static void _openEmployeeInvitations(BuildContext context) {
-    Navigator.of(context).push(
-      AppPageRoute(builder: (_) => const EmployeeInvitationsScreen()),
-    );
-  }
-
-  static void _openEventInvitation(BuildContext context, String? invitationId) {
-    if (invitationId != null && invitationId.isNotEmpty) {
-      Navigator.of(context).push(
-        AppPageRoute(
-          builder: (_) => InvitationDetailScreen(invitationId: invitationId),
-        ),
-      );
-      return;
-    }
-    Navigator.of(context).push(
-      AppPageRoute(builder: (_) => const InvitationsHomeScreen()),
-    );
-  }
-
-  static void _refreshInAppState(
-    Map<String, dynamic> data, {
-    String? title,
-    String? body,
-  }) {
     final type = data['type']?.toString() ?? '';
-    if (type == 'catalog_order' &&
-        (ReleaseFeatures.canUseShopping ||
-            ReleaseFeatures.canShowBusinessSuite)) {
+    if (type == 'catalog_order') {
       onOrderNotification?.call();
     }
-
-    final context = navigatorKey.currentContext;
-    if (context == null) return;
-
-    if (type == 'profile_scan' || type == 'contact_exchange') {
-      final resolvedTitle = (title != null && title.trim().isNotEmpty)
-          ? title.trim()
-          : (data['title']?.toString().trim().isNotEmpty == true
-              ? data['title'].toString().trim()
-              : (type == 'profile_scan' ? 'New Card Scan' : 'Contact Update'));
-      final resolvedBody = (body != null && body.trim().isNotEmpty)
-          ? body.trim()
-          : (data['body']?.toString() ?? '');
-      Provider.of<LeadsProvider>(context, listen: false)
-          .upsertPushLeadNotification(
-        type: type,
-        title: resolvedTitle,
-        body: resolvedBody,
-        action: data['action']?.toString(),
-        actorName: data['actorName']?.toString(),
-      );
-    }
-
-    if (type == 'catalog_order' &&
-        (ReleaseFeatures.canUseShopping ||
-            ReleaseFeatures.canShowBusinessSuite)) {
-      final profileProvider =
-          Provider.of<ProfileProvider>(context, listen: false);
-      Provider.of<LeadsProvider>(context, listen: false).refreshNotifications(
-        isBusinessUser: profileProvider.isProUser,
-      );
-    }
-
-    if (type == 'employee_invitation' && ReleaseFeatures.canUseWorkplace) {
-      Provider.of<LeadsProvider>(context, listen: false)
-          .fetchEmployeeInvitationNotifications();
-    }
-
     if (type == 'event_invitation') {
       Provider.of<InvitationProvider>(context, listen: false)
           .fetchReceivedQuiet();
-      Provider.of<LeadsProvider>(context, listen: false)
-          .fetchEventInvitationNotifications();
     }
-
-    if (type == 'follow_request' || type == 'follow_accepted') {
-      Provider.of<LeadsProvider>(context, listen: false)
-          .fetchFollowNotifications();
-    }
-
     if (type == 'subscription' && ReleaseFeatures.canUseBusinessPro) {
       Provider.of<SubscriptionProvider>(context, listen: false)
           .checkSubscriptionStatus();

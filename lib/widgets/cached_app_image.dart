@@ -86,15 +86,30 @@ class CachedAppImage extends StatelessWidget {
         );
 
     return _wrap(
-      CachedNetworkImage(
-        imageUrl: trimmed,
-        fit: fit,
-        width: width,
-        height: height,
-        fadeInDuration: const Duration(milliseconds: 180),
-        fadeOutDuration: const Duration(milliseconds: 120),
-        placeholder: (_, _) => loading,
-        errorWidget: (_, _, _) => fallback,
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final sides = [
+            width ?? constraints.maxWidth,
+            height ?? constraints.maxHeight,
+          ].where((side) => side.isFinite && side > 0);
+          final longest = sides.isEmpty
+              ? null
+              : sides.reduce((a, b) => a > b ? a : b);
+          return CachedNetworkImage(
+            imageUrl: trimmed,
+            fit: fit,
+            width: width,
+            height: height,
+            memCacheWidth: longest == null
+                ? null
+                : (longest * MediaQuery.devicePixelRatioOf(context) * 1.4)
+                    .round(),
+            fadeInDuration: const Duration(milliseconds: 180),
+            fadeOutDuration: const Duration(milliseconds: 120),
+            placeholder: (_, _) => loading,
+            errorWidget: (_, _, _) => fallback,
+          );
+        },
       ),
       radius,
     );

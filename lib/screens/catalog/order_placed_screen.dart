@@ -1,5 +1,6 @@
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
+import 'package:tapni_app/widgets/reward_hint.dart';
 
 import 'package:tapni_app/screens/orders/order_detail_screen.dart';
 import 'package:tapni_app/utils/app_motion.dart';
@@ -21,6 +22,7 @@ class OrderPlacedScreen extends StatefulWidget {
   final double totalAmount;
   final String? currency;
   final String? orderId;
+  final String? businessId;
 
   /// order | appointment | stay — drives copy only.
   final String bookingKind;
@@ -44,6 +46,7 @@ class OrderPlacedScreen extends StatefulWidget {
     required this.totalAmount,
     this.currency,
     this.orderId,
+    this.businessId,
     this.bookingKind = 'order',
     this.paymentMethod,
     this.paymentStatus,
@@ -342,6 +345,12 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
                                 height: 1.45,
                               ),
                             ),
+                            if (_kind != 'stay' &&
+                                (widget.businessId ?? '').isNotEmpty)
+                              RewardHint(
+                                businessId: widget.businessId!,
+                                businessName: business,
+                              ),
                             const SizedBox(height: 28),
                             Container(
                               width: double.infinity,

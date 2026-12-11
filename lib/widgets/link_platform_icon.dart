@@ -77,26 +77,14 @@ class LinkPlatformIcon extends StatelessWidget {
   }
 
   Widget _businessIcon() {
-    final type = (link.catalogType ?? '').trim().toLowerCase();
-    final icon = switch (type) {
-      'menu' => Icons.restaurant_menu_rounded,
-      'products' => Icons.shopping_bag_rounded,
-      'services' => Icons.event_available_rounded,
-      'portfolio' => Icons.photo_library_rounded,
-      _ => Icons.language_rounded,
-    };
-    return ColoredBox(
-      color: const Color(0xFFF1F5F9),
-      child: Center(
-        child: Icon(icon, size: size * 0.42, color: const Color(0xFF0F172A)),
-      ),
+    return BusinessLinkIcon(
+      catalogType: link.catalogType,
+      label: link.platformName,
+      size: size,
     );
   }
 
   Widget _assetFallback() {
-    if (link.isCatalogLink || link.isBusinessWebsiteLink) {
-      return _businessIcon();
-    }
     if (fit == BoxFit.cover) {
       return _edgeFill(
         Image.asset(
@@ -154,12 +142,20 @@ class LinkPlatformIcon extends StatelessWidget {
     final provider = Provider.of<ProfileProvider>(context);
     final explicitLogo = _networkLogo(link.logoUrl);
     final catalogLogo = _networkLogo(provider.catalogLogoFor(link));
+
+    if (link.isCatalogLink || link.isBusinessWebsiteLink) {
+      if (explicitLogo != null &&
+          explicitLogo != catalogLogo &&
+          !BusinessLinkIcon.isSystemLogo(explicitLogo)) {
+        return _edgeFill(_cachedNet(explicitLogo, onError: _businessIcon));
+      }
+      return _businessIcon();
+    }
+
     final hasAsset = link.assetPath.trim().isNotEmpty;
 
     // Link-level custom logo (Custom Link / catalog / website) — show on profile.
-    final allowLinkLogo = link.isCustom ||
-        link.isCatalogLink ||
-        link.isBusinessWebsiteLink;
+    final allowLinkLogo = link.isCustom;
     if (allowLinkLogo && explicitLogo != null) {
       return _edgeFill(
         _cachedNet(
@@ -210,6 +206,59 @@ class LinkPlatformIcon extends StatelessWidget {
           color: const Color(0xFF0F172A),
         ),
       ),
+    );
+  }
+}
+
+class BusinessLinkIcon extends StatelessWidget {
+  const BusinessLinkIcon({
+    super.key,
+    required this.catalogType,
+    this.label = '',
+    this.size = 60,
+    this.icon,
+  });
+
+  final IconData? icon;
+  final String? catalogType;
+  final String label;
+  final double size;
+
+  static final RegExp _systemLogo = RegExp(
+    r'/uploads/link-icons/(menu|products|services|portfolio|catalog|business-website)\.png',
+  );
+
+  static bool isSystemLogo(String url) => _systemLogo.hasMatch(url);
+
+  IconData get _icon {
+    if (label.toLowerCase().contains('room')) return Icons.bed_rounded;
+    return switch ((catalogType ?? '').trim().toLowerCase()) {
+      'menu' => Icons.restaurant_menu_rounded,
+      'products' => Icons.shopping_bag_rounded,
+      'services' => Icons.event_available_rounded,
+      'portfolio' => Icons.photo_library_rounded,
+      'catalog' => Icons.grid_view_rounded,
+      _ => Icons.language_rounded,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(
+          LinkPlatformIcon.cornerRadius(size),
+        ),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF3A3A3F), Color(0xFF0B0B0C)],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon ?? _icon, size: size * 0.46, color: Colors.white),
     );
   }
 }

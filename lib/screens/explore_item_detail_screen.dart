@@ -1,3 +1,5 @@
+import 'package:tapni_app/widgets/cached_app_image.dart';
+import 'package:tapni_app/widgets/profile_photo_avatar.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +19,7 @@ import 'package:tapni_app/utils/money_format.dart';
 import 'package:tapni_app/utils/own_catalog_guard.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/profile_reviews_section.dart';
+import 'package:tapni_app/widgets/reward_hint.dart';
 import 'package:tapni_app/models/cart_line_item.dart';
 import 'package:tapni_app/models/catalog_order.dart';
 import 'package:tapni_app/repository/catalog_repo.dart';
@@ -336,6 +339,7 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
               currency: _currency,
               bookingKind: 'stay',
               orderId: CatalogOrder.idFromApi(res.data),
+              businessId: businessId,
             ),
           ),
         );
@@ -420,9 +424,25 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
           Expanded(
             child: CustomScrollView(
               slivers: [
-                SliverAppBar(
+                SliverLayoutBuilder(
+                  builder: (context, constraints) => SliverAppBar(
                   expandedHeight: 300,
                   pinned: true,
+                  surfaceTintColor: Colors.transparent,
+                  centerTitle: true,
+                  title: AnimatedOpacity(
+                    opacity: constraints.scrollOffset > 210 ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Text(
+                      _item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WaUi.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                      ),
+                    ),
+                  ),
                   backgroundColor: Colors.white,
                   foregroundColor: WaUi.primaryText,
                   leading: Center(
@@ -437,7 +457,7 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                         builder: (context, cart, _) {
                           return CircleAssetButton(
                             asset: 'assets/images/png/bag-icon.png',
-                            badge: cart.hasItems,
+                            count: cart.itemCount,
                             onTap: () {
                               final messenger = ScaffoldMessenger.of(context);
                               messenger.hideCurrentSnackBar();
@@ -464,13 +484,14 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                   ],
                   flexibleSpace: FlexibleSpaceBar(
                     background: image.isNotEmpty
-                        ? Image.network(
-                            image,
+                        ? CachedAppImage(
+                            url: image,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _heroFallback(),
+                            error: _heroFallback(),
                           )
                         : _heroFallback(),
                   ),
+                ),
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
@@ -517,6 +538,14 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                             ),
                           ),
                         ),
+                        if (!_isStay &&
+                            !_isService &&
+                            (widget.profile.id ?? '').isNotEmpty)
+                          RewardHint(
+                            businessId: widget.profile.id!,
+                            businessName: _businessName,
+                            itemId: _item.id,
+                          ),
                         if (_item.activeVariants.isNotEmpty) ...[
                           const SizedBox(height: 20),
                           Text(
@@ -624,7 +653,7 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                             controller: _notesCtrl,
                             maxLines: 3,
                             decoration: WaUi.fieldDecoration(
-                              hintText: context.l10n.eGNoSugarExtraHot,
+                              hintText: context.l10n.itemNoteHint,
                               radius: 12,
                             ),
                           ),
@@ -708,9 +737,10 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
             CircleAvatar(
               radius: 24,
               backgroundColor: Colors.white,
-              backgroundImage:
-                  photo != null && photo.isNotEmpty ? NetworkImage(photo) : null,
-              child: photo == null || photo.isEmpty
+              backgroundImage: BarqodyProfilePhoto.canDraw(photo)
+                  ? NetworkImage(photo!)
+                  : null,
+              child: !BarqodyProfilePhoto.canDraw(photo)
                   ? Text(
                       _businessName.isNotEmpty
                           ? _businessName[0].toUpperCase()

@@ -114,6 +114,7 @@ class _StayBookingSheetState extends State<StayBookingSheet> {
   bool _checking = false;
   bool? _available;
   int _nights = 1;
+  bool _review = false;
 
   String get _inStr => DateFormat('yyyy-MM-dd').format(_checkIn);
   String get _outStr => DateFormat('yyyy-MM-dd').format(_checkOut);
@@ -206,13 +207,26 @@ class _StayBookingSheetState extends State<StayBookingSheet> {
     await _checkAvailability();
   }
 
+  bool get _roomMatchesItem {
+    final name = widget.item.name.trim().toLowerCase();
+    return _rooms.any((r) => r.name.trim().toLowerCase() == name);
+  }
+
+  void _back() {
+    if (_review) {
+      setState(() => _review = false);
+      return;
+    }
+    Navigator.of(context, rootNavigator: true).pop();
+  }
+
   void _confirm({required bool bookNow}) {
     if (_room == null || _available != true || _nights < 1) {
       showAppToast(
-            context,
-            'Select available dates to continue',
-            kind: AppToastKind.info,
-          );
+        context,
+        'Select available dates to continue',
+        kind: AppToastKind.info,
+      );
       return;
     }
     Navigator.of(context, rootNavigator: true).pop(
@@ -232,7 +246,13 @@ class _StayBookingSheetState extends State<StayBookingSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final nightPrice = widget.item.displayPrice;
     final total = nightPrice * (_nights > 0 ? _nights : 0);
-    final priceLabel = formatMoney(total, currency: widget.currency);
+    final nightLabel = nightPrice > 0
+        ? formatMoney(nightPrice, currency: widget.currency)
+        : 'Price on request';
+    final totalLabel = nightPrice > 0
+        ? formatMoney(total, currency: widget.currency)
+        : 'Price on request';
+    final nightsLabel = '$_nights night${_nights == 1 ? '' : 's'}';
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -255,9 +275,8 @@ class _StayBookingSheetState extends State<StayBookingSheet> {
               const SheetDragHandle(),
               const SizedBox(height: 8),
               BarqodyTitleBar(
-                title: 'Book stay',
-                onBack: () =>
-                    Navigator.of(context, rootNavigator: true).pop(),
+                title: _review ? 'Review booking' : 'Book stay',
+                onBack: _back,
               ),
               if (_loading)
                 const Padding(
@@ -286,10 +305,75 @@ class _StayBookingSheetState extends State<StayBookingSheet> {
                             color: BarqodyChrome.secondaryText,
                           ),
                         ),
-                        if (_rooms.length > 1) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          nightPrice > 0 ? '$nightLabel / night' : nightLabel,
+                          style: WaUi.body.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.black,
+                          ),
+                        ),
+                        if (_review) ...[
                           const SizedBox(height: 20),
+                          _SummaryCard(
+                            rows: [
+                              (
+                                'Check-in',
+                                DateFormat('EEE, d MMM yyyy').format(_checkIn),
+                              ),
+                              (
+                                'Check-out',
+                                DateFormat('EEE, d MMM yyyy').format(_checkOut),
+                              ),
+                              ('Stay', nightsLabel),
+                              ('Payment', 'Pay at the property'),
+                            ],
+                            priceLine: nightPrice > 0
+                                ? '$nightLabel × $nightsLabel'
+                                : nightsLabel,
+                            total: totalLabel,
+                          ),
+                          const SizedBox(height: 10),
                           Text(
-                            'ROOM',
+                            'The business will see your booking as soon as you confirm.',
+                            style: WaUi.label.copyWith(
+                              color: BarqodyChrome.secondaryText,
+                            ),
+                          ),
+                        ],
+                        if (!_review) ...[
+                          if (_rooms.length > 1 && !_roomMatchesItem) ...[
+                            const SizedBox(height: 20),
+                            Text(
+                              'ROOM',
+                              style: WaUi.caption.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: BarqodyChrome.secondaryText,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: _rooms.map((r) {
+                                final selected = _room?.id == r.id;
+                                return ChoiceChip(
+                                  label: Text(r.name),
+                                  selected: selected,
+                                  onSelected: (_) async {
+                                    setState(() => _room = r);
+                                    await _checkAvailability();
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                          const SizedBox(height: 22),
+                          Text(
+                            'CHECK-IN',
                             style: WaUi.caption.copyWith(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -298,76 +382,48 @@ class _StayBookingSheetState extends State<StayBookingSheet> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _rooms.map((r) {
-                              final selected = _room?.id == r.id;
-                              return ChoiceChip(
-                                label: Text(r.name),
-                                selected: selected,
-                                onSelected: (_) async {
-                                  setState(() => _room = r);
-                                  await _checkAvailability();
-                                },
-                              );
-                            }).toList(),
+                          _DateTile(
+                            label: DateFormat(
+                              'EEE, d MMM yyyy',
+                            ).format(_checkIn),
+                            onTap: _pickCheckIn,
                           ),
-                        ],
-                        const SizedBox(height: 22),
-                        Text(
-                          'CHECK-IN',
-                          style: WaUi.caption.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                            color: BarqodyChrome.secondaryText,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _DateTile(
-                          label: DateFormat('EEE, d MMM yyyy').format(_checkIn),
-                          onTap: _pickCheckIn,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'CHECK-OUT',
-                          style: WaUi.caption.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                            color: BarqodyChrome.secondaryText,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _DateTile(
-                          label:
-                              DateFormat('EEE, d MMM yyyy').format(_checkOut),
-                          onTap: _pickCheckOut,
-                        ),
-                        const SizedBox(height: 20),
-                        if (_checking)
-                          const LinearProgressIndicator(minHeight: 2)
-                        else
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: BarqodyChrome.fieldFill,
-                              borderRadius: BorderRadius.circular(14),
+                          const SizedBox(height: 16),
+                          Text(
+                            'CHECK-OUT',
+                            style: WaUi.caption.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: BarqodyChrome.secondaryText,
                             ),
-                            child: Text(
-                              _available == true
-                                  ? '$_nights night${_nights == 1 ? '' : 's'} · $priceLabel'
-                                  : 'Not available for these dates',
+                          ),
+                          const SizedBox(height: 8),
+                          _DateTile(
+                            label: DateFormat(
+                              'EEE, d MMM yyyy',
+                            ).format(_checkOut),
+                            onTap: _pickCheckOut,
+                          ),
+                          const SizedBox(height: 20),
+                          if (_checking)
+                            const LinearProgressIndicator(minHeight: 2)
+                          else if (_available == true)
+                            _SummaryCard(
+                              priceLine: nightPrice > 0
+                                  ? '$nightLabel × $nightsLabel'
+                                  : nightsLabel,
+                              total: totalLabel,
+                            )
+                          else
+                            Text(
+                              'Not available for these dates',
                               style: WaUi.body.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: _available == true
-                                    ? Colors.black
-                                    : Colors.red.shade700,
+                                color: Colors.red.shade700,
                               ),
                             ),
-                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -375,14 +431,74 @@ class _StayBookingSheetState extends State<StayBookingSheet> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: PillButton(
-                  label: 'Book stay',
+                  label: _review ? 'Confirm booking' : 'Review booking',
                   enabled: _available == true && !_checking && _room != null,
-                  onPressed: () => _confirm(bookNow: true),
+                  onPressed: () => _review
+                      ? _confirm(bookNow: true)
+                      : setState(() => _review = true),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  final List<(String, String)> rows;
+  final String priceLine;
+  final String total;
+
+  const _SummaryCard({
+    this.rows = const [],
+    required this.priceLine,
+    required this.total,
+  });
+
+  Widget _row(String label, String value, {bool strong = false}) {
+    final style = WaUi.body.copyWith(
+      fontSize: strong ? 16 : 14,
+      fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+      color: Colors.black,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: strong
+                ? style
+                : style.copyWith(color: BarqodyChrome.secondaryText),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(value, textAlign: TextAlign.end, style: style),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BarqodyChrome.fieldFill,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          for (final r in rows) _row(r.$1, r.$2),
+          if (rows.isNotEmpty) const Divider(height: 18),
+          _row(priceLine, total),
+          _row('Total', total, strong: true),
+        ],
       ),
     );
   }

@@ -197,7 +197,7 @@ class _CatalogItemDetailSheetState extends State<_CatalogItemDetailSheet> {
                             color: Colors.black,
                           ),
                           decoration: InputDecoration(
-                            hintText: l10n.eGNoSugarExtraHot,
+                            hintText: l10n.itemNoteHint,
                             hintStyle: WaUi.body.copyWith(
                               fontSize: 15,
                               color: BarqodyChrome.secondaryText,

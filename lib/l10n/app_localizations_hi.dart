@@ -3992,4 +3992,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
+
+  @override
+  String get itemNoteHint => 'कोई ख़ास निर्देश? (वैकल्पिक)';
 }

@@ -4002,6 +4002,9 @@ class AppLocalizationsBe extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
+
+  @override
+  String get itemNoteHint => 'Any special request? (optional)';
 }
 
 /// The translations for Belarusian, as used in Belarus (`be_BY`).

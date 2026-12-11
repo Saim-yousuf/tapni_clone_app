@@ -7572,6 +7572,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{hours}h {minutes}m'**
   String hoursMinutesFormat(int hours, int minutes);
+
+  /// No description provided for @itemNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Any special request? (optional)'**
+  String get itemNoteHint;
 }
 
 class _AppLocalizationsDelegate

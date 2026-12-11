@@ -257,7 +257,8 @@ class _CheckoutPointsRedeemCardState extends State<CheckoutPointsRedeemCard> {
               ),
               Switch.adaptive(
                 value: _use,
-                activeColor: Colors.black,
+                activeTrackColor: Colors.black,
+                activeThumbColor: Colors.white,
                 onChanged: (v) async {
                   setState(() {
                     _use = v;

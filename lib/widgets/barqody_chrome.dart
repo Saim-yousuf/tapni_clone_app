@@ -159,6 +159,7 @@ class CircleAssetButton extends StatelessWidget {
   final double iconSize;
   final Widget? child;
   final bool badge;
+  final int count;
 
   const CircleAssetButton({
     super.key,
@@ -167,6 +168,7 @@ class CircleAssetButton extends StatelessWidget {
     this.iconSize = 16,
     this.child,
     this.badge = false,
+    this.count = 0,
   });
 
   @override
@@ -195,6 +197,31 @@ class CircleAssetButton extends StatelessWidget {
                       color: Colors.black,
                     ),
                   ),
+              if (count > 0)
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 17),
+                    height: 17,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: Text(
+                      count > 99 ? '99+' : '$count',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
               if (badge)
                 const Positioned(
                   top: 7,

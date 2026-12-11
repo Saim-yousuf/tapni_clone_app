@@ -109,6 +109,9 @@ class ExploreOffer {
   final String businessUsername;
   final String? businessPhoto;
   final double? distanceKm;
+  final String eligibleItemName;
+  final String earnDescription;
+  final String rewardTitle;
 
   const ExploreOffer({
     required this.id,
@@ -126,7 +129,21 @@ class ExploreOffer {
     required this.businessUsername,
     this.businessPhoto,
     this.distanceKm,
+    this.eligibleItemName = '',
+    this.earnDescription = '',
+    this.rewardTitle = '',
   });
+
+  String get earnRule {
+    if (eligibleItemName.trim().isNotEmpty) {
+      return 'Order ${eligibleItemName.trim()}, get 1 stamp';
+    }
+    if (earnDescription.trim().isNotEmpty) return earnDescription.trim();
+    return 'Collect a stamp on every visit';
+  }
+
+  String get rewardName =>
+      rewardTitle.trim().isNotEmpty ? rewardTitle.trim() : 'a reward';
 
   bool get hasDesign => design != null && design!.hasLayers;
 
@@ -181,6 +198,9 @@ class ExploreOffer {
       businessUsername: json['businessUsername']?.toString() ?? '',
       businessPhoto: json['businessPhoto']?.toString(),
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      eligibleItemName: json['eligibleCatalogItemName']?.toString() ?? '',
+      earnDescription: json['earnDescription']?.toString() ?? '',
+      rewardTitle: json['rewardTitle']?.toString() ?? '',
     );
   }
 }

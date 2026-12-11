@@ -21,6 +21,7 @@ import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/auth_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
+import 'package:tapni_app/widgets/checkout_coupon_card.dart';
 
 /// Cart → checkout: contact, payment, address, bill, place order.
 class ExploreCheckoutScreen extends StatefulWidget {
@@ -37,6 +38,7 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
 
   bool _placing = false;
   bool _prefilled = false;
+  final _coupons = <String, CheckoutCouponSelection>{};
 
   bool get _isSignedIn {
     final token = SharedPrefHelper.getString(
@@ -295,6 +297,19 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
     return batches;
   }
 
+  _VendorPlaceBatch _couponBatch(List<_VendorPlaceBatch> batches) =>
+      batches.firstWhere(
+        (b) => b.bookingKind == 'order',
+        orElse: () => batches.first,
+      );
+
+  CheckoutCouponSelection _couponFor(ExploreCartVendor vendor) {
+    final coupon = _coupons[vendor.businessLinkId];
+    return coupon != null && coupon.applied
+        ? coupon
+        : CheckoutCouponSelection.none;
+  }
+
   Future<void> _submit() async {
     final cart = context.read<ExploreCartProvider>();
     if (cart.isEmpty) return;
@@ -467,6 +482,8 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
 
     for (final vendor in vendors) {
       final batches = _batchesForVendor(vendor);
+      final couponBatch = _couponBatch(batches);
+      final vendorCoupon = _couponFor(vendor);
       var vendorOk = true;
       for (final batch in batches) {
         final orderItems = _orderItems(batch.lines);
@@ -484,7 +501,13 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
         // Tip applied once on the first vendor/batch only.
         final tipForBatch =
             placed.isEmpty && vendor == vendors.first ? tipAmount : 0.0;
-        final chargeTotal = batchTotal + vendorFee + tipForBatch;
+        final coupon = identical(batch, couponBatch)
+            ? vendorCoupon
+            : CheckoutCouponSelection.none;
+        final chargeTotal =
+            (batchTotal - coupon.discountAmount).clamp(0, double.infinity) +
+            vendorFee +
+            tipForBatch;
         final slug = vendor.websiteSlug.trim();
         final useWebsiteOrder = slug.isNotEmpty;
         final isMenuOrder = batch.bookingKind == 'order';
@@ -537,6 +560,8 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
                     batch.checkOutDate.isEmpty ? null : batch.checkOutDate,
                 paymentMethod: paymentMethod,
                 idempotencyKey: idempotencyKey,
+                couponCode: coupon.applied ? coupon.code : null,
+                offerId: coupon.applied ? coupon.offerId : null,
                 authorization: signedIn,
               );
             }
@@ -571,6 +596,8 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
                   batch.checkOutDate.isEmpty ? null : batch.checkOutDate,
               paymentMethod: paymentMethod,
               idempotencyKey: idempotencyKey,
+              couponCode: coupon.applied ? coupon.code : null,
+              offerId: coupon.applied ? coupon.offerId : null,
             );
           },
         );
@@ -582,6 +609,7 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
 
         placed.add(
           _PlacedExploreOrder(
+            businessId: vendor.businessId,
             businessName: vendor.businessName,
             businessUsername: vendor.businessUsername.isNotEmpty
                 ? vendor.businessUsername
@@ -593,7 +621,7 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
             orderId: order.id,
             totalItems: itemCount,
             totalAmount:
-                order.totalAmount > 0 ? order.totalAmount : batchTotal,
+                order.totalAmount > 0 ? order.totalAmount : chargeTotal,
             bookingKind: batch.bookingKind,
             paymentMethod: order.paymentMethod,
             paymentStatus: order.paymentStatus,
@@ -602,6 +630,7 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
         );
       }
       if (!vendorOk) break;
+      _coupons.remove(vendor.businessLinkId);
       cart.removeVendor(vendor.businessLinkId);
     }
 
@@ -624,6 +653,7 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
             totalAmount: one.totalAmount,
             currency: one.currency,
             orderId: one.orderId,
+            businessId: one.businessId,
             bookingKind: one.bookingKind,
             paymentMethod: one.paymentMethod,
             paymentStatus: one.paymentStatus,
@@ -655,19 +685,19 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
       labelText: label,
       filled: true,
       fillColor: BarqodyChrome.fieldFill,
-      border: OutlineInputBorder(
+      border: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide.none,
       ),
-      enabledBorder: OutlineInputBorder(
+      enabledBorder: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide.none,
       ),
-      focusedBorder: OutlineInputBorder(
+      focusedBorder: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: Colors.black, width: 1.5),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
     );
   }
 
@@ -688,7 +718,13 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
     final isDelivery = cart.isDelivery;
     final deliveryTotal = cart.deliveryFeesTotal;
     final tipTotal = cart.effectiveTip;
-    final payable = cart.payableTotal;
+    final discountTotal = vendors.fold<double>(
+      0,
+      (sum, v) => sum + _couponFor(v).discountAmount,
+    );
+    final payable = (cart.payableTotal - discountTotal)
+        .clamp(0, double.infinity)
+        .toDouble();
     final totalMoney = currencies.length == 1
         ? formatMoney(payable, currency: currencies.first)
         : null;
@@ -927,7 +963,13 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
+                          for (final vendor in vendors)
+                            _couponCard(
+                              vendor,
+                              showName: vendors.length > 1,
+                            ),
                           AppAppear(
+                            key: const ValueKey('bill'),
                             index: 6,
                             child: _section(
                               title: 'Bill',
@@ -942,6 +984,14 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
                                             currency: moneyCur,
                                           ),
                                   ),
+                                  for (final vendor in vendors)
+                                    if (_couponFor(vendor).applied) ...[
+                                      const SizedBox(height: 8),
+                                      _summaryRow(
+                                        'Coupon ${_couponFor(vendor).code}',
+                                        '−${formatMoney(_couponFor(vendor).discountAmount, currency: vendor.currency)}',
+                                      ),
+                                    ],
                                   if (isDelivery) ...[
                                     const SizedBox(height: 8),
                                     _summaryRow(
@@ -1018,6 +1068,23 @@ class _ExploreCheckoutScreenState extends State<ExploreCheckoutScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _couponCard(ExploreCartVendor vendor, {required bool showName}) {
+    final lines = _couponBatch(_batchesForVendor(vendor)).lines;
+    return CheckoutCouponCard(
+      key: ValueKey('coupon-${vendor.businessLinkId}'),
+      heading: showName ? 'Coupon · ${vendor.businessName}' : 'Coupon',
+      businessId: vendor.businessId,
+      catalogType: vendor.catalogType,
+      currency: vendor.currency,
+      subtotalAmount: lines.fold<double>(0, (sum, l) => sum + l.lineTotal),
+      items: _orderItems(lines),
+      onChanged: (coupon) {
+        if (!mounted) return;
+        setState(() => _coupons[vendor.businessLinkId] = coupon);
+      },
     );
   }
 
@@ -1366,6 +1433,7 @@ class _CheckoutPlaceCta extends StatelessWidget {
 }
 
 class _PlacedExploreOrder {
+  final String businessId;
   final String businessName;
   final String businessUsername;
   final String currency;
@@ -1379,6 +1447,7 @@ class _PlacedExploreOrder {
   final bool paymentSimulated;
 
   const _PlacedExploreOrder({
+    required this.businessId,
     required this.businessName,
     required this.businessUsername,
     required this.currency,

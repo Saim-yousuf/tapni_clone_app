@@ -1,4 +1,3 @@
-import 'explore_screen.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/utils/theme.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
+import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/providers/auth_provider.dart';
 import 'package:tapni_app/providers/connectivity_provider.dart';
@@ -18,9 +18,11 @@ import 'package:tapni_app/screens/scan_screen.dart';
 import 'package:tapni_app/screens/settings_screen.dart';
 import 'package:tapni_app/screens/social_links_screen.dart';
 import 'package:tapni_app/screens/contacts_sync_screen.dart';
+import 'package:tapni_app/screens/explore_screen.dart';
 import 'package:tapni_app/services/contacts_sync_service.dart';
 import 'package:tapni_app/services/caller_id_service.dart';
 import 'package:tapni_app/services/device_session_guard.dart';
+import 'package:tapni_app/services/notification_router.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/utils/app_motion.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
@@ -39,9 +41,9 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
-  /// Links = SocialLinksScreen (replaces Explore for personal-card release).
   /// Analytics sits before Settings. CurvedBottomNav requires exactly 4 items.
-  static const _navPages = ['Links', 'Contacts', 'Analytics', 'Settings'];
+  static const _firstPage = ReleaseFeatures.explore ? 'Explore' : 'Links';
+  static const _navPages = [_firstPage, 'Contacts', 'Analytics', 'Settings'];
 
   /// IndexedStack order: nav tabs (0–3) + My Card (4).
   static const _profileStackIndex = 4;
@@ -62,18 +64,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     final requested = widget.currentPage;
-    if (requested == 'Explore') {
-      _currentPage = 'Links';
-      if (ReleaseFeatures.canOpenExplore) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          Navigator.of(context).push(
-            AppPageRoute(builder: (_) => const ExploreScreen()),
-          );
-        });
-      }
+    if (requested == 'Links' && _firstPage != 'Links') {
+      _currentPage = 'My Card';
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          AppPageRoute(builder: (_) => const SocialLinksScreen()),
+        );
+      });
     } else if (requested == 'Find') {
-      _currentPage = 'Links';
+      _currentPage = 'My Card';
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.of(context).push(
@@ -88,6 +88,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _pageController = PageController(initialPage: _stackIndex);
     WidgetsBinding.instance.addObserver(this);
     DeviceSessionGuard.instance.start();
+    final openingNotification = NotificationRouter.hasPending;
+    NotificationRouter.homeMounted();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       // First landing on My Card — trigger sheet enter after shell is visible.
@@ -102,7 +104,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (!profileProvider.hasLoadedProfile && !profileProvider.isLoading) {
         unawaited(profileProvider.fetchProfile());
       }
-      _loadCatalogNotifications();
+      _refreshNotifications();
+      if (openingNotification) return;
       await _maybePromptContactsSync();
       if (mounted) await PlanReminder.maybeShow(context);
       await CallerIdService.ensureDefaultEnabled();
@@ -113,6 +116,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       unawaited(PlanReminder.maybeShow(context));
+      _refreshNotifications();
     }
   }
 
@@ -132,19 +136,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     ).push(AppPageRoute(builder: (_) => const ContactsSyncScreen()));
   }
 
-  void _loadCatalogNotifications() {
+  void _refreshNotifications() {
     if (!mounted) return;
-    if (!ReleaseFeatures.canUseShopping && !ReleaseFeatures.canShowBusinessSuite) {
-      return;
-    }
-    final profileProvider = Provider.of<ProfileProvider>(
-      context,
-      listen: false,
-    );
-    final leadsProvider = Provider.of<LeadsProvider>(context, listen: false);
-    leadsProvider.refreshNotifications(
-      isBusinessUser: profileProvider.isProUser,
-    );
+    unawaited(context.read<NotificationProvider>().refresh());
   }
 
   Widget _wrapTab(Widget child, {required bool coverUnderStatusBar}) {
@@ -206,6 +200,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    NotificationRouter.homeDisposed();
     WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     super.dispose();
@@ -463,8 +458,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   allowImplicitScrolling: true,
                   children: [
                     _wrapTab(
-                      const SocialLinksScreen(isTab: true),
-                      coverUnderStatusBar: false,
+                      ReleaseFeatures.canOpenExplore
+                          ? ExploreScreen(
+                              isTab: true,
+                              isActive: _currentPage == 'Explore',
+                            )
+                          : const SocialLinksScreen(isTab: true),
+                      coverUnderStatusBar: ReleaseFeatures.canOpenExplore,
                     ),
                     _wrapTab(
                       const LeadsScreen(),
@@ -498,9 +498,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   },
                   items: [
                     _navItem(
-                      icon: Icons.link_outlined,
-                      selectedIcon: Icons.link_rounded,
-                      label: l10n.links,
+                      icon: ReleaseFeatures.canOpenExplore
+                          ? Icons.explore_outlined
+                          : Icons.link_outlined,
+                      selectedIcon: ReleaseFeatures.canOpenExplore
+                          ? Icons.explore_rounded
+                          : Icons.link_rounded,
+                      label: ReleaseFeatures.canOpenExplore
+                          ? l10n.explore
+                          : l10n.links,
                       selectedColor: selectedColor,
                       unselectedColor: unselectedColor,
                     ),

@@ -62,6 +62,21 @@ class ExploreLocation {
   }
 }
 
+String? englishPlaceName(Iterable<String?> names) {
+  for (final name in names) {
+    final value = (name ?? '')
+        .replaceFirst(RegExp(r'\s+(District|Division|Tehsil|Taluka)$'), '')
+        .trim();
+    if (RegExp(r'^[\u0020-\u024F]+$').hasMatch(value)) return value;
+  }
+  return null;
+}
+
+String isolateText(String text) => '\u2068$text\u2069';
+
+String formatDistanceKm(double km) =>
+    km < 0.1 ? '<100 m' : '${km.toStringAsFixed(1)} km';
+
 class ExplorePlaceHit {
   final String title;
   final String subtitle;
@@ -86,6 +101,7 @@ class ExploreGeocoder {
         'q': query,
         'limit': '6',
         'accept-language': 'en',
+        'namedetails': '1',
       });
       final res = await http
           .get(uri, headers: _headers)
@@ -98,10 +114,17 @@ class ExploreGeocoder {
             .map((p) => p.trim())
             .where((p) => p.isNotEmpty)
             .toList();
+        final name = hit['name']?.toString().trim() ?? '';
+        final fallback = name.isNotEmpty
+            ? name
+            : (parts.isEmpty ? query : parts.first);
         return ExplorePlaceHit(
-          title: hit['name']?.toString().trim().isNotEmpty == true
-              ? hit['name'].toString().trim()
-              : (parts.isEmpty ? query : parts.first),
+          title: englishPlaceName([
+                (hit['namedetails'] as Map?)?['name:en']?.toString(),
+                name,
+                ...parts,
+              ]) ??
+              fallback,
           subtitle: parts.skip(1).join(', '),
           latitude: double.parse(hit['lat'].toString()),
           longitude: double.parse(hit['lon'].toString()),
@@ -120,17 +143,26 @@ class ExploreGeocoder {
         'lon': '$lng',
         'zoom': '10',
         'accept-language': 'en',
+        'namedetails': '1',
       });
       final res = await http
           .get(uri, headers: _headers)
           .timeout(const Duration(seconds: 6));
       if (res.statusCode != 200) return null;
-      final address = (jsonDecode(res.body) as Map)['address'] as Map?;
-      final city = address?['city'] ??
-          address?['town'] ??
-          address?['village'] ??
-          address?['state_district'];
-      return city?.toString();
+      final body = jsonDecode(res.body) as Map;
+      final address = body['address'] as Map?;
+      final city = (address?['city'] ??
+              address?['town'] ??
+              address?['village'] ??
+              address?['state_district'])
+          ?.toString();
+      return englishPlaceName([
+        (body['namedetails'] as Map?)?['name:en']?.toString(),
+        city,
+        address?['county']?.toString(),
+        address?['state_district']?.toString(),
+      ]) ??
+          city;
     } catch (_) {
       return null;
     }

@@ -157,7 +157,8 @@ class SocialLinksScreen extends StatelessWidget {
             children: [
               Switch.adaptive(
                 value: link.isActive,
-                activeColor: Colors.black,
+                activeTrackColor: Colors.black,
+                activeThumbColor: Colors.white,
                 onChanged: (_) => provider.toggleLinkActive(link.id),
               ),
               const Icon(Icons.chevron_right, color: Colors.grey, size: 20),

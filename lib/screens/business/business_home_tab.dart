@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tapni_app/widgets/profile_photo_avatar.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/providers/subscription_provider.dart';
 import 'package:tapni_app/repository/business_feature_repo.dart';
@@ -215,7 +216,7 @@ class _BusinessHomeTabState extends State<BusinessHomeTab> {
     final initial = name.trim().isEmpty
         ? 'B'
         : name.trim().characters.first.toUpperCase();
-    final hasPhoto = photo != null && photo.startsWith('http');
+    final hasPhoto = BarqodyProfilePhoto.canDraw(photo);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -227,7 +228,7 @@ class _BusinessHomeTabState extends State<BusinessHomeTab> {
           CircleAvatar(
             radius: 26,
             backgroundColor: Colors.white,
-            backgroundImage: hasPhoto ? NetworkImage(photo) : null,
+            backgroundImage: hasPhoto ? NetworkImage(photo!) : null,
             child: hasPhoto
                 ? null
                 : Text(initial, style: BizUi.title(20)),

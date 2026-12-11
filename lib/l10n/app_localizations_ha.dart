@@ -3999,4 +3999,7 @@ class AppLocalizationsHa extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
+
+  @override
+  String get itemNoteHint => 'Any special request? (optional)';
 }

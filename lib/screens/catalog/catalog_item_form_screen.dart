@@ -1245,7 +1245,8 @@ class _CatalogItemFormScreenState extends State<CatalogItemFormScreen> {
           ),
           Switch.adaptive(
             value: _featured,
-            activeColor: Colors.black,
+            activeTrackColor: Colors.black,
+            activeThumbColor: Colors.white,
             onChanged: (v) => setState(() => _featured = v),
           ),
         ],

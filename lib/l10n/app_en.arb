@@ -1714,5 +1714,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "itemNoteHint": "Any special request? (optional)"
 }

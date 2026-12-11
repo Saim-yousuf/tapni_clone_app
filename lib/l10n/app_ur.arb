@@ -961,5 +961,6 @@
   "noAttendanceDataForMonth": "اس مہینے کے لیے کوئی حاضری ڈیٹا نہیں",
   "scheduledOffDay": "طے شدہ چھٹی",
   "attendanceRate": "شرح",
-  "hoursMinutesFormat": "{hours} گھنٹے {minutes} منٹ"
+  "hoursMinutesFormat": "{hours} گھنٹے {minutes} منٹ",
+  "itemNoteHint": "کوئی خاص ہدایت؟ (اختیاری)"
 }

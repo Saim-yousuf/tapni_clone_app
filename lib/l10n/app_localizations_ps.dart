@@ -3984,6 +3984,9 @@ class AppLocalizationsPs extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
+
+  @override
+  String get itemNoteHint => 'Any special request? (optional)';
 }
 
 /// The translations for Pushto Pashto, as used in Afghanistan (`ps_AF`).

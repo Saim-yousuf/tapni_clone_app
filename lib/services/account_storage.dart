@@ -212,6 +212,17 @@ class AccountStorage {
     return next;
   }
 
+  /// Drops a signed-out account that is not the active one.
+  static Future<void> removeBySessionId(String sessionId) async {
+    final activeId = getActiveAccount()?.userId;
+    final accounts = getAccounts();
+    final before = accounts.length;
+    accounts.removeWhere(
+      (a) => a.userId != activeId && a.deviceSessionId == sessionId,
+    );
+    if (accounts.length != before) await _saveAccounts(accounts);
+  }
+
   static Future<void> clearAll() async {
     await SharedPrefHelper.remove(SharedPrefHelper.utils.linkedAccounts);
     await SharedPrefHelper.remove(SharedPrefHelper.utils.authorizedToken);

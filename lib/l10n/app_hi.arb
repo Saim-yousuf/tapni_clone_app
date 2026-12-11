@@ -817,5 +817,6 @@
     }
   },
   "noInternetConnection": "कोई इंटरनेट कनेक्शन नहीं",
-  "pleaseCheckYourConnection": "कृपया अपना कनेक्शन जांचें"
+  "pleaseCheckYourConnection": "कृपया अपना कनेक्शन जांचें",
+  "itemNoteHint": "कोई ख़ास निर्देश? (वैकल्पिक)"
 }

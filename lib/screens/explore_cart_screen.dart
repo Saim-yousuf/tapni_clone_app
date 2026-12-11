@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -1445,10 +1446,10 @@ class _CartTile extends StatelessWidget {
             width: 56,
             height: 56,
             child: item.imageUrl.isNotEmpty
-                ? Image.network(
-                    item.imageUrl,
+                ? CachedAppImage(
+                    url: item.imageUrl,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _thumbPlaceholder(),
+                    error: _thumbPlaceholder(),
                   )
                 : _thumbPlaceholder(),
           ),
@@ -2005,10 +2006,10 @@ class _AddMoreItemsSheet extends StatelessWidget {
                                 width: 64,
                                 height: 64,
                                 child: item.imageUrl.isNotEmpty
-                                    ? Image.network(
-                                        item.imageUrl,
+                                    ? CachedAppImage(
+                                        url: item.imageUrl,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) =>
+                                        error:
                                             _thumbPlaceholder(),
                                       )
                                     : _thumbPlaceholder(),

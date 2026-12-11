@@ -38,6 +38,7 @@ class Api {
   static final invitation = _InvitationApi();
   static final directory = _DirectoryApi();
   static final follow = _FollowApi();
+  static final notifications = _NotificationsApi();
   static final explore = _ExploreApi();
   static final marketplace = _MarketplaceApi();
   static final reviews = _ReviewsApi();
@@ -53,6 +54,14 @@ class _BusinessFeaturesApi {
       "${Api.baseUrl}/api/business/features/business-type";
   String get activate => "${Api.baseUrl}/api/business/features/activate";
   String get deactivate => "${Api.baseUrl}/api/business/features/deactivate";
+}
+
+class _NotificationsApi {
+  String get list => "${Api.baseUrl}/api/user/notifications";
+  String get readAll => "${Api.baseUrl}/api/user/notifications/read-all";
+  String get settings => "${Api.baseUrl}/api/user/notifications/settings";
+  String read(String id) => "${Api.baseUrl}/api/user/notifications/$id/read";
+  String item(String id) => "${Api.baseUrl}/api/user/notifications/$id";
 }
 
 class _AuthApi {
@@ -158,6 +167,8 @@ class _LoyaltyApi {
 class _EnrollmentApi {
   String get enroll => "${Api.baseUrl}/api/loyalty/enrollments";
   String get selfEnroll => "${Api.baseUrl}/api/loyalty/enrollments/self";
+  String business(String businessId) =>
+      "${Api.baseUrl}/api/loyalty/enrollments/business/$businessId";
   String get myEnrollments => "${Api.baseUrl}/api/loyalty/enrollments/me";
   String programEnrollments(String programId) =>
       "${Api.baseUrl}/api/loyalty/enrollments/program/$programId";

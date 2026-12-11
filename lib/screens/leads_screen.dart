@@ -21,7 +21,9 @@ import 'package:tapni_app/utils/app_motion.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 
 class LeadsScreen extends StatefulWidget {
-  const LeadsScreen({Key? key}) : super(key: key);
+  const LeadsScreen({super.key, this.showBackButton = false});
+
+  final bool showBackButton;
 
   @override
   State<LeadsScreen> createState() => _LeadsScreenState();
@@ -125,6 +127,11 @@ class _LeadsScreenState extends State<LeadsScreen> {
             children: [
               WaChatsHeader(
                 title: context.l10n.contacts,
+                leading: widget.showBackButton
+                    ? CircleBackButton(
+                        onTap: () => Navigator.of(context).pop(),
+                      )
+                    : null,
                 actions: [
                   PopupMenuButton<String>(
                     icon: const Icon(
@@ -157,25 +164,11 @@ class _LeadsScreenState extends State<LeadsScreen> {
                   ),
                 ],
               ),
-              Expanded(
-                child: RefreshIndicator(
-                  color: Colors.black,
-                  onRefresh: _refreshContacts,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: WaChatSearchBar(
+              WaChatSearchBar(
                           controller: _searchController,
                           focusNode: _searchFocus,
                           hintText: 'Search contact',
                           readOnly: true,
-                          padding: const EdgeInsets.fromLTRB(
-                            25,
-                            10,
-                            25,
-                            12,
-                          ),
                           onTap: () {
                             _dismissKeyboard();
                             Navigator.of(context).push(
@@ -195,8 +188,8 @@ class _LeadsScreenState extends State<LeadsScreen> {
                                 leadsProvider,
                               ),
                               child: const SizedBox(
-                                width: 42,
-                                height: 42,
+                                width: 40,
+                                height: 40,
                                 child: Icon(
                                   Icons.add,
                                   color: Colors.white,
@@ -206,10 +199,8 @@ class _LeadsScreenState extends State<LeadsScreen> {
                             ),
                           ),
                         ),
-                      ),
-                      if (!leadsProvider.isLoading && hasAnyContacts)
-                        SliverToBoxAdapter(
-                          child: WaContactFilterChips(
+              if (!leadsProvider.isLoading && hasAnyContacts)
+              WaContactFilterChips(
                             key: ValueKey(
                               leadsProvider.categories
                                   .map((c) => c.id)
@@ -227,7 +218,13 @@ class _LeadsScreenState extends State<LeadsScreen> {
                               leadsProvider,
                             ),
                           ),
-                        ),
+              Expanded(
+                child: RefreshIndicator(
+                  color: Colors.black,
+                  onRefresh: _refreshContacts,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
                       if (leadsProvider.isLoading && !hasAnyContacts)
                         const SliverFillRemaining(
                           hasScrollBody: false,

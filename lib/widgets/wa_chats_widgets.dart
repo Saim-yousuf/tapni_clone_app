@@ -86,13 +86,13 @@ class WaChatSearchBar extends StatelessWidget {
     this.readOnly = false,
     this.onTap,
     this.trailing,
-    this.padding = const EdgeInsets.fromLTRB(25, 10, 25, 12),
+    this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 10),
   });
 
   @override
   Widget build(BuildContext context) {
     final field = SizedBox(
-      height: 56,
+      height: 48,
       child: TextField(
         controller: controller,
         focusNode: focusNode,
@@ -125,11 +125,11 @@ class WaChatSearchBar extends StatelessWidget {
           ),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 44,
-            minHeight: 56,
+            minHeight: 48,
           ),
           suffixIcon: trailing != null
               ? Padding(
-                  padding: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.only(right: 4),
                   child: trailing,
                 )
               : (!readOnly && controller.text.isNotEmpty
@@ -140,7 +140,7 @@ class WaChatSearchBar extends StatelessWidget {
                     )
                   : null),
           suffixIconConstraints: trailing != null
-              ? const BoxConstraints(minWidth: 48, minHeight: 48)
+              ? const BoxConstraints(minWidth: 46, minHeight: 40)
               : null,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24),
@@ -156,7 +156,7 @@ class WaChatSearchBar extends StatelessWidget {
           ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 4,
-            vertical: 14,
+            vertical: 12,
           ),
           isDense: true,
         ),

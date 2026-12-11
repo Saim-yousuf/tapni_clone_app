@@ -1,8 +1,8 @@
-import 'explore_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/auth_provider.dart';
+import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/providers/subscription_provider.dart';
@@ -28,6 +28,7 @@ import 'package:tapni_app/screens/payments/customer_payment_center_screen.dart';
 import 'package:tapni_app/screens/qr_code_screen.dart';
 import 'package:tapni_app/screens/qr_code_sheet.dart';
 import 'package:tapni_app/screens/set_username_screen.dart';
+import 'package:tapni_app/screens/social_links_screen.dart';
 import 'package:tapni_app/screens/workplace_screen.dart';
 import 'package:tapni_app/screens/caller_id_setup_screen.dart';
 import 'package:tapni_app/services/caller_id_service.dart';
@@ -96,6 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     Provider.of<ProfileProvider>(context, listen: false).clearData();
     Provider.of<LeadsProvider>(context, listen: false).clearData();
+    Provider.of<NotificationProvider>(context, listen: false).clearData();
     Provider.of<SubscriptionProvider>(context, listen: false).clearData();
 
     final switched = await authProvider.logout(logoutAll: logoutAll);
@@ -154,14 +156,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = Provider.of<ProfileProvider>(context).profile;
-    final leadsProvider = Provider.of<LeadsProvider>(context);
+    final notifications = Provider.of<NotificationProvider>(context);
     final localeProvider = Provider.of<LocaleProvider>(context);
-    final unreadCount = leadsProvider.unreadNotificationsCount;
+    final unreadCount = notifications.unreadCount;
     final languageSubtitle = localeProvider.isSystemLanguage
         ? context.l10n.phoneLanguage
         : (localeProvider.selectedLanguage?.displayName ??
               AppLanguages.findByCode('en')!.displayName);
 
+    final planState = context.watch<SubscriptionProvider>().planState;
     return Scaffold(
       backgroundColor: WaUi.toolsScaffold,
       body: SafeArea(
@@ -192,18 +195,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     const SizedBox(height: 8),
                     if (ReleaseFeatures.canShowBusinessSuite)
-                      profile.isPro ||
-                              context
-                                      .watch<SubscriptionProvider>()
-                                      .planState
-                                      ?.needsRenewal ==
-                                  true
+                      profile.isPro || planState?.needsRenewal == true
                           ? _BusinessSuiteCard(
-                              showBadge: leadsProvider.notifications.any(
-                                (n) =>
-                                    n['type'] == 'catalog_order' &&
-                                    n['isRead'] == false,
-                              ),
+                              showBadge: notifications.hasUnreadOrders,
                               onTap: () {
                                 Navigator.of(context).push(
                                   AppPageRoute(
@@ -222,6 +216,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               buttonLabel: context.l10n.tryBusinessPro,
                               onTap: () => SubcriptionSheet.show(context),
                             ),
+                    if (planState != null && planState.state != 'none')
+                      WaToolsListTile(
+                        icon: Icons.workspace_premium_outlined,
+                        title: 'My plan',
+                        subtitle: planState.summary,
+                        onTap: () => SubcriptionSheet.show(context),
+                      ),
                     WaSectionHeader(context.l10n.yourProfile),
                     WaToolsListTile(
                       icon: Icons.person_outline,
@@ -236,6 +237,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Navigator.of(context).pushReplacement(
                           AppPageRoute(
                             builder: (_) => MainShell(currentPage: 'My Card'),
+                          ),
+                        );
+                      },
+                    ),
+                    WaToolsListTile(
+                      icon: Icons.link_rounded,
+                      title: context.l10n.links,
+                      subtitle: 'Social and website links on your card',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          AppPageRoute(
+                            builder: (_) => const SocialLinksScreen(),
                           ),
                         );
                       },
@@ -336,22 +349,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
           
-                    if (ReleaseFeatures.canOpenExplore) ...[
-                      WaSectionHeader(context.l10n.explore),
-                      WaToolsListTile(
-                        icon: Icons.explore_outlined,
-                        title: 'Explore businesses',
-                        subtitle: 'Nearby shops, offers and services',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            AppPageRoute(
-                              builder: (_) => const ExploreScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-
                     // Orders stay visible whenever menu/public ordering is live,
                     // even if the broader shopping release gate is still off.
                     if (ReleaseFeatures.canUseShopping ||

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:tapni_app/providers/leads_provider.dart';
+import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/screens/business/business_earnings_wallet_screen.dart';
 import 'package:tapni_app/screens/business/business_home_tab.dart';
 import 'package:tapni_app/screens/orders/orders_list_screen.dart';
@@ -24,9 +24,9 @@ class _BusinessSuiteShellScreenState extends State<BusinessSuiteShellScreen> {
   @override
   Widget build(BuildContext context) {
     final unread = context
-        .watch<LeadsProvider>()
-        .notifications
-        .where((n) => n['type'] == 'catalog_order' && n['isRead'] == false)
+        .watch<NotificationProvider>()
+        .items
+        .where((n) => n.type == 'catalog_order' && !n.isRead)
         .length;
 
     return Scaffold(

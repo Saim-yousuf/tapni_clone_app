@@ -9,6 +9,12 @@ class BarqodyProfilePhoto {
 
   static ImageProvider get provider => const AssetImage(assetPath);
 
+  static bool canDraw(String? url) {
+    final value = url?.trim() ?? '';
+    return value.startsWith('http') &&
+        !value.split('?').first.toLowerCase().endsWith('.svg');
+  }
+
   /// Fills parent (use inside [ClipOval] / sized box).
   static Widget placeholder({BoxFit fit = BoxFit.cover}) {
     return Image.asset(

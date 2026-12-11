@@ -202,6 +202,7 @@ class CatalogCheckout {
             currency:
                 placed.currency.isNotEmpty ? placed.currency : currency,
             orderId: placed.id,
+            businessId: placed.businessId,
             bookingKind: bookingKind,
             paymentMethod: placed.paymentMethod,
             paymentStatus: placed.paymentStatus,

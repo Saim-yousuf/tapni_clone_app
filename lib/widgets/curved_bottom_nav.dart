@@ -70,7 +70,7 @@ class CurvedBottomNav extends StatelessWidget {
               child: SizedBox(
                 height: height + bottomInset,
                 child: Padding(
-                  padding: EdgeInsets.only(bottom: bottomInset),
+                  padding: EdgeInsets.fromLTRB(4, 0, 4, bottomInset),
                   child: Row(
                     children: [
                       Expanded(
@@ -244,12 +244,11 @@ class _NavIconButtonState extends State<_NavIconButton>
                 final iconScale = animatingIn ? _iconScale.value : 1.0;
                 final showPill = visuallySelected;
 
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 5,
-                  ),
+                return SizedBox(
+                  width: 56,
+                  height: 32,
                   child: Stack(
+                    clipBehavior: Clip.none,
                     alignment: Alignment.center,
                     children: [
                       // Pill scales independently so icon bounce isn't compounded.
@@ -296,17 +295,22 @@ class _NavIconButtonState extends State<_NavIconButton>
               curve: Curves.easeOut,
               // Rebuild via AppFonts — copyWith(fontWeight) is a no-op with Google Fonts.
               style: AppFonts.titleStyle(
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight:
                     visuallySelected ? FontWeight.w500 : FontWeight.w400,
                 color: item.selectedColor,
                 height: 1.1,
               ).copyWith(inherit: false),
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ),
             ),
           ],

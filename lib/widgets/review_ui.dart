@@ -123,46 +123,6 @@ class _AnimatedReviewStarState extends State<_AnimatedReviewStar>
   }
 }
 
-class ReviewDeleteButton extends StatelessWidget {
-  final VoidCallback onTap;
-  final double size;
-
-  const ReviewDeleteButton({
-    super.key,
-    required this.onTap,
-    this.size = 28,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: ReviewUi.deleteRed,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Center(
-            child: Image.asset(
-              'assets/images/png/delete-icon.png',
-              width: size * 0.42,
-              height: size * 0.42,
-              color: Colors.white,
-              errorBuilder: (_, __, ___) => Icon(
-                Icons.delete_outline_rounded,
-                size: size * 0.5,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class BarqodyReviewCard extends StatelessWidget {
   final BusinessReview review;
   final VoidCallback? onDelete;
@@ -195,7 +155,18 @@ class BarqodyReviewCard extends StatelessWidget {
                 Expanded(
                   child: ReviewStarRow(rating: review.rating, size: 18),
                 ),
-                if (onDelete != null) ReviewDeleteButton(onTap: onDelete!),
+                if (onDelete != null)
+                  GestureDetector(
+                    onTap: onDelete,
+                    child: const Tooltip(
+                      message: 'Report review',
+                      child: Icon(
+                        Icons.flag_outlined,
+                        size: 18,
+                        color: Color(0xFFAEAEB2),
+                      ),
+                    ),
+                  ),
               ],
             ),
             if (review.text.trim().isNotEmpty) ...[

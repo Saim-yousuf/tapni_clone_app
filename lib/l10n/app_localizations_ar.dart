@@ -3948,4 +3948,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String hoursMinutesFormat(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
+
+  @override
+  String get itemNoteHint => 'أي طلب خاص؟ (اختياري)';
 }

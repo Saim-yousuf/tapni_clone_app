@@ -216,21 +216,27 @@ class AuthRepo {
   Future<ApiResponse> saveFcmToken({
     required String token,
     required String platform,
+    String? authToken,
   }) async {
     return await ApiHandler.request(
       api: Api.auth.saveFcmToken,
       jsonBody: {"token": token, "platform": platform},
       method: ApiMethod.post,
       authorization: true,
+      authToken: authToken,
     );
   }
 
-  Future<ApiResponse> removeFcmToken({required String token}) async {
+  Future<ApiResponse> removeFcmToken({
+    required String token,
+    String? authToken,
+  }) async {
     return await ApiHandler.request(
       api: Api.auth.removeFcmToken,
       jsonBody: {"token": token},
       method: ApiMethod.delete,
       authorization: true,
+      authToken: authToken,
     );
   }
 

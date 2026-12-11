@@ -43,6 +43,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   /// 0 = Concern, 1 = Category, 2 = Plan, 3 = Payment
   int _step = 0;
+  int _firstStep = 0;
   String? _selectedConcernId;
   String? _selectedCategory;
   bool _isSavingBusinessData = false;
@@ -95,6 +96,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   @override
   void initState() {
     super.initState();
+    final known = context.read<ProfileProvider>().profile.businessCategory;
+    final plan = context.read<SubscriptionProvider>().planState;
+    if (!widget.fromRegistration &&
+        (plan?.needsRenewal == true || (known ?? '').trim().isNotEmpty)) {
+      _firstStep = _step = 2;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider =
           Provider.of<SubscriptionProvider>(context, listen: false);
@@ -111,6 +118,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       provider.fetchPlans();
       provider.checkSubscriptionStatus().then((_) {
         if (!mounted || provider.planState?.needsRenewal != true) return;
+        _firstStep = 2;
         if (_step < 2) setState(() => _step = 2);
       });
       _loadCategories();
@@ -302,9 +310,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   void _onBack(bool isActive) {
-    final renewing =
-        context.read<SubscriptionProvider>().planState?.needsRenewal == true;
-    if (_step > (renewing ? 2 : 0) && !isActive) {
+    if (_step > _firstStep && !isActive) {
       setState(() => _step -= 1);
       return;
     }
@@ -327,8 +333,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final isActive = subscription?.isActive == true && !renewing;
 
     return PopScope(
-      canPop: isActive ||
-          (!widget.fromRegistration && !(renewing && _step > 2)),
+      canPop: isActive || (!widget.fromRegistration && _step <= _firstStep),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         _onBack(isActive);
@@ -349,7 +354,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         title: context.l10n.premiumActive,
                         text: widget.fromRegistration
                             ? '${subscription!.planName} is active. Continue to finish setting up your profile.'
-                            : '${subscription!.planName} is active until ${_date(subscription.endDate)}. Cancel your current subscription before buying another plan.',
+                            : '${subscription!.planName} is active until ${_date(subscription.endDate)}. You can renew in the last 7 days.',
                         actionLabel: widget.fromRegistration
                             ? context.l10n.continueLabel
                             : null,
@@ -375,7 +380,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                   ],
                 )
-              : subscription?.isPendingPayment == true && !renewing
+              : subscription?.isPendingPayment == true && !renewing && _step < 2
                   ? Column(
                       children: [
                         BarqodyTitleBar(
@@ -393,7 +398,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         ),
                       ],
                     )
-                  : subscription?.isFailed == true && !renewing
+                  : subscription?.isFailed == true && !renewing && _step < 2
                       ? Column(
                           children: [
                             BarqodyTitleBar(
