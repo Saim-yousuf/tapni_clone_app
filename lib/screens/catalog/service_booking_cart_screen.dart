@@ -1,8 +1,10 @@
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:tapni_app/models/cart_line_item.dart';
 import 'package:tapni_app/models/catalog_item.dart';
+import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/repository/catalog_repo.dart';
 import 'package:tapni_app/screens/orders/order_detail_screen.dart';
 import 'package:tapni_app/utils/catalog_checkout.dart';
@@ -56,6 +58,16 @@ class _ServiceBookingCartScreenState extends State<ServiceBookingCartScreen> {
   }
 
   int get _totalQty => _cart.fold(0, (s, l) => s + l.quantity);
+
+  String? get _customerUsername {
+    final given = widget.customerUsername?.trim() ?? '';
+    if (given.isNotEmpty) return given;
+    try {
+      return context.read<ProfileProvider>().profile.username;
+    } catch (_) {
+      return null;
+    }
+  }
 
   double get _total => _cart.fold(0.0, (sum, line) {
         final item = widget.catalogItems[line.itemIndex];
@@ -126,8 +138,8 @@ class _ServiceBookingCartScreenState extends State<ServiceBookingCartScreen> {
       context: context,
       totalAmount: payable,
       currency: widget.currency ?? 'PKR',
-      customerName: widget.customerUsername ?? '',
-      customerUsername: widget.customerUsername,
+      customerName: _customerUsername ?? '',
+      customerUsername: _customerUsername,
       businessName: widget.businessName,
       businessUsername: widget.businessUsername ?? widget.businessName,
       totalItems: _totalQty,
@@ -180,7 +192,7 @@ class _ServiceBookingCartScreenState extends State<ServiceBookingCartScreen> {
         builder: (_) => ServiceBookingSuccessScreen(
           bookingCode: bookingCode,
           orderId: orderId,
-          customerUsername: widget.customerUsername,
+          customerUsername: _customerUsername,
           businessUsername: widget.businessUsername ?? widget.businessName,
           totalServices: _totalQty,
           totalAmount: _total,

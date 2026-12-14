@@ -98,13 +98,6 @@ class _CustomerLoyaltyHomeScreenState extends State<CustomerLoyaltyHomeScreen>
             for (final c in cards.whereType<Map>()) {
               final m = Map<String, dynamic>.from(c);
               final bizId = m['businessId']?.toString();
-              RewardEnrollment? match;
-              for (final e in enrollments) {
-                if (e.program?.businessId == bizId) {
-                  match = e;
-                  break;
-                }
-              }
               pointsCards.add(
                 _CustomerPointsCard(
                   name: m['businessName']?.toString() ?? 'Business',
@@ -113,7 +106,6 @@ class _CustomerLoyaltyHomeScreenState extends State<CustomerLoyaltyHomeScreen>
                   photoUrl: m['businessPhoto']?.toString() ?? '',
                   businessId: bizId,
                   businessUsername: m['businessUsername']?.toString(),
-                  enrollment: match,
                 ),
               );
             }
@@ -401,10 +393,6 @@ class _CustomerLoyaltyHomeScreenState extends State<CustomerLoyaltyHomeScreen>
               muted: _muted,
               formatPoints: _formatInt,
               onTap: () {
-                if (card.enrollment != null) {
-                  _openDetails(card.enrollment!);
-                  return;
-                }
                 final username = card.businessUsername?.trim();
                 if (username != null && username.isNotEmpty) {
                   Navigator.of(context).push(
@@ -1005,7 +993,6 @@ class _CustomerPointsCard {
   final String photoUrl;
   final String? businessId;
   final String? businessUsername;
-  final RewardEnrollment? enrollment;
 
   const _CustomerPointsCard({
     required this.name,
@@ -1014,7 +1001,6 @@ class _CustomerPointsCard {
     required this.photoUrl,
     required this.businessId,
     this.businessUsername,
-    this.enrollment,
   });
 }
 

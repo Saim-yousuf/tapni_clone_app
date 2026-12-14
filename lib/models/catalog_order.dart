@@ -647,6 +647,7 @@ class CatalogOrder {
       (isAppointment || isStay || isTable) ? 'Booking' : 'Order';
 
   String get catalogTypeLabel {
+    if (isStay) return 'Stay';
     switch (catalogType.trim().toLowerCase()) {
       case 'menu':
         return 'Menu';

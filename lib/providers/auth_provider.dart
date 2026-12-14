@@ -162,6 +162,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> ensureDeviceSessionRegistered() async {
     try {
+      final requestedFor = AccountStorage.getActiveAccount()?.userId;
       final res = await _authRepo.registerDeviceSession(
         deviceName: await AccountStorage.defaultDeviceName(),
         platform: AccountStorage.devicePlatformLabel(),
@@ -172,7 +173,7 @@ class AuthProvider extends ChangeNotifier {
       final newToken = data['token']?.toString();
       final sessionId = data['deviceSessionId']?.toString();
       final active = AccountStorage.getActiveAccount();
-      if (active == null) return;
+      if (active == null || active.userId != requestedFor) return;
 
       if (newToken != null && newToken.isNotEmpty) {
         await AccountStorage.upsertAndActivate(

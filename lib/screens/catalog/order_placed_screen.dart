@@ -120,7 +120,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
   String get _barTitle {
     switch (_kind) {
       case 'stay':
-        return 'Stay Reserved';
+        return 'Stay Requested';
       case 'appointment':
         return 'Booked';
       default:
@@ -131,7 +131,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
   String get _headline {
     switch (_kind) {
       case 'stay':
-        return 'Your stay is reserved!';
+        return 'Stay request sent!';
       case 'appointment':
         return 'Booking request sent!';
       default:
@@ -142,11 +142,11 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
   String get _subtitle {
     switch (_kind) {
       case 'stay':
-        return "Your room reservation is confirmed. You'll receive updates shortly.";
+        return "Your room request was sent. You'll be notified once the business confirms.";
       case 'appointment':
         return "Your booking request was sent. You'll be notified once the business confirms.";
       default:
-        return "Your order has been confirmed. You'll receive updates about your order shortly.";
+        return "Your order was sent. You'll be notified once the business confirms.";
     }
   }
 

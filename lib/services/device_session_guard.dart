@@ -59,6 +59,10 @@ class DeviceSessionGuard with WidgetsBindingObserver {
       }
 
       final res = await _repo.listDeviceSessions();
+      if (SharedPrefHelper.getString(SharedPrefHelper.utils.authorizedToken) !=
+          token) {
+        return;
+      }
       if (res.statusCode == 401) {
         await _forceLogout();
         return;

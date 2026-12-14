@@ -420,13 +420,28 @@ class _Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final photo = account.profilePhoto?.trim();
+    final photo = account.profilePhoto?.trim() ?? '';
+    if (photo.isEmpty) {
+      return CircleAvatar(
+        radius: 22,
+        backgroundColor: BarqodyChrome.circleBtn,
+        backgroundImage: BarqodyProfilePhoto.provider,
+      );
+    }
+    final name = account.displayName.trim();
     return CircleAvatar(
       radius: 22,
       backgroundColor: BarqodyChrome.circleBtn,
-      backgroundImage: photo != null && photo.isNotEmpty
-          ? NetworkImage(photo)
-          : BarqodyProfilePhoto.provider,
+      foregroundImage: NetworkImage(photo),
+      onForegroundImageError: (_, _) {},
+      child: Text(
+        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+        style: WaUi.body.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          color: Colors.black,
+        ),
+      ),
     );
   }
 }

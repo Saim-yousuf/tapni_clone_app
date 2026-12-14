@@ -767,6 +767,11 @@ class _BusinessWebsiteWebViewScreenState
     _initNativeWebView();
   }
 
+  void _revealPage() {
+    if (!mounted || !_initialLoading || _error != null) return;
+    setState(() => _initialLoading = false);
+  }
+
   void _initNativeWebView() {
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -815,7 +820,12 @@ class _BusinessWebsiteWebViewScreenState
             // onPageFinished (otherwise hero shows cart only, no back).
             _injectFlutterAppFlag();
           },
+          onProgress: (progress) {
+            if (progress < 100) return;
+            Future.delayed(const Duration(milliseconds: 1500), _revealPage);
+          },
           onPageFinished: (_) async {
+            Future.delayed(const Duration(milliseconds: 1500), _revealPage);
             await _injectChromeInsets();
             if (widget.sampleDemoPreview) {
               // Immersive samples own back (no Flutter X). Always mark flutter
@@ -833,12 +843,7 @@ class _BusinessWebsiteWebViewScreenState
               await _injectReopenBookingSheet();
               await _kickHeroCoverPaint();
             }
-            if (mounted) {
-              setState(() {
-                _initialLoading = false;
-                _error = null;
-              });
-            }
+            _revealPage();
           },
           onWebResourceError: (error) {
             // Fonts / images / Stripe iframes fail often — never replace the

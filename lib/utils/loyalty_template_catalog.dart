@@ -15,6 +15,10 @@ class LoyaltyTemplateCatalog {
 
   static List<LoyaltyTemplate> get all => _templates;
 
+  static List<Map<String, String>> get usedCategories => categories
+      .where((c) => _templates.any((t) => t.category == c['id']))
+      .toList();
+
   static List<LoyaltyTemplate> filter({String? category}) {
     return _templates.where((t) {
       if (category != null && category.isNotEmpty && t.category != category) {
@@ -415,7 +419,7 @@ class LoyaltyTemplateCatalog {
           id: id(),
           type: DesignLayerType.text,
           fieldKey: 'subtitle',
-          text: 'REWARD UNLOCKED',
+          text: 'COLLECT · REDEEM · ENJOY',
           fontFamily: 'roboto',
           fontSize: 0.03,
           color: '#FFFFFF',

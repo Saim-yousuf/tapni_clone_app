@@ -960,7 +960,8 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
-          child: SheetHandleThen(
+          child: SingleChildScrollView(
+            child: SheetHandleThen(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               child: Column(
@@ -1159,6 +1160,7 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
                 ],
               ),
             ),
+          ),
           ),
         );
       },

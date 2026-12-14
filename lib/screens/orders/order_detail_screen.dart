@@ -108,9 +108,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SheetHeader(
-                  title: title,
+                  title: 'Please confirm',
                   onBack: () => Navigator.pop(ctx, false),
                 ),
+                Text(
+                  title,
+                  style: WaUi.toolsTitleOf(size: 17, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
                 Text(
                   body,
                   style: WaUi.body.copyWith(
@@ -2721,9 +2726,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Widget _cxItemRow(CatalogOrder order, CatalogOrderLineItem item) {
     final variant = item.variantName.trim();
-    final note = item.notes.trim();
-    final img = item.imageUrl.trim();
     final nights = _stayNights(order);
+    final rawNote = item.notes.trim();
+    final note = nights > 0 && RegExp(r'^\d+ night\(s\)').hasMatch(rawNote)
+        ? ''
+        : rawNote;
+    final img = item.imageUrl.trim();
     final line = formatMoney(
       item.price * item.quantity * (nights > 0 ? nights : 1),
       currency: order.currency,

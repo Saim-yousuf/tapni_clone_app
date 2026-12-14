@@ -219,7 +219,7 @@ class _LoyaltyTemplateGalleryScreenState
                       _onFilterChanged();
                     },
                   ),
-                  ...LoyaltyTemplateCatalog.categories.map((c) {
+                  ...LoyaltyTemplateCatalog.usedCategories.map((c) {
                     return _FilterChip(
                       label: preferAr
                           ? (c['nameAr'] ?? c['name']!)

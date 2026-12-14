@@ -469,11 +469,11 @@ class SocialLink {
               : DateTime.now().millisecondsSinceEpoch.toString()),
       platform: platform,
       templateId: templateId,
-      customLabel: title.isNotEmpty
+      customLabel: title.isNotEmpty && title != 'Business Website'
           ? title
           : (isGalleryType
                 ? 'Gallery'
-                : (isBusinessWebsiteType ? 'Business Website' : null)),
+                : (isBusinessWebsiteType ? 'Website' : null)),
       fieldLabel: fieldLabel,
       fieldType: isGalleryType
           ? 'gallery'

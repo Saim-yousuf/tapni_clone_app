@@ -56,7 +56,15 @@ class ExploreCartLine {
         )
       : item.displayPrice;
 
-  double get lineTotal => unitPrice * quantity;
+  int get stayNights {
+    final from = DateTime.tryParse(checkInDate.trim());
+    final to = DateTime.tryParse(checkOutDate.trim());
+    if (from == null || to == null) return 1;
+    final nights = (to.difference(from).inHours / 24).round();
+    return nights > 0 ? nights : 1;
+  }
+
+  double get lineTotal => unitPrice * quantity * stayNights;
 
   String get displayConfigurationLabel {
     final snap = configurationLabel.trim();

@@ -72,6 +72,10 @@ class AccountStorage {
         SharedPrefHelper.utils.activeDeviceSessionId,
         deviceSessionId,
       );
+    } else {
+      await SharedPrefHelper.remove(
+        SharedPrefHelper.utils.activeDeviceSessionId,
+      );
     }
   }
 
