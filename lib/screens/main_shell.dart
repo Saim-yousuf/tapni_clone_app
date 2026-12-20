@@ -22,6 +22,7 @@ import 'package:tapni_app/screens/explore_screen.dart';
 import 'package:tapni_app/services/contacts_sync_service.dart';
 import 'package:tapni_app/services/caller_id_service.dart';
 import 'package:tapni_app/services/device_session_guard.dart';
+import 'package:tapni_app/services/draw_link_service.dart';
 import 'package:tapni_app/services/notification_router.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/utils/app_motion.dart';
@@ -106,6 +107,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
       _refreshNotifications();
       if (openingNotification) return;
+      await DrawLinkService.openPendingDrawIfAny();
       await _maybePromptContactsSync();
       if (mounted) await PlanReminder.maybeShow(context);
       await CallerIdService.ensureDefaultEnabled();

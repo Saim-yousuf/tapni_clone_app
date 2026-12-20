@@ -1,0 +1,302 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+import 'package:tapni_app/l10n/draw_localizations_ext.dart';
+import 'package:tapni_app/models/draw_models.dart';
+import 'package:tapni_app/widgets/draw_countdown.dart';
+
+/// Publish preview and marketing card aligned with BarQody Draws plan (page 7).
+class DrawPublishPreviewCard extends StatelessWidget {
+  const DrawPublishPreviewCard({
+    super.key,
+    required this.title,
+    required this.businessName,
+    required this.endsAt,
+    this.coverImage,
+    this.coverBase64,
+    this.prizes = const [],
+    this.winnerCount = 1,
+    this.requiredLabels = const [],
+    this.bonusLabels = const [],
+    this.fairnessNote,
+    this.lockNote,
+  });
+
+  final String title;
+  final String businessName;
+  final DateTime? endsAt;
+  final String? coverImage;
+  final String? coverBase64;
+  final List<DrawPrize> prizes;
+  final int winnerCount;
+  final List<String> requiredLabels;
+  final List<String> bonusLabels;
+  final String? fairnessNote;
+  final String? lockNote;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _coverArea(),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  businessName,
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (prizes.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  for (final p in prizes)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '${context.l10n.prizeLabel(p.rank)}: ${p.label}',
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  context.l10n.drawsCreatePreviewWinnersLine(winnerCount),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                if (requiredLabels.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    context.l10n.drawsCreateRequired,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(requiredLabels.join(' · ')),
+                ],
+                if (bonusLabels.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    context.l10n.drawsBonusChances,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(bonusLabels.join(' · ')),
+                ],
+                if (fairnessNote != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    fairnessNote!,
+                    style: const TextStyle(fontSize: 13, color: Colors.black54),
+                  ),
+                ],
+                if (lockNote != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    lockNote!,
+                    style: const TextStyle(fontSize: 13, color: Colors.black45),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _coverArea() {
+    final image = _buildCoverImage();
+    return Builder(
+      builder: (context) => SizedBox(
+        height: 140,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            image ??
+                Container(
+                  color: const Color(0xFFF4F4F4),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.celebration_outlined, size: 48),
+                ),
+            Positioned(
+              left: 12,
+              top: 12,
+              child: DrawEndsBadge(endsAt: endsAt),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget? _buildCoverImage() {
+    if (coverBase64 != null && coverBase64!.startsWith('data:')) {
+      try {
+        final raw = coverBase64!.split(',').last;
+        final bytes = base64Decode(raw);
+        return Image.memory(bytes, fit: BoxFit.cover);
+      } catch (_) {
+        return null;
+      }
+    }
+    if (coverImage != null && coverImage!.isNotEmpty) {
+      return Image.network(coverImage!, fit: BoxFit.cover);
+    }
+    return null;
+  }
+}
+
+class DrawHubListTile extends StatelessWidget {
+  const DrawHubListTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.coverImage,
+    this.icon,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final String? coverImage;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: coverImage != null && coverImage!.isNotEmpty
+                    ? Image.network(
+                        coverImage!,
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _iconBox(),
+                      )
+                    : _iconBox(),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.black38),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _iconBox() {
+    return Container(
+      width: 52,
+      height: 52,
+      color: const Color(0xFFF4F4F4),
+      alignment: Alignment.center,
+      child: Icon(icon ?? Icons.celebration_outlined, color: Colors.black45),
+    );
+  }
+}
+
+class DrawStatGrid extends StatelessWidget {
+  const DrawStatGrid({super.key, required this.stats});
+
+  final List<({String value, String label})> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < stats.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(bottom: i + 2 < stats.length ? 8 : 0),
+            child: Row(
+              children: [
+                Expanded(child: _cell(stats[i])),
+                if (i + 1 < stats.length) ...[
+                  const SizedBox(width: 8),
+                  Expanded(child: _cell(stats[i + 1])),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _cell(({String value, String label}) s) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.value,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            s.label,
+            style: const TextStyle(fontSize: 13, color: Colors.black54),
+          ),
+        ],
+      ),
+    );
+  }
+}

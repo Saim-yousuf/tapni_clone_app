@@ -19,6 +19,7 @@ import 'package:tapni_app/models/user_custom_card.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
 import 'package:tapni_app/repository/follow_repo.dart';
 import 'package:tapni_app/repository/reward_repo.dart';
+import 'package:tapni_app/screens/draws/business_public_draws_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/business/add_stamp_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
@@ -37,6 +38,7 @@ import 'package:tapni_app/widgets/profile_photo_avatar.dart';
 import 'package:tapni_app/widgets/explore_detail_shimmers.dart';
 import 'package:tapni_app/widgets/user_cards_sheet.dart';
 
+import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 
@@ -994,7 +996,10 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                                   profile,
                                                   card,
                                                 ) &&
-                                                _extraTiles(profile).isEmpty;
+                                                _extraTiles(
+                                                  profile,
+                                                  context.l10n,
+                                                ).isEmpty;
                                         final bottomInset = 32 + bottomPad;
 
                                         Widget headerBlock() {
@@ -1472,7 +1477,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
           .toList();
     }
 
-    final extras = _extraTiles(profile);
+    final extras = _extraTiles(profile, context.l10n);
     if (activeLinks.isEmpty && extras.isEmpty) {
       final isOwn = _isOwnProfile(profile);
       return ProfileEmptyState(
@@ -1591,6 +1596,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
 
   List<({IconData icon, String label, VoidCallback onTap})> _extraTiles(
     UserProfile profile,
+    AppLocalizations l10n,
   ) {
     final isBusiness = (profile.businessName ?? '').trim().isNotEmpty;
     final name = profile.name.trim().isNotEmpty
@@ -1626,6 +1632,21 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
             Navigator.of(context).push(
               AppPageRoute(
                 builder: (_) => BusinessRewardsScreen(
+                  businessId: profile.id ?? '',
+                  businessName: name,
+                ),
+              ),
+            );
+          },
+        ),
+      if (isBusiness)
+        (
+          icon: Icons.emoji_events_outlined,
+          label: l10n.drawsProfileChip,
+          onTap: () {
+            Navigator.of(context).push(
+              AppPageRoute(
+                builder: (_) => BusinessPublicDrawsScreen(
                   businessId: profile.id ?? '',
                   businessName: name,
                 ),

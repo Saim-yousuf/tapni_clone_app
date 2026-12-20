@@ -4011,4 +4011,771 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get itemNoteHint => 'Any special request? (optional)';
+
+  @override
+  String get drawsTitle => 'Draw';
+
+  @override
+  String get drawsMyDrawsTitle => 'My Draws';
+
+  @override
+  String get drawsNearYouTitle => 'Draws near you';
+
+  @override
+  String get drawsHubTitle => 'Draws';
+
+  @override
+  String get drawsHubSubtitle => 'Giveaways, quiz, vote and more';
+
+  @override
+  String get drawsTabActive => 'Active';
+
+  @override
+  String get drawsTabEnded => 'Ended';
+
+  @override
+  String get drawsTabDraft => 'Draft';
+
+  @override
+  String get drawsTabJoined => 'Joined';
+
+  @override
+  String get drawsTabWon => 'Won';
+
+  @override
+  String get drawsNoDrawsYet => 'No draws yet';
+
+  @override
+  String get drawsNotFound => 'Draw not found';
+
+  @override
+  String get drawsDetailTitle => 'Draw detail';
+
+  @override
+  String get drawsRulesLink => 'Rules ›';
+
+  @override
+  String get drawsReportTooltip => 'Report draw';
+
+  @override
+  String get drawsRulesTitle => 'Draw rules';
+
+  @override
+  String get drawsFairnessNote => 'Winners are picked at random by BarQody.';
+
+  @override
+  String get drawsFreeEntry => 'free entry';
+
+  @override
+  String get drawsJoinFree => 'Join free';
+
+  @override
+  String drawsCardSubtitle(String business, int joined, String free) {
+    return '$business · $joined joined · $free';
+  }
+
+  @override
+  String drawsJoinedCount(int count) {
+    return '$count joined';
+  }
+
+  @override
+  String get drawsOpenUntilEnded => 'Open until ended by business';
+
+  @override
+  String get drawsHasEnded => 'This draw has ended';
+
+  @override
+  String drawsDaysHoursLeft(int days, int hours) {
+    return '$days day(s) $hours h left';
+  }
+
+  @override
+  String drawsHoursMinutesLeft(int hours, int minutes) {
+    return '$hours h $minutes m left';
+  }
+
+  @override
+  String get drawsCountdownOpen => 'OPEN';
+
+  @override
+  String get drawsCountdownEnded => 'ENDED';
+
+  @override
+  String drawsCountdownEndsInDays(int days) {
+    return 'ENDS IN $days DAY(S)';
+  }
+
+  @override
+  String drawsCountdownEndsInHm(int hours, int minutes) {
+    return 'ENDS IN ${hours}h ${minutes}m';
+  }
+
+  @override
+  String get drawsCountdownEndsSoon => 'ENDS SOON';
+
+  @override
+  String get drawsYoureIn => 'You\'re in!';
+
+  @override
+  String get drawsGoToMyDraws => 'Go to My Draws';
+
+  @override
+  String get drawsJoinDraw => 'Join draw';
+
+  @override
+  String drawsStepsLeft(int count) {
+    return '$count step(s) left';
+  }
+
+  @override
+  String drawsProgressDone(int done, int total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String drawsCompleteMoreToJoin(int count) {
+    return 'Complete $count more to join';
+  }
+
+  @override
+  String get drawsVoteToEnter => 'Vote to enter';
+
+  @override
+  String get drawsScan => 'Scan';
+
+  @override
+  String get drawsOpen => 'Open';
+
+  @override
+  String get drawsInvite => 'Invite';
+
+  @override
+  String get drawsInviteFriendsBonus => 'Invite friends for more chances';
+
+  @override
+  String get drawsOptionalBonusHint =>
+      'Optional bonus steps can add extra entries.';
+
+  @override
+  String drawsTicketResultDate(int tickets, String date) {
+    return '$tickets entries · result on $date';
+  }
+
+  @override
+  String get drawsCongratulations => 'Congratulations!';
+
+  @override
+  String drawsYouWonPrize(String rank) {
+    return 'You won $rank prize';
+  }
+
+  @override
+  String drawsClaimBefore(String date) {
+    return 'Claim before $date';
+  }
+
+  @override
+  String drawsShowCodeAt(String business) {
+    return 'Show this code at $business';
+  }
+
+  @override
+  String get drawsShareMyWin => 'Share my win';
+
+  @override
+  String drawsShareWinMessage(String title, String code) {
+    return 'I won $title! Claim code $code';
+  }
+
+  @override
+  String get drawsReportTitle => 'Report this draw?';
+
+  @override
+  String get drawsReportBody =>
+      'BarQody may stop the draw if enough users report it.';
+
+  @override
+  String get drawsReportSubmitted => 'Report submitted';
+
+  @override
+  String get drawsQuizDefault => 'Quiz';
+
+  @override
+  String get drawsQuizCompleted => 'Quiz completed';
+
+  @override
+  String get drawsAnswerQuizToEnter => 'Answer quiz to enter';
+
+  @override
+  String get drawsUploadPhoto => 'Upload your photo';
+
+  @override
+  String get drawsCastVote => 'Cast your vote';
+
+  @override
+  String get drawsWhoWillWin => 'Who will win?';
+
+  @override
+  String get drawsHomeScore => 'Home score';
+
+  @override
+  String get drawsAwayScore => 'Away score';
+
+  @override
+  String get drawsSubmit => 'Submit';
+
+  @override
+  String get drawsOrderIdTitle => 'Order id';
+
+  @override
+  String get drawsOrderIdHint => 'Paste order id from My Orders';
+
+  @override
+  String get drawsVerify => 'Verify';
+
+  @override
+  String get drawsEnterCode => 'Enter code';
+
+  @override
+  String drawsJoinShareMessage(String title, String url) {
+    return 'Join my draw: $title\n$url';
+  }
+
+  @override
+  String get drawsYoureInToast => 'You\'re in!';
+
+  @override
+  String get drawsCouldNotJoin => 'Could not join';
+
+  @override
+  String get drawsCouldNotUpdate => 'Could not update';
+
+  @override
+  String get drawsUnavailable => 'Draws unavailable';
+
+  @override
+  String get drawsPeopleJoined => 'People joined';
+
+  @override
+  String get drawsTotalEntries => 'Total entries';
+
+  @override
+  String get drawsNewFollowers => 'New followers';
+
+  @override
+  String get drawsShopVisits => 'Shop visits';
+
+  @override
+  String get drawsRecentEntries => 'Recent entries';
+
+  @override
+  String get drawsPickWinners => 'Pick winners';
+
+  @override
+  String get drawsPickWinnersSubtitle => 'Random fair selection by BarQody';
+
+  @override
+  String get drawsEndEarly => 'End early';
+
+  @override
+  String get drawsWinners => 'Winners';
+
+  @override
+  String get drawsBackup => 'Backup';
+
+  @override
+  String get drawsMarkGiven => 'Mark given';
+
+  @override
+  String get drawsShareDraw => 'Share draw';
+
+  @override
+  String get drawsDownloadPoster => 'Download poster';
+
+  @override
+  String get drawsShareLink => 'Share link';
+
+  @override
+  String get drawsLinkCopied => 'Link copied';
+
+  @override
+  String get drawsShare => 'Share';
+
+  @override
+  String get drawsWinnersPicked => 'Winners picked';
+
+  @override
+  String get drawsCouldNotPickWinners => 'Could not pick winners';
+
+  @override
+  String get drawsNoPhotoEntries => 'No photo entries yet';
+
+  @override
+  String get drawsPickWinningPhotos => 'Pick winning photos';
+
+  @override
+  String drawsVotesCount(int count) {
+    return '$count votes';
+  }
+
+  @override
+  String get drawsWinningTeam => 'Winning team';
+
+  @override
+  String get drawsSubmitPredict => 'Submit my pick';
+
+  @override
+  String get drawsVote => 'Vote';
+
+  @override
+  String get drawsNewDraw => 'New draw';
+
+  @override
+  String get drawsExploreSection => 'Draws near you';
+
+  @override
+  String get drawsProfileChip => 'Draws';
+
+  @override
+  String get drawsActiveDrawsSheet => 'Active draws';
+
+  @override
+  String get drawsGrowToolNew => 'NEW';
+
+  @override
+  String get drawsGrowToolTitle => 'Draws';
+
+  @override
+  String drawsListWonClaim(String code) {
+    return 'Won · claim $code';
+  }
+
+  @override
+  String drawsListEnded(int entry) {
+    return 'Ended · #$entry';
+  }
+
+  @override
+  String drawsListDaysLeft(int days, int entry) {
+    return '$days days left · #$entry';
+  }
+
+  @override
+  String drawsListEndsInHours(int hours, int entry) {
+    return 'Ends in ${hours}h · #$entry';
+  }
+
+  @override
+  String drawsListVoted(int entry) {
+    return 'Voted · #$entry';
+  }
+
+  @override
+  String drawsListPick(String team, int entry) {
+    return 'Pick: $team · #$entry';
+  }
+
+  @override
+  String drawsListDefault(String business, String entry) {
+    return '$business · #$entry';
+  }
+
+  @override
+  String get drawsTypeSocialGiveaway => 'Social giveaway';
+
+  @override
+  String get drawsTypeSocialGiveawaySub => 'Follow and open social links';
+
+  @override
+  String get drawsTypeShopVisit => 'Shop visit';
+
+  @override
+  String get drawsTypeShopVisitSub => 'Scan a QR at your shop';
+
+  @override
+  String get drawsTypeBuyerDraw => 'Buyer draw';
+
+  @override
+  String get drawsTypeBuyerDrawSub => 'Order, booking or bill code';
+
+  @override
+  String get drawsTypeMatchPredict => 'Match predict';
+
+  @override
+  String get drawsTypeMatchPredictSub => 'Score and winner pick';
+
+  @override
+  String get drawsTypeQuiz => 'Quiz';
+
+  @override
+  String get drawsTypeQuizSub => 'Correct answers enter the draw';
+
+  @override
+  String get drawsTypeVotePoll => 'Vote / Poll';
+
+  @override
+  String get drawsTypeVotePollSub => 'Live results, optional draw';
+
+  @override
+  String get drawsTypePhotoContest => 'Photo contest';
+
+  @override
+  String get drawsTypePhotoContestSub => 'Submissions and votes';
+
+  @override
+  String get drawsTypeNamePicker => 'Name picker';
+
+  @override
+  String get drawsTypeNamePickerSub => 'Paste comments, pick live';
+
+  @override
+  String get drawsTypeFallback => 'Draw';
+
+  @override
+  String get drawsPrizeFirst => '1st prize';
+
+  @override
+  String drawsPrizeNth(String rank) {
+    return '$rank prize';
+  }
+
+  @override
+  String drawsHubEntriesDays(int entries, String time) {
+    return '$entries entries · $time';
+  }
+
+  @override
+  String drawsHubVotesDays(int votes, String time) {
+    return '$votes votes · $time';
+  }
+
+  @override
+  String drawsHubDaysLeft(int days) {
+    return '$days days left';
+  }
+
+  @override
+  String get drawsHubEnded => 'ended';
+
+  @override
+  String get drawsReportAction => 'Report';
+
+  @override
+  String get drawsOk => 'OK';
+
+  @override
+  String get drawsTheBusiness => 'the business';
+
+  @override
+  String get drawsTba => 'TBA';
+
+  @override
+  String get drawsScanShopQr => 'Scan shop QR';
+
+  @override
+  String get drawsBusinessFallback => 'Business';
+
+  @override
+  String get drawsWinningTeamHint => 'e.g. Pakistan';
+
+  @override
+  String drawsRecentEntryLine(String entry, int tickets) {
+    return '#$entry · $tickets entries';
+  }
+
+  @override
+  String drawsProfileChipWithCount(int count) {
+    return 'Draws ($count)';
+  }
+
+  @override
+  String get drawsRulesPrizes => 'Prizes';
+
+  @override
+  String get drawsRulesEntrySteps => 'Entry steps';
+
+  @override
+  String get drawsRulesBonusPrefix => 'Bonus: ';
+
+  @override
+  String get drawsPosterScanToJoin => 'Scan to join';
+
+  @override
+  String drawsPosterEndsLine(String business, String when) {
+    return '$business · ends $when';
+  }
+
+  @override
+  String get drawsPosterEndsSoon => 'soon';
+
+  @override
+  String get drawsPosterSaved => 'Poster saved to gallery';
+
+  @override
+  String get drawsPosterSaveFailed => 'Could not save poster';
+
+  @override
+  String drawsPosterShareMessage(String title, String url) {
+    return 'Join: $title\n$url';
+  }
+
+  @override
+  String get drawsCreateStepChooseType => 'Choose a type';
+
+  @override
+  String get drawsCreateStepPrizeDates => 'Prize & dates';
+
+  @override
+  String get drawsCreateStepConditions => 'Conditions';
+
+  @override
+  String get drawsCreateStepPreview => 'Preview';
+
+  @override
+  String drawsCreateStepProgress(String label, int current, int total) {
+    return '$label · $current/$total';
+  }
+
+  @override
+  String get drawsCreateAddTitleToast => 'Add a draw title';
+
+  @override
+  String get drawsCreateCouldNotSave => 'Could not save draw';
+
+  @override
+  String get drawsCreateDrawTitleLabel => 'Draw title';
+
+  @override
+  String get drawsCreateChangePhoto => 'Change photo';
+
+  @override
+  String get drawsCreatePhotoSelected => 'Photo selected';
+
+  @override
+  String get drawsCreatePrizeSecondOptional => '2nd prize (optional)';
+
+  @override
+  String get drawsCreatePrizeThirdOptional => '3rd prize (optional)';
+
+  @override
+  String get drawsCreateStarts => 'Starts';
+
+  @override
+  String get drawsCreateEnds => 'Ends';
+
+  @override
+  String get drawsCreateWinnersCount => 'Winners';
+
+  @override
+  String get drawsCreateMaxEntries => 'Max entries (0 = no limit)';
+
+  @override
+  String get drawsCreateToEnterRequired => 'To enter (required)';
+
+  @override
+  String get drawsCreateRequired => 'Required';
+
+  @override
+  String drawsCreateBonusSubtitle(int bonus, int max) {
+    return 'Bonus +$bonus (max $max)';
+  }
+
+  @override
+  String get drawsCreateWhoCanJoin => 'Who can join';
+
+  @override
+  String get drawsCreateAudienceEveryone => 'Everyone';
+
+  @override
+  String get drawsCreateAudienceFollowers => 'Followers';
+
+  @override
+  String get drawsCreateAudienceNewCustomers => 'New customers';
+
+  @override
+  String get drawsCreateAudienceCity => 'One city only';
+
+  @override
+  String get drawsCreateCityName => 'City name';
+
+  @override
+  String get drawsCreateAddEntryStep => 'Add entry step';
+
+  @override
+  String get drawsCreateFairnessAfterClose =>
+      'Winners are picked at random by BarQody after entries close.';
+
+  @override
+  String get drawsCreateLockAfterFirstEntry =>
+      'After the first entry, prizes and conditions cannot be changed.';
+
+  @override
+  String get drawsCreateSaveDraft => 'Save as draft';
+
+  @override
+  String get drawsCreatePublishDraw => 'Publish draw';
+
+  @override
+  String get drawsCreateQuizQuestion => 'Quiz question';
+
+  @override
+  String get drawsCreateCorrectAnswer => 'Correct answer';
+
+  @override
+  String get drawsCreateMatchTitle => 'Match title';
+
+  @override
+  String get drawsCreateTeam1 => 'Team 1';
+
+  @override
+  String get drawsCreateTeam2 => 'Team 2';
+
+  @override
+  String get drawsCreatePollQuestion => 'Poll question';
+
+  @override
+  String get drawsCreateOption1 => 'Option 1';
+
+  @override
+  String get drawsCreateOption2 => 'Option 2';
+
+  @override
+  String get drawsCreateOption3 => 'Option 3';
+
+  @override
+  String get drawsCreateNumberOfWinners => 'Number of winners';
+
+  @override
+  String get drawsCreateMinimumBill => 'Minimum bill amount';
+
+  @override
+  String get drawsCreateAllowPurchase => 'Allow purchase condition';
+
+  @override
+  String get drawsCreateAllowPurchaseHint =>
+      'Off in regions where purchase entry is not legal';
+
+  @override
+  String get drawsConditionStepType => 'Step type';
+
+  @override
+  String get drawsConditionLabel => 'Label';
+
+  @override
+  String get drawsConditionDetail => 'Detail / URL / hint';
+
+  @override
+  String get drawsConditionSecretCode => 'Secret code';
+
+  @override
+  String get drawsConditionRequiredToEnter => 'Required to enter';
+
+  @override
+  String get drawsConditionBonusPerCompletion => 'Bonus entries per completion';
+
+  @override
+  String get drawsConditionMaxBonus => 'Max bonus completions';
+
+  @override
+  String get drawsConditionSaveStep => 'Save step';
+
+  @override
+  String get drawsConditionKindFollowBarqody => 'Follow on BarQody';
+
+  @override
+  String get drawsConditionKindOpenInstagram => 'Open Instagram';
+
+  @override
+  String get drawsConditionKindOpenTiktok => 'Open TikTok';
+
+  @override
+  String get drawsConditionKindOpenFacebook => 'Open Facebook';
+
+  @override
+  String get drawsConditionKindOpenYoutube => 'Open YouTube';
+
+  @override
+  String get drawsConditionKindQrScan => 'Scan QR at shop';
+
+  @override
+  String get drawsConditionKindSecretCode => 'Secret code';
+
+  @override
+  String get drawsConditionKindOrderBooking => 'Order or booking';
+
+  @override
+  String get drawsConditionKindMinimumBill => 'Minimum bill';
+
+  @override
+  String get drawsConditionKindStampCard => 'Stamp card';
+
+  @override
+  String get drawsConditionKindInviteFriend => 'Invite a friend';
+
+  @override
+  String get drawsNamePickerTitle => 'Name picker';
+
+  @override
+  String get drawsNamePickerPasteHint =>
+      'Paste names or comments, one per line';
+
+  @override
+  String get drawsNamePickerPickWinner => 'Pick winner';
+
+  @override
+  String get drawsNamePickerPicking => 'Picking…';
+
+  @override
+  String get drawsNamePickerMinNames => 'Add at least two names';
+
+  @override
+  String get adminConsoleTitle => 'Admin console';
+
+  @override
+  String get adminConsoleSubtitle => 'Review reported draws';
+
+  @override
+  String get adminLoginTitle => 'Admin sign in';
+
+  @override
+  String get adminEmail => 'Email';
+
+  @override
+  String get adminPassword => 'Password';
+
+  @override
+  String get adminSignIn => 'Sign in';
+
+  @override
+  String get adminSignOut => 'Sign out';
+
+  @override
+  String get adminReportedDrawsTitle => 'Reported draws';
+
+  @override
+  String get adminNoReportedDraws => 'No reported draws';
+
+  @override
+  String adminReports(int count) {
+    return '$count reports';
+  }
+
+  @override
+  String get adminStoppedBadge => 'Stopped';
+
+  @override
+  String get adminStopDraw => 'Stop draw';
+
+  @override
+  String get adminClearReports => 'Clear reports';
+
+  @override
+  String get adminDrawStopped => 'Draw stopped';
+
+  @override
+  String get adminReportsCleared => 'Reports cleared';
+
+  @override
+  String get adminLoginFailed => 'Sign in failed';
 }

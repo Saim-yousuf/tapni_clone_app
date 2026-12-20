@@ -14,7 +14,9 @@ import 'package:tapni_app/screens/attendance/business/employee_settings_screen.d
 import 'package:tapni_app/screens/e_invoice_result_screen.dart';
 import 'package:tapni_app/screens/general_qr_result_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/business/enroll_customer_flow.dart';
+import 'package:tapni_app/screens/draws/user_draw_detail_screen.dart';
 import 'package:tapni_app/screens/scanned_profile_screen.dart';
+import 'package:tapni_app/utils/draw_deep_link.dart';
 import 'package:tapni_app/utils/general_qr_parser.dart';
 import 'package:tapni_app/utils/profile_url_validator.dart';
 import 'package:tapni_app/utils/release_features.dart';
@@ -182,6 +184,14 @@ class _ScanScreenState extends State<ScanScreen> {
             kind: AppToastKind.error,
           );
       setState(() => _scanHandled = false);
+      return;
+    }
+
+    final drawLink = DrawDeepLink.tryParse(value);
+    if (drawLink != null) {
+      await _pushAndResumeCamera(
+        UserDrawDetailScreen(drawId: drawLink.drawId),
+      );
       return;
     }
 

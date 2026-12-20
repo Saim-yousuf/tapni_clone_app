@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 enum Environment { local, live }
 
 class Api {
@@ -7,7 +9,8 @@ class Api {
   // Same host for all targets; avoid dart:io Platform (unsupported on web).
   // Use localhost when Flutter runs on Chrome/desktop on this PC.
   // LAN IP (e.g. 192.168.x.x) is only needed for a physical phone on Wi‑Fi.
-  static const String _localBaseUrl = "http://192.168.100.203:3000";
+  /// Physical device on same Wi‑Fi as this PC (update if your LAN IP changes).
+  static const String _localBaseUrl = "http://192.168.100.98:3000";
 
   static const String _liveBaseUrl = "https://barqody-backend.vercel.app";
 
@@ -16,10 +19,20 @@ class Api {
   static void init(
     // Environment env
   ) {
-    // baseUrl = _localBaseUrl;
-    baseUrl = _liveBaseUrl;
-
-    // env == Environment.local ? _localBaseUrl : _liveBaseUrl;
+    const override = String.fromEnvironment('BARQODY_API_URL');
+    const useLiveInDebug = bool.fromEnvironment('BARQODY_USE_LIVE');
+    if (override.isNotEmpty) {
+      baseUrl = override;
+    } else if (kDebugMode && !useLiveInDebug) {
+      // Debug → local backend (npm start on this PC, same Wi‑Fi as phone).
+      baseUrl = _localBaseUrl;
+    } else {
+      // Release, or debug with --dart-define=BARQODY_USE_LIVE=true → Vercel.
+      baseUrl = _liveBaseUrl;
+    }
+    if (kDebugMode) {
+      debugPrint('BarQody API baseUrl: $baseUrl');
+    }
   }
 
   static final auth = _AuthApi();
@@ -29,6 +42,7 @@ class Api {
   static final enrollment = _EnrollmentApi();
   static final loyaltyPoints = _LoyaltyPointsApi();
   static final offers = _OffersApi();
+  static final draws = _DrawsApi();
   static final businessEnrollment = _BusinessEnrollmentApi();
   static final catalog = _CatalogApi();
   static final booking = _BookingApi();
@@ -43,6 +57,7 @@ class Api {
   static final marketplace = _MarketplaceApi();
   static final reviews = _ReviewsApi();
   static final businessWebsite = _BusinessWebsiteApi();
+  static final admin = _AdminApi();
   static final businessFeatures = _BusinessFeaturesApi();
   static final payments = _PaymentsApi();
 }
@@ -212,6 +227,39 @@ class _OffersApi {
   String get publicQuote => "${Api.baseUrl}/api/offers/public/quote";
 }
 
+class _DrawsApi {
+  String get business => "${Api.baseUrl}/api/draws/business";
+  String businessDraw(String id) => "${Api.baseUrl}/api/draws/business/$id";
+  String publishDraw(String id) =>
+      "${Api.baseUrl}/api/draws/business/$id/publish";
+  String refreshDrawQr(String id) =>
+      "${Api.baseUrl}/api/draws/business/$id/refresh-qr";
+  String endDraw(String id) => "${Api.baseUrl}/api/draws/business/$id/end";
+  String pickWinners(String id) =>
+      "${Api.baseUrl}/api/draws/business/$id/pick-winners";
+  String namePickerPick(String id) =>
+      "${Api.baseUrl}/api/draws/business/$id/name-picker/pick";
+  String markWinnerClaimed(String id, int rank) =>
+      "${Api.baseUrl}/api/draws/business/$id/winners/$rank/claimed";
+  String get nearby => "${Api.baseUrl}/api/draws/public/nearby";
+  String businessPublic(String businessId) =>
+      "${Api.baseUrl}/api/draws/public/business/$businessId";
+  String publicDraw(String id) => "${Api.baseUrl}/api/draws/public/$id";
+  String completeCondition(String id) =>
+      "${Api.baseUrl}/api/draws/public/$id/complete";
+  String join(String id) => "${Api.baseUrl}/api/draws/public/$id/join";
+  String report(String id) => "${Api.baseUrl}/api/draws/public/$id/report";
+  String drawRules(String id) => "${Api.baseUrl}/api/draws/public/$id/rules";
+  String drawPhotos(String id) => "${Api.baseUrl}/api/draws/public/$id/photos";
+  String votePhotoEntry(String entryId) =>
+      "${Api.baseUrl}/api/draws/public/photo-entries/$entryId/vote";
+  String backupWinner(String drawId, int rank) =>
+      "${Api.baseUrl}/api/draws/business/$drawId/winners/$rank/backup";
+  String get myDraws => "${Api.baseUrl}/api/draws/me";
+  String countryConfig(String countryKey) =>
+      "${Api.baseUrl}/api/draws/config/country/$countryKey";
+}
+
 class _BusinessEnrollmentApi {
   String get enroll => "${Api.baseUrl}/api/loyalty/business-enrollments";
   String customerStatus(String customerId) =>
@@ -376,6 +424,14 @@ class _ReviewsApi {
       "${Api.baseUrl}/api/reviews/business/$businessId";
   String report(String reviewId) =>
       "${Api.baseUrl}/api/reviews/$reviewId/report";
+}
+
+class _AdminApi {
+  String get login => "${Api.baseUrl}/api/admin/auth/login";
+  String get reportedDraws => "${Api.baseUrl}/api/admin/draws/reported";
+  String stopDraw(String id) => "${Api.baseUrl}/api/admin/draws/$id/stop";
+  String clearDrawReports(String id) =>
+      "${Api.baseUrl}/api/admin/draws/$id/clear-reports";
 }
 
 class _BusinessWebsiteApi {

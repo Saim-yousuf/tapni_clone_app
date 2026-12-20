@@ -15,6 +15,7 @@ import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
 import 'package:tapni_app/utils/preference_helper.dart';
 import 'package:tapni_app/utils/release_features.dart';
+import 'package:tapni_app/services/draw_link_service.dart';
 import 'package:tapni_app/services/push_notification_service.dart';
 
 /// Bootstrap only — native splash stays until the next route is ready (local prefs).
@@ -81,6 +82,9 @@ class _SplashScreenState extends State<SplashScreen> {
         Navigator.of(context).pushReplacement(
           AppPageRoute(builder: (_) => const MainShell()),
         );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(DrawLinkService.openPendingDrawIfAny());
+        });
 
         // Network bootstrap after UI is shown (WhatsApp / IG style).
         unawaited(
@@ -95,6 +99,9 @@ class _SplashScreenState extends State<SplashScreen> {
         Navigator.of(context).pushReplacement(
           AppPageRoute(builder: (_) => const OnboardingScreen()),
         );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(DrawLinkService.openPendingDrawIfAny());
+        });
       }
     } finally {
       if (!kIsWeb) {

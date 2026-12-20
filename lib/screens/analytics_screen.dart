@@ -97,7 +97,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   @override
   void initState() {
     super.initState();
-    _listPageController = PageController();
+    _listPageController = PageController(initialPage: _selectedListTab);
     _fetchAnalytics();
   }
 
@@ -107,10 +107,23 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     super.dispose();
   }
 
+  /// Page fraction for tab indicator; avoids [PageController.page], which asserts
+  /// until the viewport has content dimensions.
+  double _listPageFraction() {
+    if (!_listPageController.hasClients) {
+      return _selectedListTab.toDouble();
+    }
+    final positions = _listPageController.positions;
+    if (positions.length != 1) return _selectedListTab.toDouble();
+    final position = positions.first;
+    if (!position.hasContentDimensions || position.viewportDimension == 0) {
+      return _selectedListTab.toDouble();
+    }
+    return position.pixels / position.viewportDimension;
+  }
+
   void _selectListTab(int index) {
-    final current = _listPageController.hasClients
-        ? (_listPageController.page ?? _selectedListTab.toDouble())
-        : _selectedListTab.toDouble();
+    final current = _listPageFraction();
     if ((current - index).abs() < 0.01) return;
     setState(() => _selectedListTab = index);
     _listPageController.animateToPage(
@@ -298,10 +311,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           AnimatedBuilder(
                             animation: _listPageController,
                             builder: (context, _) {
-                              final page = _listPageController.hasClients
-                                  ? (_listPageController.page ??
-                                      _selectedListTab.toDouble())
-                                  : _selectedListTab.toDouble();
+                              final page = _listPageFraction();
                               return _ListTabs(
                                 position: page.clamp(0.0, 1.0),
                                 viewersCount: _profileViewers.length,

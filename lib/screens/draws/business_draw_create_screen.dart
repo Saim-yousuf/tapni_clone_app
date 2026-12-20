@@ -1,0 +1,693 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+import 'package:tapni_app/l10n/draw_localizations_ext.dart';
+import 'package:tapni_app/models/draw_models.dart';
+import 'package:tapni_app/repository/draw_repo.dart';
+import 'package:tapni_app/screens/draws/draw_condition_editor_sheet.dart';
+import 'package:tapni_app/screens/draws/draw_create_type_fields.dart';
+import 'package:tapni_app/utils/draw_defaults.dart';
+import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:provider/provider.dart';
+import 'package:tapni_app/providers/profile_provider.dart';
+import 'package:tapni_app/utils/api_handler.dart';
+import 'package:tapni_app/widgets/draw_preview_card.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
+
+class BusinessDrawCreateScreen extends StatefulWidget {
+  const BusinessDrawCreateScreen({super.key, this.existingDrawId});
+
+  final String? existingDrawId;
+
+  @override
+  State<BusinessDrawCreateScreen> createState() =>
+      _BusinessDrawCreateScreenState();
+}
+
+class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
+  final _repo = DrawRepo();
+  final _page = PageController();
+  int _step = 0;
+  bool _busy = false;
+  bool _loadingDraft = false;
+  String? _editDrawId;
+  bool _rulesLocked = false;
+  bool _purchaseAllowed = true;
+
+  String _type = 'social_giveaway';
+  final _title = TextEditingController();
+  final _prize1 = TextEditingController();
+  final _prize2 = TextEditingController();
+  final _prize3 = TextEditingController();
+  DateTime _starts = DateTime.now();
+  DateTime _ends = DateTime.now().add(const Duration(days: 15));
+  final _winners = TextEditingController(text: '1');
+  final _maxEntries = TextEditingController(text: '0');
+  final _audienceCity = TextEditingController();
+  final _quizQuestion = TextEditingController();
+  final _quizAnswer = TextEditingController();
+  final _matchTitle = TextEditingController();
+  final _matchTeam1 = TextEditingController(text: 'Team A');
+  final _matchTeam2 = TextEditingController(text: 'Team B');
+  final _voteQuestion = TextEditingController();
+  final _voteOpt1 = TextEditingController(text: 'Option 1');
+  final _voteOpt2 = TextEditingController(text: 'Option 2');
+  final _voteOpt3 = TextEditingController(text: 'Option 3');
+  final _namePickerWinners = TextEditingController(text: '1');
+  final _purchaseMin = TextEditingController(text: '0');
+  bool _allowPurchase = true;
+  bool _matchCollectScore = false;
+  DateTime? _matchStartsAt;
+  String? _coverBase64;
+
+  List<DrawCondition> _conditions =
+      List<DrawCondition>.from(
+        DrawCreateDefaults.defaultConditions('social_giveaway'),
+      );
+  final Map<String, bool> _conditionOn = {};
+  String _audience = 'everyone';
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in _conditions) {
+      _conditionOn[c.id] = true;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_loadCountryPurchaseFlag());
+      final id = widget.existingDrawId;
+      if (id != null && id.isNotEmpty) {
+        unawaited(_loadExistingDraw(id));
+      }
+    });
+  }
+
+  Future<void> _loadCountryPurchaseFlag() async {
+    if (!mounted) return;
+    final country =
+        context.read<ProfileProvider>().profile.country?.trim() ?? '';
+    if (country.isEmpty) return;
+    final allowed = await _repo.fetchPurchaseAllowedForCountry(country);
+    if (!mounted) return;
+    setState(() {
+      _purchaseAllowed = allowed;
+      if (!allowed) {
+        for (final c in _conditions) {
+          if (c.kind == 'order_booking' || c.kind == 'minimum_bill') {
+            _conditionOn[c.id] = false;
+          }
+        }
+        _allowPurchase = false;
+      }
+    });
+  }
+
+  Future<void> _loadExistingDraw(String id) async {
+    setState(() => _loadingDraft = true);
+    final draw = await _repo.fetchBusinessDraw(id);
+    if (!mounted) return;
+    if (draw == null || draw.status != 'draft') {
+      setState(() => _loadingDraft = false);
+      showAppToast(
+        context,
+        context.l10n.drawsNotFound,
+        kind: AppToastKind.warning,
+      );
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _loadingDraft = false;
+      _editDrawId = draw.id;
+      _rulesLocked = draw.rulesLocked;
+      _type = draw.type;
+      _title.text = draw.title;
+      final prizes = draw.prizes;
+      if (prizes.isNotEmpty) _prize1.text = prizes.first.label;
+      if (prizes.length > 1) _prize2.text = prizes[1].label;
+      if (prizes.length > 2) _prize3.text = prizes[2].label;
+      if (draw.startsAt != null) _starts = draw.startsAt!;
+      if (draw.endsAt != null) _ends = draw.endsAt!;
+      _winners.text = '${draw.winnerCount}';
+      _maxEntries.text = draw.maxEntries > 0 ? '${draw.maxEntries}' : '0';
+      _audience = draw.audience;
+      _audienceCity.text = draw.audienceCity;
+      _conditions = List<DrawCondition>.from(draw.conditions);
+      _conditionOn.clear();
+      for (final c in _conditions) {
+        _conditionOn[c.id] = true;
+      }
+      if (draw.coverImage != null && draw.coverImage!.isNotEmpty) {
+        _coverBase64 = draw.coverImage;
+      }
+    });
+  }
+
+  bool _showCondition(DrawCondition c) {
+    if (!_purchaseAllowed &&
+        (c.kind == 'order_booking' || c.kind == 'minimum_bill')) {
+      return false;
+    }
+    return true;
+  }
+
+  String? _apiErrorCode(ApiResponse res) {
+    if (res.data is! Map) return null;
+    return (res.data as Map)['code']?.toString();
+  }
+
+  List<DrawCondition> get _activeConditions =>
+      _conditions.where((c) => _conditionOn[c.id] != false).toList();
+
+  void _replaceCondition(DrawCondition edited) {
+    final i = _conditions.indexWhere((x) => x.id == edited.id);
+    if (i < 0) return;
+    final next = List<DrawCondition>.from(_conditions);
+    next[i] = edited;
+    _conditions = next;
+  }
+
+  void _setType(String id) {
+    setState(() {
+      _type = id;
+      _conditions = List<DrawCondition>.from(
+        DrawCreateDefaults.defaultConditions(id),
+      );
+      _conditionOn.clear();
+      for (final c in _conditions) {
+        _conditionOn[c.id] = c.required || c.kind != 'order_booking';
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    _title.dispose();
+    _prize1.dispose();
+    _prize2.dispose();
+    _prize3.dispose();
+    _winners.dispose();
+    _maxEntries.dispose();
+    _audienceCity.dispose();
+    _quizQuestion.dispose();
+    _quizAnswer.dispose();
+    _matchTitle.dispose();
+    _matchTeam1.dispose();
+    _matchTeam2.dispose();
+    _voteQuestion.dispose();
+    _voteOpt1.dispose();
+    _voteOpt2.dispose();
+    _voteOpt3.dispose();
+    _namePickerWinners.dispose();
+    _purchaseMin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickCover() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 85,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    setState(() {
+      _coverBase64 = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    });
+  }
+
+  void _next() {
+    // Step 0 = choose type only; title is entered on step 1 (Prize & dates).
+    if (_step == 1 && _title.text.trim().isEmpty) {
+      showAppToast(
+        context,
+        context.l10n.drawsCreateAddTitleToast,
+        kind: AppToastKind.warning,
+      );
+      return;
+    }
+    if (_step < 3) {
+      setState(() => _step += 1);
+      _page.nextPage(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+      );
+    } else {
+      _submit(publish: true);
+    }
+  }
+
+  Future<void> _submit({required bool publish}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final prizes = <DrawPrize>[];
+    if (_prize1.text.trim().isNotEmpty) {
+      prizes.add(DrawPrize(rank: 1, label: _prize1.text.trim()));
+    }
+    if (_prize2.text.trim().isNotEmpty) {
+      prizes.add(DrawPrize(rank: 2, label: _prize2.text.trim()));
+    }
+    if (_prize3.text.trim().isNotEmpty) {
+      prizes.add(DrawPrize(rank: 3, label: _prize3.text.trim()));
+    }
+
+    final voteOptions = [
+      {'id': 'opt_1', 'label': _voteOpt1.text.trim(), 'votes': 0},
+      {'id': 'opt_2', 'label': _voteOpt2.text.trim(), 'votes': 0},
+      {'id': 'opt_3', 'label': _voteOpt3.text.trim(), 'votes': 0},
+    ];
+    final body = DrawCreateDefaults.bodyForType(
+      type: _type,
+      title: _title.text.trim(),
+      prizes: prizes,
+      startsAt: _starts,
+      endsAt: _ends,
+      winnerCount: int.tryParse(_winners.text) ?? 1,
+      maxEntries: int.tryParse(_maxEntries.text) ?? 0,
+      audience: _audience,
+      audienceCity: _audienceCity.text.trim(),
+      conditions: _activeConditions,
+      coverImage: _coverBase64,
+      quizQuestion: _quizQuestion.text,
+      quizAnswer: _quizAnswer.text,
+      matchTitle: _matchTitle.text,
+      matchStartsAt: _matchStartsAt,
+      matchTeams: [_matchTeam1.text.trim(), _matchTeam2.text.trim()],
+      matchCollectScore: _matchCollectScore,
+      voteQuestion: _voteQuestion.text,
+      voteOptions: voteOptions,
+      namePickerWinnerCount: int.tryParse(_namePickerWinners.text) ?? 1,
+      purchaseMinAmount: double.tryParse(_purchaseMin.text) ?? 0,
+      allowPurchaseCondition: _allowPurchase,
+      publish: publish,
+    );
+
+    ApiResponse res;
+    if (_editDrawId != null) {
+      res = await _repo.updateDraw(_editDrawId!, body);
+      if (res.success && publish) {
+        res = await _repo.publishDraw(_editDrawId!);
+      }
+    } else {
+      res = await _repo.createDraw(body);
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (res.success) {
+      Navigator.pop(context, true);
+    } else {
+      final code = _apiErrorCode(res);
+      showAppToast(
+        context,
+        code == 'DRAW_RULES_LOCKED'
+            ? context.l10n.drawsRulesLockedNotice
+            : (res.message ?? context.l10n.drawsCreateCouldNotSave),
+        kind: AppToastKind.error,
+      );
+    }
+  }
+
+  Future<void> _pickDate({required bool start}) async {
+    final initial = start ? _starts : _ends;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked == null) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null) return;
+    final dt = DateTime(
+      picked.year,
+      picked.month,
+      picked.day,
+      time.hour,
+      time.minute,
+    );
+    setState(() {
+      if (start) {
+        _starts = dt;
+      } else {
+        _ends = dt;
+      }
+    });
+  }
+
+  Future<void> _pickMatchKickoff() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _matchStartsAt ?? DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked == null) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_matchStartsAt ?? DateTime.now()),
+    );
+    if (time == null) return;
+    setState(() {
+      _matchStartsAt = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        time.hour,
+        time.minute,
+      );
+    });
+  }
+
+  /// Same [TextField] + [InputDecoration] pattern as rest of the app (theme / WaUi).
+  Widget _drawField(
+    String label,
+    TextEditingController controller, {
+    TextInputType? keyboard,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label),
+      ),
+    );
+  }
+
+  List<DrawPrize> _previewPrizes() {
+    final prizes = <DrawPrize>[];
+    if (_prize1.text.trim().isNotEmpty) {
+      prizes.add(DrawPrize(rank: 1, label: _prize1.text.trim()));
+    }
+    if (_prize2.text.trim().isNotEmpty) {
+      prizes.add(DrawPrize(rank: 2, label: _prize2.text.trim()));
+    }
+    if (_prize3.text.trim().isNotEmpty) {
+      prizes.add(DrawPrize(rank: 3, label: _prize3.text.trim()));
+    }
+    return prizes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final stepLabels = [
+      l10n.drawsCreateStepChooseType,
+      l10n.drawsCreateStepPrizeDates,
+      l10n.drawsCreateStepConditions,
+      l10n.drawsCreateStepPreview,
+    ];
+    final businessName = (context.watch<ProfileProvider>().profile.businessName ?? '')
+            .trim()
+            .isNotEmpty
+        ? context.watch<ProfileProvider>().profile.businessName!.trim()
+        : l10n.drawsBusinessFallback;
+    final maxLabel = (int.tryParse(_maxEntries.text) ?? 0) <= 0
+        ? l10n.drawsMaxEntriesNoLimit
+        : _maxEntries.text;
+
+    void back() {
+      if (_step == 0) {
+        Navigator.pop(context);
+      } else {
+        setState(() => _step -= 1);
+        _page.previousPage(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOut,
+        );
+      }
+    }
+
+    if (_loadingDraft) {
+      return Scaffold(
+        backgroundColor: DrawRef.page,
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: DrawRef.page,
+      appBar: DrawRefAppBar(
+        title: _step == 0 ? l10n.drawsNewDraw : stepLabels[_step],
+        onBack: back,
+        stepText: _step == 0 ? null : '$_step/3',
+      ),
+      body: Column(
+        children: [
+          if (_step == 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(l10n.drawsCreateStepChooseType, style: DrawRef.label),
+              ),
+            ),
+          Expanded(
+            child: PageView(
+              controller: _page,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    DrawTypeSelectGrid(
+                      selectedId: _type,
+                      onSelect: _setType,
+                    ),
+                  ],
+                ),
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    DrawCoverHeader(
+                      coverBase64: _coverBase64,
+                      onChangePhoto: _pickCover,
+                      changeLabel: l10n.drawsCreateChangePhoto,
+                    ),
+                    const SizedBox(height: 16),
+                    _drawField(l10n.drawsCreateDrawTitleLabel, _title),
+                    _drawField(l10n.drawsPrizeFirst, _prize1),
+                    _drawField(l10n.drawsCreatePrizeSecondOptional, _prize2),
+                    _drawField(l10n.drawsCreatePrizeThirdOptional, _prize3),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.drawsCreateStarts),
+                      subtitle: Text(drawRefShortDate(_starts)),
+                      trailing: const Icon(Icons.calendar_month_outlined),
+                      onTap: () => _pickDate(start: true),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.drawsCreateEnds),
+                      subtitle: Text(drawRefShortDate(_ends, withTime: true)),
+                      trailing: const Icon(Icons.calendar_month_outlined),
+                      onTap: () => _pickDate(start: false),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _drawField(
+                            l10n.drawsCreateWinnersCount,
+                            _winners,
+                            keyboard: TextInputType.number,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _drawField(
+                            l10n.drawsCreateMaxEntries,
+                            _maxEntries,
+                            keyboard: TextInputType.number,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (maxLabel == 'No limit')
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(maxLabel, style: DrawRef.caption),
+                        ),
+                      ),
+                    DrawCreateTypeFields(
+                      type: _type,
+                      quizQuestion: _quizQuestion,
+                      quizAnswer: _quizAnswer,
+                      matchTitle: _matchTitle,
+                      matchTeam1: _matchTeam1,
+                      matchTeam2: _matchTeam2,
+                      voteQuestion: _voteQuestion,
+                      voteOpt1: _voteOpt1,
+                      voteOpt2: _voteOpt2,
+                      voteOpt3: _voteOpt3,
+                      namePickerWinners: _namePickerWinners,
+                      purchaseMin: _purchaseMin,
+                      allowPurchase: _allowPurchase,
+                      onPurchaseMin: (_) => setState(() {}),
+                      onAllowPurchase: (v) => setState(() => _allowPurchase = v),
+                      matchCollectScore: _matchCollectScore,
+                      onMatchCollectScore: (v) =>
+                          setState(() => _matchCollectScore = v),
+                      matchStartsAt: _matchStartsAt,
+                      onPickMatchKickoff: _pickMatchKickoff,
+                    ),
+                  ],
+                ),
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text(l10n.drawsCreateToEnterRequired, style: DrawRef.h2),
+                    const SizedBox(height: 8),
+                    if (_rulesLocked)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          l10n.drawsRulesLockedNotice,
+                          style: TextStyle(color: DrawRef.muted),
+                        ),
+                      ),
+                    for (final c in _conditions
+                        .where((c) => c.required && _showCondition(c)))
+                      DrawConditionToggleTile(
+                        icon: DrawConditionToggleTile.iconForKind(c.kind),
+                        title: c.label,
+                        subtitle: c.detail,
+                        enabled: _conditionOn[c.id] ?? true,
+                        onChanged: (v) =>
+                            setState(() => _conditionOn[c.id] = v),
+                        onEdit: () async {
+                          final edited = await showDrawConditionEditorSheet(
+                            context,
+                            existing: c,
+                          );
+                          if (edited != null) {
+                            setState(() => _replaceCondition(edited));
+                          }
+                        },
+                      ),
+                    const SizedBox(height: 12),
+                    Text(l10n.drawsBonusChances, style: DrawRef.h2),
+                    const SizedBox(height: 8),
+                    for (final c in _conditions
+                        .where((c) => !c.required && _showCondition(c)))
+                      DrawConditionToggleTile(
+                        icon: DrawConditionToggleTile.iconForKind(c.kind),
+                        title: c.label,
+                        subtitle: c.detail.isNotEmpty
+                            ? c.detail
+                            : l10n.drawsCreateBonusSubtitle(
+                                c.bonusEntries,
+                                c.maxBonus,
+                              ),
+                        enabled: _conditionOn[c.id] ?? true,
+                        onChanged: (v) =>
+                            setState(() => _conditionOn[c.id] = v),
+                        onEdit: () async {
+                          final edited = await showDrawConditionEditorSheet(
+                            context,
+                            existing: c,
+                          );
+                          if (edited != null) {
+                            setState(() => _replaceCondition(edited));
+                          }
+                        },
+                      ),
+                    const SizedBox(height: 16),
+                    Text(l10n.drawsCreateWhoCanJoin, style: DrawRef.h2),
+                    const SizedBox(height: 10),
+                    DrawAudienceSegment(
+                      value: _audience,
+                      onChanged: (v) => setState(() => _audience = v),
+                      labels: [
+                        ('everyone', l10n.drawsCreateAudienceEveryone),
+                        ('followers', l10n.drawsCreateAudienceFollowers),
+                        ('new_customers', l10n.drawsCreateAudienceNewCustomers),
+                      ],
+                    ),
+                    if (_audience == 'city') ...[
+                      const SizedBox(height: 10),
+                      _drawField(l10n.drawsCreateCityName, _audienceCity),
+                    ],
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final added = await showDrawConditionEditorSheet(
+                          context,
+                        );
+                        if (added != null) {
+                          setState(() {
+                            _conditions = [..._conditions, added];
+                            _conditionOn[added.id] = true;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.add),
+                      label: Text(l10n.drawsCreateAddEntryStep),
+                    ),
+                  ],
+                ),
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    DrawPublishPreviewCard(
+                      title: _title.text.trim().isEmpty
+                          ? l10n.drawsCreateDrawTitleLabel
+                          : _title.text.trim(),
+                      businessName: businessName,
+                      endsAt: _ends,
+                      coverBase64: _coverBase64,
+                      prizes: _previewPrizes(),
+                      winnerCount: int.tryParse(_winners.text) ?? 1,
+                      requiredLabels: _activeConditions
+                          .where((c) => c.required)
+                          .map((c) => c.label)
+                          .toList(),
+                      bonusLabels: _activeConditions
+                          .where((c) => !c.required)
+                          .map((c) => c.label)
+                          .toList(),
+                      fairnessNote: l10n.drawsCreateFairnessAfterClose,
+                      lockNote: l10n.drawsCreateLockAfterFirstEntry,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            child: _step == 3
+                ? Column(
+                    children: [
+                      DrawRefPrimaryButton(
+                        label: l10n.drawsCreatePublishDraw,
+                        loading: _busy,
+                        onPressed: _busy ? null : _next,
+                      ),
+                      const SizedBox(height: 10),
+                      DrawRefOutlineButton(
+                        label: l10n.drawsCreateSaveDraft,
+                        onPressed: _busy ? null : () => _submit(publish: false),
+                      ),
+                    ],
+                  )
+                : DrawRefPrimaryButton(
+                    label: l10n.continueLabel,
+                    loading: _busy,
+                    onPressed: _busy ? null : _next,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

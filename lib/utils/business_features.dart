@@ -114,6 +114,10 @@ const Map<String, Map<String, String>> kFeatureMeta = {
     'title': 'Offers & Coupons',
     'description': 'Discounts customers can apply at checkout.',
   },
+  'draws': {
+    'title': 'Draws',
+    'description': 'Giveaways, quizzes, votes and prize draws.',
+  },
   'ads': {
     'title': 'Banner Ads',
     'description': 'Promote your business on Explore.',
@@ -382,6 +386,7 @@ class BusinessFeatureAccess {
   bool get showEarnings => true;
   bool get showLoyalty => true;
   bool get showOffers => true;
+  bool get showDraws => true;
   bool get showAds => true;
   bool get showTeam => true;
   bool get showStaff => true;

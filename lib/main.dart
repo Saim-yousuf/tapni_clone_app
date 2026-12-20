@@ -21,6 +21,7 @@ import 'package:tapni_app/screens/splash_screen.dart';
 import 'package:tapni_app/utils/api_endpoint.dart';
 import 'package:tapni_app/utils/preference_helper.dart';
 import 'package:tapni_app/utils/theme.dart';
+import 'package:tapni_app/services/draw_link_service.dart';
 import 'package:tapni_app/services/push_notification_service.dart';
 import 'package:tapni_app/widgets/offline_banner.dart';
 import 'package:tapni_app/utils/webview_web_registrar.dart';
@@ -38,6 +39,9 @@ void main() async {
   }
   await SharedPrefHelper.getInstance();
   Api.init();
+  if (!kIsWeb) {
+    unawaited(DrawLinkService.initialize());
+  }
   // Match light theme by default (status + nav 
   // bars).
   AppTheme.applySystemUi(Brightness.light);

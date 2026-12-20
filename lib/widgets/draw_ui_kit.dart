@@ -1,0 +1,919 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+import 'package:tapni_app/l10n/draw_localizations_ext.dart';
+import 'package:tapni_app/utils/draw_catalog.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:tapni_app/widgets/draw_countdown.dart';
+
+String drawRefShortDate(DateTime dt, {bool withTime = false}) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final base = '${dt.day} ${months[dt.month - 1]}';
+  if (!withTime) return base;
+  final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+  final suffix = dt.hour >= 12 ? 'PM' : 'AM';
+  return '$base, $h${dt.minute > 0 ? ':${dt.minute.toString().padLeft(2, '0')}' : ''} $suffix';
+}
+
+/// BarQody Draws PDF reference tokens (monochrome, ~14px radius).
+class DrawRef {
+  DrawRef._();
+
+  static const Color page = Color(0xFFFFFFFF);
+  static const Color fieldBg = Color(0xFFF3F3F4);
+  static const Color fieldBorder = Color(0xFFE8E8EA);
+  static const Color muted = Color(0xFF8E8E93);
+  static const double radius = 14;
+  static const double radiusLg = 18;
+
+  static TextStyle h1 = const TextStyle(
+    fontSize: 22,
+    fontWeight: FontWeight.w800,
+    color: Colors.black,
+    letterSpacing: -0.3,
+  );
+
+  static TextStyle h2 = const TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    color: Colors.black,
+  );
+
+  static TextStyle label = const TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    color: Colors.black87,
+  );
+
+  static TextStyle caption = const TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    color: muted,
+  );
+
+  static TextStyle stepBadge = const TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: muted,
+  );
+}
+
+class DrawRefAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const DrawRefAppBar({
+    super.key,
+    required this.title,
+    this.onBack,
+    this.trailing,
+    this.stepText,
+  });
+
+  final String title;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+  final String? stepText;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(56);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      backgroundColor: DrawRef.page,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      leading: IconButton(
+        onPressed: onBack ?? () => Navigator.maybePop(context),
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+      ),
+      title: Text(title, style: DrawRef.h2),
+      centerTitle: true,
+      actions: [
+        if (stepText != null)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(stepText!, style: DrawRef.stepBadge),
+            ),
+          )
+        else if (trailing != null)
+          trailing!,
+      ],
+    );
+  }
+}
+
+class DrawRefPrimaryButton extends StatelessWidget {
+  const DrawRefPrimaryButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.loading = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: FilledButton(
+        onPressed: loading ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: Colors.black38,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DrawRef.radius),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: loading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Text(label),
+      ),
+    );
+  }
+}
+
+class DrawRefOutlineButton extends StatelessWidget {
+  const DrawRefOutlineButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.black,
+          side: const BorderSide(color: Colors.black, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DrawRef.radius),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: Text(label),
+      ),
+    );
+  }
+}
+
+class DrawTypeSelectGrid extends StatelessWidget {
+  const DrawTypeSelectGrid({
+    super.key,
+    required this.selectedId,
+    required this.onSelect,
+  });
+
+  final String selectedId;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.05,
+      children: [
+        for (final t in kDrawTypes)
+          _TypeCell(
+            selected: selectedId == t.id,
+            icon: t.icon,
+            label: l10n.drawTypeTitle(t.id),
+            onTap: () => onSelect(t.id),
+          ),
+      ],
+    );
+  }
+}
+
+class _TypeCell extends StatelessWidget {
+  const _TypeCell({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = selected ? Colors.black : DrawRef.fieldBg;
+    final fg = selected ? Colors.white : Colors.black;
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(DrawRef.radius),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DrawRef.radius),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 28, color: fg),
+              const SizedBox(height: 10),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                  height: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DrawCoverHeader extends StatelessWidget {
+  const DrawCoverHeader({
+    super.key,
+    this.coverBase64,
+    this.coverUrl,
+    required this.onChangePhoto,
+    required this.changeLabel,
+  });
+
+  final String? coverBase64;
+  final String? coverUrl;
+  final VoidCallback onChangePhoto;
+  final String changeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(DrawRef.radiusLg),
+      child: SizedBox(
+        height: 200,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _image() ??
+                Container(
+                  color: DrawRef.fieldBg,
+                  child: const Icon(Icons.fastfood_outlined, size: 56),
+                ),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: onChangePhoto,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      changeLabel,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget? _image() {
+    if (coverBase64 != null && coverBase64!.startsWith('data:')) {
+      try {
+        return Image.memory(
+          base64Decode(coverBase64!.split(',').last),
+          fit: BoxFit.cover,
+        );
+      } catch (_) {}
+    }
+    if (coverUrl != null && coverUrl!.isNotEmpty) {
+      return Image.network(coverUrl!, fit: BoxFit.cover);
+    }
+    return null;
+  }
+}
+
+class DrawConditionToggleTile extends StatelessWidget {
+  const DrawConditionToggleTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.enabled,
+    required this.onChanged,
+    this.onEdit,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        decoration: BoxDecoration(
+          color: DrawRef.fieldBg,
+          borderRadius: BorderRadius.circular(DrawRef.radius),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          leading: Icon(icon, size: 22),
+          title: Text(title, style: DrawRef.label),
+          subtitle: subtitle.isNotEmpty
+              ? Text(subtitle, style: DrawRef.caption)
+              : null,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onEdit != null)
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: onEdit,
+                ),
+              Switch.adaptive(
+                value: enabled,
+                onChanged: onChanged,
+                activeTrackColor: Colors.black,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static IconData iconForKind(String kind) {
+    switch (kind) {
+      case 'follow_barqody':
+        return Icons.person_outline;
+      case 'open_instagram':
+      case 'open_tiktok':
+      case 'open_facebook':
+      case 'open_youtube':
+        return Icons.link_rounded;
+      case 'qr_scan':
+        return Icons.qr_code_2_outlined;
+      case 'order_booking':
+      case 'minimum_bill':
+        return Icons.shopping_bag_outlined;
+      case 'invite_friend':
+        return Icons.ios_share_rounded;
+      default:
+        return Icons.check_circle_outline;
+    }
+  }
+}
+
+class DrawAudienceSegment extends StatelessWidget {
+  const DrawAudienceSegment({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required this.labels,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final List<(String id, String label)> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < labels.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _pill(
+              labels[i].$2,
+              selected: value == labels[i].$1,
+              onTap: () => onChanged(labels[i].$1),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _pill(String text, {required bool selected, required VoidCallback onTap}) {
+    return Material(
+      color: selected ? Colors.black : DrawRef.fieldBg,
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: selected ? Colors.white : Colors.black,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DrawHubSegmentTabs extends StatelessWidget {
+  const DrawHubSegmentTabs({
+    super.key,
+    required this.index,
+    required this.labels,
+    required this.onChanged,
+  });
+
+  final int index;
+  final List<String> labels;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: DrawRef.fieldBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: index == i ? Colors.black : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    labels[i],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: index == i ? Colors.white : Colors.black54,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class DrawShareBlackCard extends StatelessWidget {
+  const DrawShareBlackCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.footer,
+    required this.qrData,
+  });
+
+  final String title;
+  final String subtitle;
+  final String footer;
+  final String qrData;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(DrawRef.radiusLg),
+      ),
+      child: Column(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: QrImageView(
+              data: qrData,
+              size: 180,
+              backgroundColor: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            footer,
+            style: const TextStyle(color: Colors.white60, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Grow section: black highlighted Draws row (PDF business home).
+class DrawGrowHighlightRow extends StatelessWidget {
+  const DrawGrowHighlightRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.loading = false,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: loading ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.emoji_events_outlined,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            context.l10n.drawsGrowToolNew,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (loading)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              else
+                const Icon(Icons.chevron_right, color: Colors.white70),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DrawExploreHeroCard extends StatelessWidget {
+  const DrawExploreHeroCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.endsAt,
+    required this.coverImage,
+    required this.businessLogoUrl,
+    required this.joinLabel,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final DateTime? endsAt;
+  final String? coverImage;
+  final String? businessLogoUrl;
+  final String joinLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 300,
+        height: 168,
+        margin: const EdgeInsets.only(right: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: Colors.black,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (coverImage != null && coverImage!.isNotEmpty)
+              Image.network(coverImage!, fit: BoxFit.cover)
+            else
+              Container(color: const Color(0xFF2A2A2A)),
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.15),
+                    Colors.black.withValues(alpha: 0.75),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              top: 12,
+              child: DrawEndsBadge(endsAt: endsAt, l10n: l10n, compact: true),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 14,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      joinLabel,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (businessLogoUrl != null && businessLogoUrl!.isNotEmpty)
+              Positioned(
+                left: 14,
+                bottom: 56,
+                child: CircleAvatar(
+                  radius: 22,
+                  backgroundColor: Colors.black,
+                  backgroundImage: NetworkImage(businessLogoUrl!),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// PDF page 6: highlighted win notification card in inbox.
+class DrawWinNotificationCard extends StatelessWidget {
+  const DrawWinNotificationCard({
+    super.key,
+    required this.title,
+    required this.body,
+    this.timeLabel = '',
+    this.onTap,
+  });
+
+  final String title;
+  final String body;
+  final String timeLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.emoji_events_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    if (body.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        body,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 13,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (timeLabel.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(
+                  timeLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

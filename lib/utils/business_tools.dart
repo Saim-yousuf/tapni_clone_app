@@ -1,5 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/utils/business_features.dart';
+
+/// Localized title/subtitle for [BizTool] rows (e.g. Draws grow tool).
+(String title, String subtitle) localizedBizTool(
+  BizTool tool,
+  AppLocalizations l10n,
+) {
+  if (tool.id == 'draws') {
+    return (l10n.drawsGrowToolTitle, l10n.drawsHubSubtitle);
+  }
+  return (tool.title, tool.subtitle);
+}
 
 class BizTool {
   const BizTool(
@@ -111,6 +123,13 @@ List<BizToolSection> businessToolSections(String? businessType) {
     Icons.local_offer_outlined,
     featureKey: 'offers',
   );
+  const draws = BizTool(
+    'draws',
+    'Draws NEW',
+    'Giveaways, quiz, vote and more',
+    Icons.celebration_outlined,
+    featureKey: 'draws',
+  );
   const ads = BizTool(
     'ads',
     'Banner ads',
@@ -153,7 +172,7 @@ List<BizToolSection> businessToolSections(String? businessType) {
       if (type == 'restaurant') pos,
     ]),
     BizToolSection('Grow', [
-      if (type != 'portfolio') ...[loyalty, offers],
+      if (type != 'portfolio') ...[loyalty, offers, draws],
       ads,
     ]),
   ];

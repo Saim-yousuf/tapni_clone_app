@@ -7578,6 +7578,1392 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Any special request? (optional)'**
   String get itemNoteHint;
+
+  /// No description provided for @drawsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get drawsTitle;
+
+  /// No description provided for @drawsMyDrawsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Draws'**
+  String get drawsMyDrawsTitle;
+
+  /// No description provided for @drawsNearYouTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws near you'**
+  String get drawsNearYouTitle;
+
+  /// No description provided for @drawsHubTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws'**
+  String get drawsHubTitle;
+
+  /// No description provided for @drawsHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Giveaways, quiz, vote and more'**
+  String get drawsHubSubtitle;
+
+  /// No description provided for @drawsTabActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get drawsTabActive;
+
+  /// No description provided for @drawsTabEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get drawsTabEnded;
+
+  /// No description provided for @drawsTabDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get drawsTabDraft;
+
+  /// No description provided for @drawsTabJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get drawsTabJoined;
+
+  /// No description provided for @drawsTabWon.
+  ///
+  /// In en, this message translates to:
+  /// **'Won'**
+  String get drawsTabWon;
+
+  /// No description provided for @drawsNoDrawsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No draws yet'**
+  String get drawsNoDrawsYet;
+
+  /// No description provided for @drawsNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw not found'**
+  String get drawsNotFound;
+
+  /// No description provided for @drawsDetailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw detail'**
+  String get drawsDetailTitle;
+
+  /// No description provided for @drawsRulesLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules ›'**
+  String get drawsRulesLink;
+
+  /// No description provided for @drawsReportTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Report draw'**
+  String get drawsReportTooltip;
+
+  /// No description provided for @drawsRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw rules'**
+  String get drawsRulesTitle;
+
+  /// No description provided for @drawsFairnessNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Winners are picked at random by BarQody.'**
+  String get drawsFairnessNote;
+
+  /// No description provided for @drawsFreeEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'free entry'**
+  String get drawsFreeEntry;
+
+  /// No description provided for @drawsJoinFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Join free'**
+  String get drawsJoinFree;
+
+  /// No description provided for @drawsCardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{business} · {joined} joined · {free}'**
+  String drawsCardSubtitle(String business, int joined, String free);
+
+  /// No description provided for @drawsJoinedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} joined'**
+  String drawsJoinedCount(int count);
+
+  /// No description provided for @drawsOpenUntilEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Open until ended by business'**
+  String get drawsOpenUntilEnded;
+
+  /// No description provided for @drawsHasEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'This draw has ended'**
+  String get drawsHasEnded;
+
+  /// No description provided for @drawsDaysHoursLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} day(s) {hours} h left'**
+  String drawsDaysHoursLeft(int days, int hours);
+
+  /// No description provided for @drawsHoursMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} m left'**
+  String drawsHoursMinutesLeft(int hours, int minutes);
+
+  /// No description provided for @drawsCountdownOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'OPEN'**
+  String get drawsCountdownOpen;
+
+  /// No description provided for @drawsCountdownEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'ENDED'**
+  String get drawsCountdownEnded;
+
+  /// No description provided for @drawsCountdownEndsInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'ENDS IN {days} DAY(S)'**
+  String drawsCountdownEndsInDays(int days);
+
+  /// No description provided for @drawsCountdownEndsInHm.
+  ///
+  /// In en, this message translates to:
+  /// **'ENDS IN {hours}h {minutes}m'**
+  String drawsCountdownEndsInHm(int hours, int minutes);
+
+  /// No description provided for @drawsCountdownEndsSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'ENDS SOON'**
+  String get drawsCountdownEndsSoon;
+
+  /// No description provided for @drawsYoureIn.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re in!'**
+  String get drawsYoureIn;
+
+  /// No description provided for @drawsGoToMyDraws.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to My Draws'**
+  String get drawsGoToMyDraws;
+
+  /// No description provided for @drawsJoinDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Join draw'**
+  String get drawsJoinDraw;
+
+  /// No description provided for @drawsStepsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} step(s) left'**
+  String drawsStepsLeft(int count);
+
+  /// No description provided for @drawsProgressDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String drawsProgressDone(int done, int total);
+
+  /// No description provided for @drawsCompleteMoreToJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete {count} more to join'**
+  String drawsCompleteMoreToJoin(int count);
+
+  /// No description provided for @drawsVoteToEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Vote to enter'**
+  String get drawsVoteToEnter;
+
+  /// No description provided for @drawsScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get drawsScan;
+
+  /// No description provided for @drawsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get drawsOpen;
+
+  /// No description provided for @drawsInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get drawsInvite;
+
+  /// No description provided for @drawsInviteFriendsBonus.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite friends for more chances'**
+  String get drawsInviteFriendsBonus;
+
+  /// No description provided for @drawsOptionalBonusHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional bonus steps can add extra entries.'**
+  String get drawsOptionalBonusHint;
+
+  /// No description provided for @drawsTicketResultDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{tickets} entries · result on {date}'**
+  String drawsTicketResultDate(int tickets, String date);
+
+  /// No description provided for @drawsCongratulations.
+  ///
+  /// In en, this message translates to:
+  /// **'Congratulations!'**
+  String get drawsCongratulations;
+
+  /// No description provided for @drawsYouWonPrize.
+  ///
+  /// In en, this message translates to:
+  /// **'You won {rank} prize'**
+  String drawsYouWonPrize(String rank);
+
+  /// No description provided for @drawsClaimBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim before {date}'**
+  String drawsClaimBefore(String date);
+
+  /// No description provided for @drawsShowCodeAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this code at {business}'**
+  String drawsShowCodeAt(String business);
+
+  /// No description provided for @drawsShareMyWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Share my win'**
+  String get drawsShareMyWin;
+
+  /// No description provided for @drawsShareWinMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'I won {title}! Claim code {code}'**
+  String drawsShareWinMessage(String title, String code);
+
+  /// No description provided for @drawsReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this draw?'**
+  String get drawsReportTitle;
+
+  /// No description provided for @drawsReportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'BarQody may stop the draw if enough users report it.'**
+  String get drawsReportBody;
+
+  /// No description provided for @drawsReportSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Report submitted'**
+  String get drawsReportSubmitted;
+
+  /// No description provided for @drawsQuizDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz'**
+  String get drawsQuizDefault;
+
+  /// No description provided for @drawsQuizCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz completed'**
+  String get drawsQuizCompleted;
+
+  /// No description provided for @drawsAnswerQuizToEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer quiz to enter'**
+  String get drawsAnswerQuizToEnter;
+
+  /// No description provided for @drawsUploadPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload your photo'**
+  String get drawsUploadPhoto;
+
+  /// No description provided for @drawsCastVote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast your vote'**
+  String get drawsCastVote;
+
+  /// No description provided for @drawsWhoWillWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Who will win?'**
+  String get drawsWhoWillWin;
+
+  /// No description provided for @drawsHomeScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Home score'**
+  String get drawsHomeScore;
+
+  /// No description provided for @drawsAwayScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Away score'**
+  String get drawsAwayScore;
+
+  /// No description provided for @drawsSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get drawsSubmit;
+
+  /// No description provided for @drawsOrderIdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Order id'**
+  String get drawsOrderIdTitle;
+
+  /// No description provided for @drawsOrderIdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste order id from My Orders'**
+  String get drawsOrderIdHint;
+
+  /// No description provided for @drawsVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get drawsVerify;
+
+  /// No description provided for @drawsEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter code'**
+  String get drawsEnterCode;
+
+  /// No description provided for @drawsJoinShareMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Join my draw: {title}\n{url}'**
+  String drawsJoinShareMessage(String title, String url);
+
+  /// No description provided for @drawsYoureInToast.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re in!'**
+  String get drawsYoureInToast;
+
+  /// No description provided for @drawsCouldNotJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not join'**
+  String get drawsCouldNotJoin;
+
+  /// No description provided for @drawsCouldNotUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update'**
+  String get drawsCouldNotUpdate;
+
+  /// No description provided for @drawsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws unavailable'**
+  String get drawsUnavailable;
+
+  /// No description provided for @drawsPeopleJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'People joined'**
+  String get drawsPeopleJoined;
+
+  /// No description provided for @drawsTotalEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Total entries'**
+  String get drawsTotalEntries;
+
+  /// No description provided for @drawsNewFollowers.
+  ///
+  /// In en, this message translates to:
+  /// **'New followers'**
+  String get drawsNewFollowers;
+
+  /// No description provided for @drawsShopVisits.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop visits'**
+  String get drawsShopVisits;
+
+  /// No description provided for @drawsRecentEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent entries'**
+  String get drawsRecentEntries;
+
+  /// No description provided for @drawsPickWinners.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick winners'**
+  String get drawsPickWinners;
+
+  /// No description provided for @drawsPickWinnersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Random fair selection by BarQody'**
+  String get drawsPickWinnersSubtitle;
+
+  /// No description provided for @drawsEndEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'End early'**
+  String get drawsEndEarly;
+
+  /// No description provided for @drawsWinners.
+  ///
+  /// In en, this message translates to:
+  /// **'Winners'**
+  String get drawsWinners;
+
+  /// No description provided for @drawsBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get drawsBackup;
+
+  /// No description provided for @drawsMarkGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark given'**
+  String get drawsMarkGiven;
+
+  /// No description provided for @drawsShareDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Share draw'**
+  String get drawsShareDraw;
+
+  /// No description provided for @drawsDownloadPoster.
+  ///
+  /// In en, this message translates to:
+  /// **'Download poster'**
+  String get drawsDownloadPoster;
+
+  /// No description provided for @drawsShareLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link'**
+  String get drawsShareLink;
+
+  /// No description provided for @drawsLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get drawsLinkCopied;
+
+  /// No description provided for @drawsShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get drawsShare;
+
+  /// No description provided for @drawsWinnersPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Winners picked'**
+  String get drawsWinnersPicked;
+
+  /// No description provided for @drawsCouldNotPickWinners.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not pick winners'**
+  String get drawsCouldNotPickWinners;
+
+  /// No description provided for @drawsNoPhotoEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo entries yet'**
+  String get drawsNoPhotoEntries;
+
+  /// No description provided for @drawsPickWinningPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick winning photos'**
+  String get drawsPickWinningPhotos;
+
+  /// No description provided for @drawsVotesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} votes'**
+  String drawsVotesCount(int count);
+
+  /// No description provided for @drawsWinningTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Winning team'**
+  String get drawsWinningTeam;
+
+  /// No description provided for @drawsSubmitPredict.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit my pick'**
+  String get drawsSubmitPredict;
+
+  /// No description provided for @drawsVote.
+  ///
+  /// In en, this message translates to:
+  /// **'Vote'**
+  String get drawsVote;
+
+  /// No description provided for @drawsNewDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'New draw'**
+  String get drawsNewDraw;
+
+  /// No description provided for @drawsExploreSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws near you'**
+  String get drawsExploreSection;
+
+  /// No description provided for @drawsProfileChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws'**
+  String get drawsProfileChip;
+
+  /// No description provided for @drawsActiveDrawsSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Active draws'**
+  String get drawsActiveDrawsSheet;
+
+  /// No description provided for @drawsGrowToolNew.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW'**
+  String get drawsGrowToolNew;
+
+  /// No description provided for @drawsGrowToolTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws'**
+  String get drawsGrowToolTitle;
+
+  /// No description provided for @drawsListWonClaim.
+  ///
+  /// In en, this message translates to:
+  /// **'Won · claim {code}'**
+  String drawsListWonClaim(String code);
+
+  /// No description provided for @drawsListEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended · #{entry}'**
+  String drawsListEnded(int entry);
+
+  /// No description provided for @drawsListDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left · #{entry}'**
+  String drawsListDaysLeft(int days, int entry);
+
+  /// No description provided for @drawsListEndsInHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends in {hours}h · #{entry}'**
+  String drawsListEndsInHours(int hours, int entry);
+
+  /// No description provided for @drawsListVoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Voted · #{entry}'**
+  String drawsListVoted(int entry);
+
+  /// No description provided for @drawsListPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick: {team} · #{entry}'**
+  String drawsListPick(String team, int entry);
+
+  /// No description provided for @drawsListDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'{business} · #{entry}'**
+  String drawsListDefault(String business, String entry);
+
+  /// No description provided for @drawsTypeSocialGiveaway.
+  ///
+  /// In en, this message translates to:
+  /// **'Social giveaway'**
+  String get drawsTypeSocialGiveaway;
+
+  /// No description provided for @drawsTypeSocialGiveawaySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow and open social links'**
+  String get drawsTypeSocialGiveawaySub;
+
+  /// No description provided for @drawsTypeShopVisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop visit'**
+  String get drawsTypeShopVisit;
+
+  /// No description provided for @drawsTypeShopVisitSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a QR at your shop'**
+  String get drawsTypeShopVisitSub;
+
+  /// No description provided for @drawsTypeBuyerDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Buyer draw'**
+  String get drawsTypeBuyerDraw;
+
+  /// No description provided for @drawsTypeBuyerDrawSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Order, booking or bill code'**
+  String get drawsTypeBuyerDrawSub;
+
+  /// No description provided for @drawsTypeMatchPredict.
+  ///
+  /// In en, this message translates to:
+  /// **'Match predict'**
+  String get drawsTypeMatchPredict;
+
+  /// No description provided for @drawsTypeMatchPredictSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Score and winner pick'**
+  String get drawsTypeMatchPredictSub;
+
+  /// No description provided for @drawsTypeQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz'**
+  String get drawsTypeQuiz;
+
+  /// No description provided for @drawsTypeQuizSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answers enter the draw'**
+  String get drawsTypeQuizSub;
+
+  /// No description provided for @drawsTypeVotePoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Vote / Poll'**
+  String get drawsTypeVotePoll;
+
+  /// No description provided for @drawsTypeVotePollSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Live results, optional draw'**
+  String get drawsTypeVotePollSub;
+
+  /// No description provided for @drawsTypePhotoContest.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo contest'**
+  String get drawsTypePhotoContest;
+
+  /// No description provided for @drawsTypePhotoContestSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Submissions and votes'**
+  String get drawsTypePhotoContestSub;
+
+  /// No description provided for @drawsTypeNamePicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Name picker'**
+  String get drawsTypeNamePicker;
+
+  /// No description provided for @drawsTypeNamePickerSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste comments, pick live'**
+  String get drawsTypeNamePickerSub;
+
+  /// No description provided for @drawsTypeFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get drawsTypeFallback;
+
+  /// No description provided for @drawsPrizeFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'1st prize'**
+  String get drawsPrizeFirst;
+
+  /// No description provided for @drawsPrizeNth.
+  ///
+  /// In en, this message translates to:
+  /// **'{rank} prize'**
+  String drawsPrizeNth(String rank);
+
+  /// No description provided for @drawsHubEntriesDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{entries} entries · {time}'**
+  String drawsHubEntriesDays(int entries, String time);
+
+  /// No description provided for @drawsHubVotesDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{votes} votes · {time}'**
+  String drawsHubVotesDays(int votes, String time);
+
+  /// No description provided for @drawsHubDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left'**
+  String drawsHubDaysLeft(int days);
+
+  /// No description provided for @drawsHubEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'ended'**
+  String get drawsHubEnded;
+
+  /// No description provided for @drawsReportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get drawsReportAction;
+
+  /// No description provided for @drawsOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get drawsOk;
+
+  /// No description provided for @drawsTheBusiness.
+  ///
+  /// In en, this message translates to:
+  /// **'the business'**
+  String get drawsTheBusiness;
+
+  /// No description provided for @drawsTba.
+  ///
+  /// In en, this message translates to:
+  /// **'TBA'**
+  String get drawsTba;
+
+  /// No description provided for @drawsScanShopQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan shop QR'**
+  String get drawsScanShopQr;
+
+  /// No description provided for @drawsBusinessFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Business'**
+  String get drawsBusinessFallback;
+
+  /// No description provided for @drawsWinningTeamHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Pakistan'**
+  String get drawsWinningTeamHint;
+
+  /// No description provided for @drawsRecentEntryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'#{entry} · {tickets} entries'**
+  String drawsRecentEntryLine(String entry, int tickets);
+
+  /// No description provided for @drawsProfileChipWithCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws ({count})'**
+  String drawsProfileChipWithCount(int count);
+
+  /// No description provided for @drawsRulesPrizes.
+  ///
+  /// In en, this message translates to:
+  /// **'Prizes'**
+  String get drawsRulesPrizes;
+
+  /// No description provided for @drawsRulesEntrySteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry steps'**
+  String get drawsRulesEntrySteps;
+
+  /// No description provided for @drawsRulesBonusPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus: '**
+  String get drawsRulesBonusPrefix;
+
+  /// No description provided for @drawsPosterScanToJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to join'**
+  String get drawsPosterScanToJoin;
+
+  /// No description provided for @drawsPosterEndsLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{business} · ends {when}'**
+  String drawsPosterEndsLine(String business, String when);
+
+  /// No description provided for @drawsPosterEndsSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'soon'**
+  String get drawsPosterEndsSoon;
+
+  /// No description provided for @drawsPosterSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Poster saved to gallery'**
+  String get drawsPosterSaved;
+
+  /// No description provided for @drawsPosterSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save poster'**
+  String get drawsPosterSaveFailed;
+
+  /// No description provided for @drawsPosterShareMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Join: {title}\n{url}'**
+  String drawsPosterShareMessage(String title, String url);
+
+  /// No description provided for @drawsCreateStepChooseType.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a type'**
+  String get drawsCreateStepChooseType;
+
+  /// No description provided for @drawsCreateStepPrizeDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Prize & dates'**
+  String get drawsCreateStepPrizeDates;
+
+  /// No description provided for @drawsCreateStepConditions.
+  ///
+  /// In en, this message translates to:
+  /// **'Conditions'**
+  String get drawsCreateStepConditions;
+
+  /// No description provided for @drawsCreateStepPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get drawsCreateStepPreview;
+
+  /// No description provided for @drawsCreateStepProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} · {current}/{total}'**
+  String drawsCreateStepProgress(String label, int current, int total);
+
+  /// No description provided for @drawsCreateAddTitleToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a draw title'**
+  String get drawsCreateAddTitleToast;
+
+  /// No description provided for @drawsCreateCouldNotSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save draw'**
+  String get drawsCreateCouldNotSave;
+
+  /// No description provided for @drawsCreateDrawTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw title'**
+  String get drawsCreateDrawTitleLabel;
+
+  /// No description provided for @drawsCreateChangePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Change photo'**
+  String get drawsCreateChangePhoto;
+
+  /// No description provided for @drawsCreatePhotoSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo selected'**
+  String get drawsCreatePhotoSelected;
+
+  /// No description provided for @drawsCreatePrizeSecondOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'2nd prize (optional)'**
+  String get drawsCreatePrizeSecondOptional;
+
+  /// No description provided for @drawsCreatePrizeThirdOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'3rd prize (optional)'**
+  String get drawsCreatePrizeThirdOptional;
+
+  /// No description provided for @drawsCreateStarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts'**
+  String get drawsCreateStarts;
+
+  /// No description provided for @drawsCreateEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get drawsCreateEnds;
+
+  /// No description provided for @drawsCreateWinnersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Winners'**
+  String get drawsCreateWinnersCount;
+
+  /// No description provided for @drawsCreateMaxEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Max entries (0 = no limit)'**
+  String get drawsCreateMaxEntries;
+
+  /// No description provided for @drawsCreateToEnterRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'To enter (required)'**
+  String get drawsCreateToEnterRequired;
+
+  /// No description provided for @drawsCreateRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get drawsCreateRequired;
+
+  /// No description provided for @drawsCreateBonusSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus +{bonus} (max {max})'**
+  String drawsCreateBonusSubtitle(int bonus, int max);
+
+  /// No description provided for @drawsCreateWhoCanJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can join'**
+  String get drawsCreateWhoCanJoin;
+
+  /// No description provided for @drawsCreateAudienceEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get drawsCreateAudienceEveryone;
+
+  /// No description provided for @drawsCreateAudienceFollowers.
+  ///
+  /// In en, this message translates to:
+  /// **'Followers'**
+  String get drawsCreateAudienceFollowers;
+
+  /// No description provided for @drawsCreateAudienceNewCustomers.
+  ///
+  /// In en, this message translates to:
+  /// **'New customers'**
+  String get drawsCreateAudienceNewCustomers;
+
+  /// No description provided for @drawsCreateAudienceCity.
+  ///
+  /// In en, this message translates to:
+  /// **'One city only'**
+  String get drawsCreateAudienceCity;
+
+  /// No description provided for @drawsCreateCityName.
+  ///
+  /// In en, this message translates to:
+  /// **'City name'**
+  String get drawsCreateCityName;
+
+  /// No description provided for @drawsCreateAddEntryStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Add entry step'**
+  String get drawsCreateAddEntryStep;
+
+  /// No description provided for @drawsCreateFairnessAfterClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Winners are picked at random by BarQody after entries close.'**
+  String get drawsCreateFairnessAfterClose;
+
+  /// No description provided for @drawsCreateLockAfterFirstEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'After the first entry, prizes and conditions cannot be changed.'**
+  String get drawsCreateLockAfterFirstEntry;
+
+  /// No description provided for @drawsCreateSaveDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as draft'**
+  String get drawsCreateSaveDraft;
+
+  /// No description provided for @drawsCreatePublishDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish draw'**
+  String get drawsCreatePublishDraw;
+
+  /// No description provided for @drawsCreateQuizQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz question'**
+  String get drawsCreateQuizQuestion;
+
+  /// No description provided for @drawsCreateCorrectAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answer'**
+  String get drawsCreateCorrectAnswer;
+
+  /// No description provided for @drawsCreateMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match title'**
+  String get drawsCreateMatchTitle;
+
+  /// No description provided for @drawsCreateTeam1.
+  ///
+  /// In en, this message translates to:
+  /// **'Team 1'**
+  String get drawsCreateTeam1;
+
+  /// No description provided for @drawsCreateTeam2.
+  ///
+  /// In en, this message translates to:
+  /// **'Team 2'**
+  String get drawsCreateTeam2;
+
+  /// No description provided for @drawsCreatePollQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Poll question'**
+  String get drawsCreatePollQuestion;
+
+  /// No description provided for @drawsCreateOption1.
+  ///
+  /// In en, this message translates to:
+  /// **'Option 1'**
+  String get drawsCreateOption1;
+
+  /// No description provided for @drawsCreateOption2.
+  ///
+  /// In en, this message translates to:
+  /// **'Option 2'**
+  String get drawsCreateOption2;
+
+  /// No description provided for @drawsCreateOption3.
+  ///
+  /// In en, this message translates to:
+  /// **'Option 3'**
+  String get drawsCreateOption3;
+
+  /// No description provided for @drawsCreateNumberOfWinners.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of winners'**
+  String get drawsCreateNumberOfWinners;
+
+  /// No description provided for @drawsCreateMinimumBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum bill amount'**
+  String get drawsCreateMinimumBill;
+
+  /// No description provided for @drawsCreateAllowPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow purchase condition'**
+  String get drawsCreateAllowPurchase;
+
+  /// No description provided for @drawsCreateAllowPurchaseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in regions where purchase entry is not legal'**
+  String get drawsCreateAllowPurchaseHint;
+
+  /// No description provided for @drawsConditionStepType.
+  ///
+  /// In en, this message translates to:
+  /// **'Step type'**
+  String get drawsConditionStepType;
+
+  /// No description provided for @drawsConditionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get drawsConditionLabel;
+
+  /// No description provided for @drawsConditionDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Detail / URL / hint'**
+  String get drawsConditionDetail;
+
+  /// No description provided for @drawsConditionSecretCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret code'**
+  String get drawsConditionSecretCode;
+
+  /// No description provided for @drawsConditionRequiredToEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Required to enter'**
+  String get drawsConditionRequiredToEnter;
+
+  /// No description provided for @drawsConditionBonusPerCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus entries per completion'**
+  String get drawsConditionBonusPerCompletion;
+
+  /// No description provided for @drawsConditionMaxBonus.
+  ///
+  /// In en, this message translates to:
+  /// **'Max bonus completions'**
+  String get drawsConditionMaxBonus;
+
+  /// No description provided for @drawsConditionSaveStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Save step'**
+  String get drawsConditionSaveStep;
+
+  /// No description provided for @drawsConditionKindFollowBarqody.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow on BarQody'**
+  String get drawsConditionKindFollowBarqody;
+
+  /// No description provided for @drawsConditionKindOpenInstagram.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Instagram'**
+  String get drawsConditionKindOpenInstagram;
+
+  /// No description provided for @drawsConditionKindOpenTiktok.
+  ///
+  /// In en, this message translates to:
+  /// **'Open TikTok'**
+  String get drawsConditionKindOpenTiktok;
+
+  /// No description provided for @drawsConditionKindOpenFacebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Facebook'**
+  String get drawsConditionKindOpenFacebook;
+
+  /// No description provided for @drawsConditionKindOpenYoutube.
+  ///
+  /// In en, this message translates to:
+  /// **'Open YouTube'**
+  String get drawsConditionKindOpenYoutube;
+
+  /// No description provided for @drawsConditionKindQrScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR at shop'**
+  String get drawsConditionKindQrScan;
+
+  /// No description provided for @drawsConditionKindSecretCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret code'**
+  String get drawsConditionKindSecretCode;
+
+  /// No description provided for @drawsConditionKindOrderBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Order or booking'**
+  String get drawsConditionKindOrderBooking;
+
+  /// No description provided for @drawsConditionKindMinimumBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum bill'**
+  String get drawsConditionKindMinimumBill;
+
+  /// No description provided for @drawsConditionKindStampCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Stamp card'**
+  String get drawsConditionKindStampCard;
+
+  /// No description provided for @drawsConditionKindInviteFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite a friend'**
+  String get drawsConditionKindInviteFriend;
+
+  /// No description provided for @drawsNamePickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name picker'**
+  String get drawsNamePickerTitle;
+
+  /// No description provided for @drawsNamePickerPasteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste names or comments, one per line'**
+  String get drawsNamePickerPasteHint;
+
+  /// No description provided for @drawsNamePickerPickWinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick winner'**
+  String get drawsNamePickerPickWinner;
+
+  /// No description provided for @drawsNamePickerPicking.
+  ///
+  /// In en, this message translates to:
+  /// **'Picking…'**
+  String get drawsNamePickerPicking;
+
+  /// No description provided for @drawsNamePickerMinNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least two names'**
+  String get drawsNamePickerMinNames;
+
+  /// No description provided for @adminConsoleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin console'**
+  String get adminConsoleTitle;
+
+  /// No description provided for @adminConsoleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review reported draws'**
+  String get adminConsoleSubtitle;
+
+  /// No description provided for @adminLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin sign in'**
+  String get adminLoginTitle;
+
+  /// No description provided for @adminEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get adminEmail;
+
+  /// No description provided for @adminPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get adminPassword;
+
+  /// No description provided for @adminSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get adminSignIn;
+
+  /// No description provided for @adminSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get adminSignOut;
+
+  /// No description provided for @adminReportedDrawsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported draws'**
+  String get adminReportedDrawsTitle;
+
+  /// No description provided for @adminNoReportedDraws.
+  ///
+  /// In en, this message translates to:
+  /// **'No reported draws'**
+  String get adminNoReportedDraws;
+
+  /// No description provided for @adminReports.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} reports'**
+  String adminReports(int count);
+
+  /// No description provided for @adminStoppedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get adminStoppedBadge;
+
+  /// No description provided for @adminStopDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop draw'**
+  String get adminStopDraw;
+
+  /// No description provided for @adminClearReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear reports'**
+  String get adminClearReports;
+
+  /// No description provided for @adminDrawStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw stopped'**
+  String get adminDrawStopped;
+
+  /// No description provided for @adminReportsCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports cleared'**
+  String get adminReportsCleared;
+
+  /// No description provided for @adminLoginFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in failed'**
+  String get adminLoginFailed;
 }
 
 class _AppLocalizationsDelegate

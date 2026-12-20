@@ -3,7 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+import 'package:tapni_app/l10n/draw_localizations_ext.dart';
+import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/models/explore_business.dart';
+import 'package:tapni_app/repository/draw_repo.dart';
+import 'package:tapni_app/screens/draws/explore_draws_see_all_screen.dart';
+import 'package:tapni_app/screens/draws/user_draw_detail_screen.dart';
+import 'package:tapni_app/widgets/draw_cards.dart';
 import 'package:tapni_app/models/explore_filters.dart';
 import 'package:tapni_app/models/reward.dart';
 import 'package:tapni_app/providers/connectivity_provider.dart';
@@ -50,6 +56,7 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   final _repo = ExploreRepo();
+  final _drawRepo = DrawRepo();
   final _scrollController = ScrollController();
   bool _collapsed = false;
 
@@ -61,6 +68,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<ExploreCoupon> _coupons = [];
   List<ExploreBanner> _banners = [];
   List<ExploreCategoryItem> _categories = [];
+  List<ExploreDrawCard> _draws = [];
+  String? _drawsLoadError;
   bool _started = false;
   bool _loading = true;
   String? _error;
@@ -184,11 +193,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     final parsed = _repo.parseNearby(res.data);
     if (parsed.offers.isNotEmpty) unawaited(_loadMyStamps());
+    final nearby = await _drawRepo.fetchNearbyDraws(
+      lat: _location?.latitude,
+      lng: _location?.longitude,
+      radiusKm: (_location?.radiusKm ?? 25).toDouble(),
+    );
+    if (!mounted || requestId != _requestId) return;
     setState(() {
       _loading = false;
       _widened = widened;
       _businesses = parsed.businesses;
       _offers = parsed.offers;
+      _draws = nearby.draws;
+      _drawsLoadError = nearby.error;
       _items = parsed.items;
       _deals = parsed.deals;
       _coupons = parsed.coupons;
@@ -679,6 +696,62 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 hasStampCard: withStamps.contains(biz.username),
               ),
           ]),
+          _sectionHeader(
+            palette,
+            context.l10n.drawsNearYouTitle,
+            onSeeAll: _draws.isEmpty
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      AppPageRoute(
+                        builder: (_) => ExploreDrawsSeeAllScreen(
+                          draws: _draws,
+                          location: _location,
+                        ),
+                      ),
+                    );
+                  },
+          ),
+          if (_drawsLoadError != null && _draws.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                _drawsLoadError!,
+                style: TextStyle(color: palette.muted),
+              ),
+            )
+          else if (_draws.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Text(
+                  context.l10n.drawsExploreEmpty,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: palette.muted),
+                ),
+              ),
+            )
+          else
+            _rail([
+              for (final d in _draws.take(8))
+                DrawNearYouCard(
+                  draw: d,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      AppPageRoute(
+                        builder: (_) => UserDrawDetailScreen(drawId: d.id),
+                      ),
+                    );
+                  },
+                ),
+            ]),
           if (_offers.isNotEmpty) ...[
             _sectionHeader(palette, 'Stamp cards', onSeeAll: _openOffers),
             _rail([

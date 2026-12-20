@@ -17,9 +17,11 @@ import 'package:tapni_app/screens/app_language_screen.dart';
 import 'package:tapni_app/screens/business/business_suite_shell_screen.dart';
 import 'package:tapni_app/screens/business_website/business_website_setup_guide_sheet.dart';
 import 'package:tapni_app/screens/find_user_screen.dart';
+import 'package:tapni_app/screens/admin/admin_console_gate_screen.dart';
 import 'package:tapni_app/screens/help/help_center_screen.dart';
 import 'package:tapni_app/screens/invitations/invitations_home_screen.dart';
 import 'package:tapni_app/screens/phone_auth_screen.dart';
+import 'package:tapni_app/screens/draws/my_draws_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/customer/customer_loyalty_home_screen.dart';
 import 'package:tapni_app/screens/main_shell.dart';
 import 'package:tapni_app/screens/notifications_screen.dart';
@@ -402,6 +404,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             );
                           },
                         ),
+                        WaToolsListTile(
+                          icon: Icons.celebration_outlined,
+                          title: 'My Draws',
+                          subtitle: 'Giveaways you joined and prizes you won',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              AppPageRoute(
+                                builder: (_) => const MyDrawsScreen(),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ],
 
@@ -468,6 +482,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Navigator.of(context).push(
                           AppPageRoute(
                             builder: (_) => const HelpCenterScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    WaToolsListTile(
+                      icon: Icons.admin_panel_settings_outlined,
+                      title: context.l10n.adminConsoleTitle,
+                      subtitle: context.l10n.adminConsoleSubtitle,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          AppPageRoute(
+                            builder: (_) => const AdminConsoleGateScreen(),
                           ),
                         );
                       },

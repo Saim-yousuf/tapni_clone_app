@@ -817,5 +817,537 @@
     }
   },
   "noInternetConnection": "Tidak ada koneksi internet",
-  "pleaseCheckYourConnection": "Silakan periksa koneksi Anda"
+  "pleaseCheckYourConnection": "Silakan periksa koneksi Anda",
+  "drawsTitle": "Draw",
+  "drawsMyDrawsTitle": "My Draws",
+  "drawsNearYouTitle": "Draws near you",
+  "drawsHubTitle": "Draws",
+  "drawsHubSubtitle": "Giveaways, quiz, vote and more",
+  "drawsTabActive": "Active",
+  "drawsTabEnded": "Ended",
+  "drawsTabDraft": "Draft",
+  "drawsTabJoined": "Joined",
+  "drawsTabWon": "Won",
+  "drawsNoDrawsYet": "No draws yet",
+  "drawsNotFound": "Draw not found",
+  "drawsDetailTitle": "Draw detail",
+  "drawsRulesLink": "Rules ›",
+  "drawsReportTooltip": "Report draw",
+  "drawsRulesTitle": "Draw rules",
+  "drawsFairnessNote": "Winners are picked at random by BarQody.",
+  "drawsFreeEntry": "free entry",
+  "drawsJoinedCount": "{count} joined",
+  "@drawsJoinedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsOpenUntilEnded": "Open until ended by business",
+  "drawsHasEnded": "This draw has ended",
+  "drawsDaysHoursLeft": "{days} day(s) {hours} h left",
+  "@drawsDaysHoursLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsHoursMinutesLeft": "{hours} h {minutes} m left",
+  "@drawsHoursMinutesLeft": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsCountdownOpen": "OPEN",
+  "drawsCountdownEnded": "ENDED",
+  "drawsCountdownEndsInDays": "ENDS IN {days} DAY(S)",
+  "@drawsCountdownEndsInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsCountdownEndsInHm": "ENDS IN {hours}h {minutes}m",
+  "@drawsCountdownEndsInHm": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsCountdownEndsSoon": "ENDS SOON",
+  "drawsYoureIn": "You're in!",
+  "drawsGoToMyDraws": "Go to My Draws",
+  "drawsJoinDraw": "Join draw",
+  "drawsStepsLeft": "{count} step(s) left",
+  "@drawsStepsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsProgressDone": "{done} of {total} done",
+  "@drawsProgressDone": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsCompleteMoreToJoin": "Complete {count} more to join",
+  "@drawsCompleteMoreToJoin": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsVoteToEnter": "Vote to enter",
+  "drawsScan": "Scan",
+  "drawsOpen": "Open",
+  "drawsInvite": "Invite",
+  "drawsInviteFriendsBonus": "Invite friends for more chances",
+  "drawsOptionalBonusHint": "Optional bonus steps can add extra entries.",
+  "drawsTicketResultDate": "{tickets} entries · result on {date}",
+  "@drawsTicketResultDate": {
+    "placeholders": {
+      "tickets": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsCongratulations": "Congratulations!",
+  "drawsYouWonPrize": "You won {rank} prize",
+  "@drawsYouWonPrize": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsClaimBefore": "Claim before {date}",
+  "@drawsClaimBefore": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsShowCodeAt": "Show this code at {business}",
+  "@drawsShowCodeAt": {
+    "placeholders": {
+      "business": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsShareMyWin": "Share my win",
+  "drawsShareWinMessage": "I won {title}! Claim code {code}",
+  "@drawsShareWinMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsReportTitle": "Report this draw?",
+  "drawsReportBody": "BarQody may stop the draw if enough users report it.",
+  "drawsReportSubmitted": "Report submitted",
+  "drawsQuizDefault": "Quiz",
+  "drawsQuizCompleted": "Quiz completed",
+  "drawsAnswerQuizToEnter": "Answer quiz to enter",
+  "drawsUploadPhoto": "Upload your photo",
+  "drawsCastVote": "Cast your vote",
+  "drawsWhoWillWin": "Who will win?",
+  "drawsHomeScore": "Home score",
+  "drawsAwayScore": "Away score",
+  "drawsSubmit": "Submit",
+  "drawsOrderIdTitle": "Order id",
+  "drawsOrderIdHint": "Paste order id from My Orders",
+  "drawsVerify": "Verify",
+  "drawsEnterCode": "Enter code",
+  "drawsJoinShareMessage": "Join my draw: {title}\n{url}",
+  "@drawsJoinShareMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsYoureInToast": "You're in!",
+  "drawsCouldNotJoin": "Could not join",
+  "drawsCouldNotUpdate": "Could not update",
+  "drawsUnavailable": "Draws unavailable",
+  "drawsPeopleJoined": "People joined",
+  "drawsTotalEntries": "Total entries",
+  "drawsNewFollowers": "New followers",
+  "drawsShopVisits": "Shop visits",
+  "drawsRecentEntries": "Recent entries",
+  "drawsPickWinners": "Pick winners",
+  "drawsPickWinnersSubtitle": "Random fair selection by BarQody",
+  "drawsEndEarly": "End early",
+  "drawsWinners": "Winners",
+  "drawsBackup": "Backup",
+  "drawsMarkGiven": "Mark given",
+  "drawsShareDraw": "Share draw",
+  "drawsDownloadPoster": "Download poster",
+  "drawsShareLink": "Share link",
+  "drawsLinkCopied": "Link copied",
+  "drawsShare": "Share",
+  "drawsWinnersPicked": "Winners picked",
+  "drawsCouldNotPickWinners": "Could not pick winners",
+  "drawsNoPhotoEntries": "No photo entries yet",
+  "drawsPickWinningPhotos": "Pick winning photos",
+  "drawsVotesCount": "{count} votes",
+  "@drawsVotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsWinningTeam": "Winning team",
+  "drawsSubmitPredict": "Submit my pick",
+  "drawsVote": "Vote",
+  "drawsNewDraw": "New draw",
+  "drawsExploreSection": "Draws near you",
+  "drawsProfileChip": "Draws",
+  "drawsActiveDrawsSheet": "Active draws",
+  "drawsGrowToolNew": "NEW",
+  "drawsGrowToolTitle": "Draws",
+  "drawsListWonClaim": "Won · claim {code}",
+  "@drawsListWonClaim": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsListEnded": "Ended · #{entry}",
+  "@drawsListEnded": {
+    "placeholders": {
+      "entry": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsListDaysLeft": "{days} days left · #{entry}",
+  "@drawsListDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "entry": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsListEndsInHours": "Ends in {hours}h · #{entry}",
+  "@drawsListEndsInHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "entry": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsListVoted": "Voted · #{entry}",
+  "@drawsListVoted": {
+    "placeholders": {
+      "entry": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsListPick": "Pick: {team} · #{entry}",
+  "@drawsListPick": {
+    "placeholders": {
+      "team": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsListDefault": "{business} · #{entry}",
+  "@drawsListDefault": {
+    "placeholders": {
+      "business": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsTypeSocialGiveaway": "Social giveaway",
+  "drawsTypeSocialGiveawaySub": "Follow and open social links",
+  "drawsTypeShopVisit": "Shop visit",
+  "drawsTypeShopVisitSub": "Scan a QR at your shop",
+  "drawsTypeBuyerDraw": "Buyer draw",
+  "drawsTypeBuyerDrawSub": "Order, booking or bill code",
+  "drawsTypeMatchPredict": "Match predict",
+  "drawsTypeMatchPredictSub": "Score and winner pick",
+  "drawsTypeQuiz": "Quiz",
+  "drawsTypeQuizSub": "Correct answers enter the draw",
+  "drawsTypeVotePoll": "Vote / Poll",
+  "drawsTypeVotePollSub": "Live results, optional draw",
+  "drawsTypePhotoContest": "Photo contest",
+  "drawsTypePhotoContestSub": "Submissions and votes",
+  "drawsTypeNamePicker": "Name picker",
+  "drawsTypeNamePickerSub": "Paste comments, pick live",
+  "drawsTypeFallback": "Draw",
+  "drawsPrizeFirst": "1st prize",
+  "drawsPrizeNth": "{rank} prize",
+  "@drawsPrizeNth": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsHubEntriesDays": "{entries} entries · {time}",
+  "@drawsHubEntriesDays": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsHubVotesDays": "{votes} votes · {time}",
+  "@drawsHubVotesDays": {
+    "placeholders": {
+      "votes": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsHubDaysLeft": "{days} days left",
+  "@drawsHubDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsHubEnded": "ended",
+  "adminConsoleTitle": "Admin console",
+  "adminConsoleSubtitle": "Review reported draws",
+  "adminLoginTitle": "Admin sign in",
+  "adminEmail": "Email",
+  "adminPassword": "Password",
+  "adminSignIn": "Sign in",
+  "adminSignOut": "Sign out",
+  "adminReportedDrawsTitle": "Reported draws",
+  "adminNoReportedDraws": "No reported draws",
+  "adminReports": "{count} reports",
+  "@adminReports": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminStoppedBadge": "Stopped",
+  "adminStopDraw": "Stop draw",
+  "adminClearReports": "Clear reports",
+  "adminDrawStopped": "Draw stopped",
+  "adminReportsCleared": "Reports cleared",
+  "adminLoginFailed": "Sign in failed",
+  "drawsJoinFree": "Join free",
+  "drawsCardSubtitle": "{business} · {joined} joined · {free}",
+  "@drawsCardSubtitle": {
+    "placeholders": {
+      "business": {
+        "type": "String"
+      },
+      "joined": {
+        "type": "int"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsReportAction": "Report",
+  "drawsOk": "OK",
+  "drawsTheBusiness": "the business",
+  "drawsTba": "TBA",
+  "drawsScanShopQr": "Scan shop QR",
+  "drawsBusinessFallback": "Business",
+  "drawsWinningTeamHint": "e.g. Pakistan",
+  "drawsRecentEntryLine": "#{entry} · {tickets} entries",
+  "@drawsRecentEntryLine": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      },
+      "tickets": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsProfileChipWithCount": "Draws ({count})",
+  "@drawsProfileChipWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsRulesPrizes": "Prizes",
+  "drawsRulesEntrySteps": "Entry steps",
+  "drawsRulesBonusPrefix": "Bonus: ",
+  "drawsPosterScanToJoin": "Scan to join",
+  "drawsPosterEndsLine": "{business} · ends {when}",
+  "@drawsPosterEndsLine": {
+    "placeholders": {
+      "business": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsPosterEndsSoon": "soon",
+  "drawsPosterSaved": "Poster saved to gallery",
+  "drawsPosterSaveFailed": "Could not save poster",
+  "drawsPosterShareMessage": "Join: {title}\n{url}",
+  "@drawsPosterShareMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "drawsCreateStepChooseType": "Choose a type",
+  "drawsCreateStepPrizeDates": "Prize & dates",
+  "drawsCreateStepConditions": "Conditions",
+  "drawsCreateStepPreview": "Preview",
+  "drawsCreateStepProgress": "{label} · {current}/{total}",
+  "@drawsCreateStepProgress": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsCreateAddTitleToast": "Add a draw title",
+  "drawsCreateCouldNotSave": "Could not save draw",
+  "drawsCreateDrawTitleLabel": "Draw title",
+  "drawsCreateChangePhoto": "Change photo",
+  "drawsCreatePhotoSelected": "Photo selected",
+  "drawsCreatePrizeSecondOptional": "2nd prize (optional)",
+  "drawsCreatePrizeThirdOptional": "3rd prize (optional)",
+  "drawsCreateStarts": "Starts",
+  "drawsCreateEnds": "Ends",
+  "drawsCreateWinnersCount": "Winners",
+  "drawsCreateMaxEntries": "Max entries (0 = no limit)",
+  "drawsCreateToEnterRequired": "To enter (required)",
+  "drawsCreateRequired": "Required",
+  "drawsCreateBonusSubtitle": "Bonus +{bonus} (max {max})",
+  "@drawsCreateBonusSubtitle": {
+    "placeholders": {
+      "bonus": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "drawsCreateWhoCanJoin": "Who can join",
+  "drawsCreateAudienceEveryone": "Everyone",
+  "drawsCreateAudienceFollowers": "Followers",
+  "drawsCreateAudienceNewCustomers": "New customers",
+  "drawsCreateAudienceCity": "One city only",
+  "drawsCreateCityName": "City name",
+  "drawsCreateAddEntryStep": "Add entry step",
+  "drawsCreateFairnessAfterClose": "Winners are picked at random by BarQody after entries close.",
+  "drawsCreateLockAfterFirstEntry": "After the first entry, prizes and conditions cannot be changed.",
+  "drawsCreateSaveDraft": "Save as draft",
+  "drawsCreatePublishDraw": "Publish draw",
+  "drawsCreateQuizQuestion": "Quiz question",
+  "drawsCreateCorrectAnswer": "Correct answer",
+  "drawsCreateMatchTitle": "Match title",
+  "drawsCreateTeam1": "Team 1",
+  "drawsCreateTeam2": "Team 2",
+  "drawsCreatePollQuestion": "Poll question",
+  "drawsCreateOption1": "Option 1",
+  "drawsCreateOption2": "Option 2",
+  "drawsCreateOption3": "Option 3",
+  "drawsCreateNumberOfWinners": "Number of winners",
+  "drawsCreateMinimumBill": "Minimum bill amount",
+  "drawsCreateAllowPurchase": "Allow purchase condition",
+  "drawsCreateAllowPurchaseHint": "Off in regions where purchase entry is not legal",
+  "drawsConditionStepType": "Step type",
+  "drawsConditionLabel": "Label",
+  "drawsConditionDetail": "Detail / URL / hint",
+  "drawsConditionSecretCode": "Secret code",
+  "drawsConditionRequiredToEnter": "Required to enter",
+  "drawsConditionBonusPerCompletion": "Bonus entries per completion",
+  "drawsConditionMaxBonus": "Max bonus completions",
+  "drawsConditionSaveStep": "Save step",
+  "drawsConditionKindFollowBarqody": "Follow on BarQody",
+  "drawsConditionKindOpenInstagram": "Open Instagram",
+  "drawsConditionKindOpenTiktok": "Open TikTok",
+  "drawsConditionKindOpenFacebook": "Open Facebook",
+  "drawsConditionKindOpenYoutube": "Open YouTube",
+  "drawsConditionKindQrScan": "Scan QR at shop",
+  "drawsConditionKindSecretCode": "Secret code",
+  "drawsConditionKindOrderBooking": "Order or booking",
+  "drawsConditionKindMinimumBill": "Minimum bill",
+  "drawsConditionKindStampCard": "Stamp card",
+  "drawsConditionKindInviteFriend": "Invite a friend",
+  "drawsNamePickerTitle": "Name picker",
+  "drawsNamePickerPasteHint": "Paste names or comments, one per line",
+  "drawsNamePickerPickWinner": "Pick winner",
+  "drawsNamePickerPicking": "Picking…",
+  "drawsNamePickerMinNames": "Add at least two names"
 }

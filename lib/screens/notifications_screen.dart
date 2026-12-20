@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/models/app_notification.dart';
 import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/screens/scanned_profile_screen.dart';
@@ -10,6 +11,7 @@ import 'package:tapni_app/services/notification_router.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -277,6 +279,11 @@ IconData _iconFor(AppNotification item) {
       return Icons.how_to_reg_outlined;
     case 'loyalty_stamp':
       return Icons.card_giftcard_rounded;
+    case 'draw':
+    case 'draw_win':
+    case 'draw_result':
+    case 'draw_business':
+      return Icons.celebration_outlined;
     case 'employee_invitation':
       return Icons.badge_outlined;
     case 'event_invitation':
@@ -328,12 +335,27 @@ class _NotificationTile extends StatelessWidget {
   final VoidCallback onProfile;
   final VoidCallback onDismissed;
 
+  bool get _isDrawWinHighlight =>
+      item.type == 'draw_win' && item.action == 'won';
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final unread = !item.isRead;
     final muted = scheme.onSurface.withValues(alpha: 0.6);
     final radius = BorderRadius.circular(18);
+
+    if (_isDrawWinHighlight) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: DrawWinNotificationCard(
+          title: context.l10n.drawsWinNotificationTitle,
+          body: item.body,
+          timeLabel: _timeLabel(context, item.createdAt),
+          onTap: onTap,
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

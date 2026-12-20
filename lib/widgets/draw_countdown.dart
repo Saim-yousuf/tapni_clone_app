@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import 'package:tapni_app/l10n/app_localizations.dart';
+import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+
+/// Full-line countdown for detail screens, e.g. "3 days 04 h left".
+class DrawCountdownHero extends StatelessWidget {
+  const DrawCountdownHero({
+    super.key,
+    required this.endsAt,
+    required this.l10n,
+  });
+
+  final DateTime? endsAt;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final ends = endsAt;
+    if (ends == null) {
+      return Text(
+        l10n.drawsOpenUntilEnded,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      );
+    }
+    final diff = ends.difference(DateTime.now());
+    if (diff.isNegative) {
+      return Text(
+        l10n.drawsHasEnded,
+        style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black54),
+      );
+    }
+    final days = diff.inDays;
+    final hours = diff.inHours % 24;
+    final mins = diff.inMinutes % 60;
+    final label = days >= 1
+        ? l10n.drawsDaysHoursLeft(days, hours)
+        : l10n.drawsHoursMinutesLeft(diff.inHours, mins);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F5F5),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      ),
+    );
+  }
+}
+
+/// Badge on cover images: "ENDS IN 3 DAYS" (Draws plan page 5 / 7).
+class DrawEndsBadge extends StatelessWidget {
+  const DrawEndsBadge({
+    super.key,
+    required this.endsAt,
+    this.l10n,
+    this.compact = true,
+  });
+
+  final DateTime? endsAt;
+  final AppLocalizations? l10n;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = l10n ?? context.l10n;
+    final label = _label(strings);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.82),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label.toUpperCase(),
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: compact ? 10 : 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+
+  String _label(AppLocalizations strings) {
+    final ends = endsAt;
+    if (ends == null) return strings.drawsCountdownOpen;
+    final diff = ends.difference(DateTime.now());
+    if (diff.isNegative) return strings.drawsCountdownEnded;
+    if (diff.inDays >= 1) {
+      return strings.drawsCountdownEndsInDays(diff.inDays);
+    }
+    final h = diff.inHours;
+    final m = diff.inMinutes % 60;
+    if (h < 1) return strings.drawsCountdownEndsSoon;
+    return strings.drawsCountdownEndsInHm(h, m);
+  }
+}
+
+class DrawCountdownLabel extends StatelessWidget {
+  const DrawCountdownLabel({
+    super.key,
+    required this.endsAt,
+    required this.l10n,
+  });
+
+  final DateTime? endsAt;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final ends = endsAt;
+    if (ends == null) {
+      return Text(
+        l10n.drawsCountdownOpen,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+      );
+    }
+    final diff = ends.difference(DateTime.now());
+    if (diff.isNegative) {
+      return Text(
+        l10n.drawsCountdownEnded,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+      );
+    }
+    if (diff.inDays >= 1) {
+      return Text(
+        l10n.drawsCountdownEndsInDays(diff.inDays),
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+      );
+    }
+    final h = diff.inHours;
+    final m = diff.inMinutes % 60;
+    if (h < 1) {
+      return Text(
+        l10n.drawsCountdownEndsSoon,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+      );
+    }
+    return Text(
+      l10n.drawsCountdownEndsInHm(h, m),
+      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+    );
+  }
+}

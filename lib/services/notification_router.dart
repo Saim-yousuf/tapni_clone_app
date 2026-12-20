@@ -7,6 +7,12 @@ import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/screens/analytics_screen.dart';
 import 'package:tapni_app/screens/attendance/employee/employee_invitations_screen.dart';
+import 'package:tapni_app/screens/draws/business_draw_detail_screen.dart';
+import 'package:tapni_app/screens/draws/business_draw_winners_screen.dart';
+import 'package:tapni_app/screens/draws/user_draw_detail_screen.dart';
+import 'package:tapni_app/screens/draws/user_draw_joined_screen.dart';
+import 'package:tapni_app/screens/draws/user_draw_result_screen.dart';
+import 'package:tapni_app/screens/draws/user_draw_winner_screen.dart';
 import 'package:tapni_app/screens/business/business_suite_shell_screen.dart';
 import 'package:tapni_app/screens/business/open_business_website.dart';
 import 'package:tapni_app/screens/business/staff_management_hub_screen.dart';
@@ -176,6 +182,46 @@ class NotificationRouter {
               ? const InvitationsHomeScreen()
               : InvitationDetailScreen(invitationId: invitationId),
         );
+      case 'draw_business':
+        final bizDrawId = value('drawId');
+        if (bizDrawId.isEmpty) return;
+        final bizAction = value('action');
+        if (bizAction == 'prize_claimed') {
+          push(BusinessDrawWinnersScreen(drawId: bizDrawId));
+        } else {
+          push(BusinessDrawDetailScreen(drawId: bizDrawId));
+        }
+      case 'draw_win':
+      case 'draw_result':
+      case 'draw':
+        final drawId = value('drawId');
+        if (drawId.isEmpty) return;
+        final drawAction = value('action');
+        switch (drawAction) {
+          case 'joined':
+            push(
+              UserDrawJoinedScreen(
+                drawId: drawId,
+                title: value('title'),
+                initialEntryNumber:
+                    int.tryParse(value('entryNumber')),
+                initialTicketCount: 1,
+              ),
+            );
+          case 'won':
+          case 'backup_promoted':
+          case 'claim_reminder':
+            push(UserDrawWinnerScreen(drawId: drawId));
+          case 'lost':
+            push(UserDrawResultScreen(drawId: drawId));
+          case 'new_draw':
+          case 'ending_soon_join':
+          case 'ending_soon_joined':
+          case 'admin_stopped':
+            push(UserDrawDetailScreen(drawId: drawId));
+          default:
+            push(UserDrawDetailScreen(drawId: drawId));
+        }
       case 'follow_request':
         push(const NotificationsScreen());
       case 'follow_accepted':
