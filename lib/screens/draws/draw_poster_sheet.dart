@@ -75,75 +75,49 @@ Future<void> showDrawPosterSheet(
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.black,
-                      side: const BorderSide(color: Colors.black, width: 1.2),
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(DrawRef.radius),
-                      ),
-                      textStyle: DrawRef.button(size: 13),
-                    ),
-                    onPressed: () async {
-                      try {
-                        final boundary = key.currentContext?.findRenderObject()
-                            as RenderRepaintBoundary?;
-                        if (boundary == null) return;
-                        final image = await boundary.toImage(pixelRatio: 3);
-                        final bytes = await image.toByteData(
-                          format: ui.ImageByteFormat.png,
-                        );
-                        if (bytes == null) return;
-                        await Gal.putImageBytes(
-                          bytes.buffer.asUint8List(),
-                          name: 'draw_poster_$drawId',
-                        );
-                        if (ctx.mounted) {
-                          showAppToast(
-                            ctx,
-                            sheetL10n.drawsPosterSaved,
-                            kind: AppToastKind.success,
-                          );
-                        }
-                      } catch (e) {
-                        if (ctx.mounted) {
-                          showAppToast(
-                            ctx,
-                            sheetL10n.drawsPosterSaveFailed,
-                            kind: AppToastKind.error,
-                          );
-                        }
-                      }
-                    },
-                    child: Text(sheetL10n.drawsDownloadPoster),
-                  ),
+            DrawRefPrimaryButton(
+              label: sheetL10n.drawsShareDraw,
+              onPressed: () => Share.share(
+                sheetL10n.drawsPosterShareMessage(
+                  title,
+                  DrawDeepLink.webUrl(drawId),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.black,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(DrawRef.radius),
-                      ),
-                      textStyle: DrawRef.button(size: 13),
-                    ),
-                    onPressed: () => Share.share(
-                      sheetL10n.drawsPosterShareMessage(
-                        title,
-                        DrawDeepLink.webUrl(drawId),
-                      ),
-                    ),
-                    child: Text(sheetL10n.drawsShareDraw),
-                  ),
-                ),
-              ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            DrawRefOutlineButton(
+              label: sheetL10n.drawsDownloadPoster,
+            onPressed: () async {
+              try {
+                final boundary = key.currentContext?.findRenderObject()
+                    as RenderRepaintBoundary?;
+                if (boundary == null) return;
+                final image = await boundary.toImage(pixelRatio: 3);
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                if (bytes == null) return;
+                await Gal.putImageBytes(
+                  bytes.buffer.asUint8List(),
+                  name: 'draw_poster_$drawId',
+                );
+                if (ctx.mounted) {
+                  showAppToast(
+                    ctx,
+                    sheetL10n.drawsPosterSaved,
+                    kind: AppToastKind.success,
+                  );
+                }
+              } catch (e) {
+                if (ctx.mounted) {
+                  showAppToast(
+                    ctx,
+                    sheetL10n.drawsPosterSaveFailed,
+                    kind: AppToastKind.error,
+                  );
+                }
+              }
+            },
             ),
           ],
         ),

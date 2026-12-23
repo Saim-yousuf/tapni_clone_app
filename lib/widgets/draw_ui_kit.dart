@@ -1,3 +1,5 @@
+import 'package:tapni_app/utils/app_ui.dart';
+import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'dart:convert';
 
@@ -93,7 +95,7 @@ class DrawRef {
     color: Colors.black,
   );
 
-  static TextStyle button({double size = 15}) => TextStyle(
+  static TextStyle button({double size = AppUi.fontBodyLg}) => TextStyle(
         fontFamily: AppFonts.fontFamily,
         fontSize: size,
         fontWeight: FontWeight.w700,
@@ -166,16 +168,15 @@ class DrawRefPrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 52,
+      height: WaUi.primaryButtonHeight,
       child: FilledButton(
         onPressed: loading ? null : onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: Colors.black38,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(DrawRef.radius),
-          ),
+          disabledBackgroundColor: Colors.black26,
+          disabledForegroundColor: Colors.white70,
+          shape: const StadiumBorder(),
           textStyle: DrawRef.button(),
         ),
         child: loading
@@ -198,27 +199,36 @@ class DrawRefOutlineButton extends StatelessWidget {
     super.key,
     required this.label,
     this.onPressed,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 52,
+      height: WaUi.primaryButtonHeight,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: Colors.black,
-          side: const BorderSide(color: Colors.black, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(DrawRef.radius),
-          ),
+          side: const BorderSide(color: Colors.black, width: 1.5),
+          shape: const StadiumBorder(),
           textStyle: DrawRef.button(),
         ),
-        child: Text(label),
+        child: icon == null
+            ? Text(label)
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20),
+                  const SizedBox(width: 8),
+                  Text(label),
+                ],
+              ),
       ),
     );
   }
@@ -741,7 +751,10 @@ class DrawHubSegmentTabs extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: DrawRef.padH),
       padding: const EdgeInsets.all(4),
-      decoration: DrawRef.cardDecoration(color: DrawRef.fieldBg),
+      decoration: const ShapeDecoration(
+        color: DrawRef.fieldBg,
+        shape: StadiumBorder(),
+      ),
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)
@@ -753,7 +766,7 @@ class DrawHubSegmentTabs extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
                     color: index == i ? Colors.black : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     labels[i],
@@ -935,27 +948,6 @@ class DrawGrowHighlightRow extends StatelessWidget {
   }
 }
 
-class DrawCardColors {
-  DrawCardColors._();
-
-  static const _palette = [
-    [Color(0xFF8E3B8F), Color(0xFF45185C)],
-    [Color(0xFF0F8B8D), Color(0xFF07474F)],
-    [Color(0xFFD0643B), Color(0xFF7A2E17)],
-    [Color(0xFF4658C9), Color(0xFF232A73)],
-    [Color(0xFF2F8A52), Color(0xFF12472A)],
-    [Color(0xFFC0416B), Color(0xFF6B1738)],
-  ];
-
-  static List<Color> of(String seed) {
-    if (seed.isEmpty) return _palette[3];
-    final tail = seed.length > 6 ? seed.substring(seed.length - 6) : seed;
-    final number = int.tryParse(tail, radix: 16) ??
-        seed.codeUnits.fold<int>(0, (a, b) => a + b);
-    return _palette[number % _palette.length];
-  }
-}
-
 class DrawExploreHeroCard extends StatelessWidget {
   const DrawExploreHeroCard({
     super.key,
@@ -968,7 +960,6 @@ class DrawExploreHeroCard extends StatelessWidget {
     required this.onTap,
     this.fullWidth = false,
     this.status,
-    this.colorSeed = '',
   });
 
   final String title;
@@ -980,139 +971,122 @@ class DrawExploreHeroCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool fullWidth;
   final String? status;
-  final String colorSeed;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: fullWidth ? double.infinity : 300,
-        height: fullWidth ? 156 : 168,
-        margin: fullWidth ? EdgeInsets.zero : const EdgeInsets.only(right: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: DrawCardColors.of(colorSeed).last,
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? Colors.white : Colors.black;
+    final cover = coverImage?.trim() ?? '';
+    final imageHeight = fullWidth ? 150.0 : 108.0;
+    final placeholder = ColoredBox(
+      color: dark ? Colors.white10 : DrawRef.fieldBg,
+      child: Center(
+        child: Icon(
+          Icons.card_giftcard_rounded,
+          size: 36,
+          color: ink.withValues(alpha: 0.35),
         ),
+      ),
+    );
+
+    return SizedBox(
+      width: fullWidth ? double.infinity : 244,
+      child: Material(
+        color: theme.cardColor,
         clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (coverImage != null && coverImage!.isNotEmpty)
-              Image.network(coverImage!, fit: BoxFit.cover)
-            else
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: DrawCardColors.of(colorSeed),
-                  ),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.celebration_outlined,
-                    size: 56,
-                    color: Colors.white.withValues(alpha: 0.28),
-                  ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: dark ? Colors.white12 : DrawRef.fieldBorder,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: imageHeight,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (cover.isEmpty)
+                      placeholder
+                    else
+                      CachedAppImage(url: cover, error: placeholder),
+                    Positioned(
+                      left: 10,
+                      top: 10,
+                      child: DrawEndsBadge(
+                        endsAt: endsAt,
+                        l10n: l10n,
+                        compact: true,
+                        status: status,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            if (coverImage != null && coverImage!.isNotEmpty)
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.15),
-                      Colors.black.withValues(alpha: 0.75),
-                    ],
-                  ),
-                ),
-              ),
-            Positioned(
-              left: 12,
-              top: 12,
-              child: DrawEndsBadge(
-                endsAt: endsAt,
-                l10n: l10n,
-                compact: true,
-                status: status,
-              ),
-            ),
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: 14,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
                       children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 18,
-                          ),
+                        DrawAvatar(
+                          name: subtitle,
+                          photoUrl: businessLogoUrl,
+                          radius: 10,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: ink.withValues(alpha: 0.55),
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      joinLabel,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                        color: Colors.black,
+                    const SizedBox(height: 10),
+                    Container(
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: ShapeDecoration(
+                        color: ink,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        joinLabel,
+                        style: DrawRef.button(size: 13).copyWith(
+                          color: dark ? Colors.black : Colors.white,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            if (businessLogoUrl != null && businessLogoUrl!.isNotEmpty)
-              Positioned(
-                right: 12,
-                top: 12,
-                child: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: Colors.white,
-                  child: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: Colors.black,
-                    backgroundImage: CachedAppImage.provider(businessLogoUrl),
-                  ),
+                  ],
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1420,11 +1394,13 @@ class DrawPillButton extends StatelessWidget {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         disabledBackgroundColor: Colors.black26,
-        minimumSize: const Size(72, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        minimumSize: const Size(92, 36),
+        maximumSize: const Size(140, 36),
+        fixedSize: const Size(92, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: const StadiumBorder(),
-        textStyle: DrawRef.button(size: 12),
+        textStyle: DrawRef.button(size: 13),
       ),
       child: Text(label),
     );

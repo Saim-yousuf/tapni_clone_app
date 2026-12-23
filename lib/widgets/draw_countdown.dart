@@ -1,4 +1,3 @@
-import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
@@ -9,12 +8,10 @@ class DrawCountdownHero extends StatelessWidget {
     super.key,
     required this.endsAt,
     required this.l10n,
-    this.colorSeed = '',
   });
 
   final DateTime? endsAt;
   final AppLocalizations l10n;
-  final String colorSeed;
 
   @override
   Widget build(BuildContext context) {
@@ -40,10 +37,10 @@ class DrawCountdownHero extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: DrawCardColors.of(colorSeed),
+          colors: [Color(0xFF2E2E32), Color(0xFF000000)],
         ),
         borderRadius: BorderRadius.circular(18),
       ),

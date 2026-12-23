@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
 
-import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
@@ -14,7 +12,9 @@ import 'package:tapni_app/screens/draws/user_draw_winner_screen.dart';
 import 'package:tapni_app/screens/draws/draw_rules_sheet.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
 import 'package:tapni_app/utils/draw_qr_parser.dart';
+import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'package:tapni_app/widgets/draw_countdown.dart';
+import 'package:tapni_app/widgets/draw_preview_card.dart';
 import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
@@ -285,274 +285,377 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
               ? SafeArea(child: Center(child: Text(l10n.drawsNotFound)))
               : Column(
                   children: [
-                    if (draw.coverImage != null &&
-                        draw.coverImage!.isNotEmpty)
-                      SizedBox(
-                        height: 220,
-                        width: double.infinity,
-                        child: Stack(
-                          fit: StackFit.expand,
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: EdgeInsets.zero,
                           children: [
-                            Image.network(draw.coverImage!, fit: BoxFit.cover),
-                            Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.35),
-                                    Colors.transparent,
-                                  ],
-                                ),
+                            _hero(l10n, draw),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                DrawRef.padH,
+                                16,
+                                DrawRef.padH,
+                                20,
                               ),
-                            ),
-                            SafeArea(
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  IconButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    icon: const Icon(
-                                      Icons.arrow_back_ios_new_rounded,
-                                      color: Colors.white,
+                                  if (_myWin != null)
+                                    GestureDetector(
+                                      onTap: () {
+                                        Navigator.of(context).push(
+                                          AppPageRoute(
+                                            builder: (_) => UserDrawWinnerScreen(
+                                              drawId: widget.drawId,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: _winBanner(l10n, _myWin!),
                                     ),
-                                  ),
-                                  const Spacer(),
-                                  IconButton(
-                                    onPressed: _report,
-                                    icon: const Icon(
-                                      Icons.flag_outlined,
-                                      color: Colors.white,
+                                  Text(draw.title, style: DrawRef.h1),
+                                  const SizedBox(height: 10),
+                                  _organizer(l10n, draw),
+                                  const SizedBox(height: 16),
+                                  _facts(l10n, draw),
+                                  if (draw.prizes.isNotEmpty) ...[
+                                    _heading(l10n.drawsRulesPrizes),
+                                    for (final p in draw.prizes)
+                                      _prizeTile(l10n, p),
+                                  ],
+                                  if (draw.conditions.isNotEmpty) ...[
+                                    _heading('How to enter'),
+                                    _steps(draw),
+                                  ],
+                                  if (draw.type == 'vote_poll' &&
+                                      draw.voteOptions.isNotEmpty &&
+                                      voted)
+                                    ..._voteBars(l10n, draw),
+                                  if (draw.type == 'photo_contest' &&
+                                      _photos.isNotEmpty) ...[
+                                    const SizedBox(height: 16),
+                                    _photoGrid(),
+                                  ],
+                                  if (joined &&
+                                      !_drawClosed &&
+                                      draw.conditions.any(
+                                        (c) => c.kind == 'invite_friend',
+                                      )) ...[
+                                    const SizedBox(height: 12),
+                                    for (final c in draw.conditions.where(
+                                      (c) => c.kind == 'invite_friend',
+                                    ))
+                                      DrawRefOutlineButton(
+                                        label: l10n.drawsInviteFriends,
+                                        icon: Icons.person_add_alt_1_outlined,
+                                        onPressed: () => _handleCondition(c),
+                                      ),
+                                  ],
+                                  const SizedBox(height: 16),
+                                  GestureDetector(
+                                    onTap: () =>
+                                        showDrawRulesSheet(context, draw.id),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.verified_user_outlined,
+                                          size: 16,
+                                          color: DrawRef.muted,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            '${l10n.drawsFairnessNote} ${l10n.drawsRulesLink}',
+                                            style: DrawRef.caption,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            Positioned(
-                              left: 16,
-                              bottom: 16,
-                              child: DrawEndsBadge(
-                                endsAt: draw.endsAt,
-                                l10n: l10n,
-                                status: _drawClosed ? 'ended' : draw.status,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      SafeArea(
-                        child: DrawRefAppBar(
-                          title: l10n.drawsTitle,
-                          trailing: IconButton(
-                            icon: const Icon(Icons.flag_outlined),
-                            onPressed: _report,
-                          ),
-                        ),
-                      ),
-                    Expanded(
-                      child: RefreshIndicator(
-                        onRefresh: _load,
-                        child: ListView(
-                          padding: DrawRef.listPadding,
-                          children: [
-                            if (_myWin != null)
-                              GestureDetector(
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    AppPageRoute(
-                                      builder: (_) => UserDrawWinnerScreen(
-                                        drawId: widget.drawId,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: _winBanner(l10n, _myWin!),
-                              ),
-                            if (!_drawClosed &&
-                                (draw.coverImage == null ||
-                                    draw.coverImage!.isEmpty))
-                              DrawCountdownHero(
-                                endsAt: draw.endsAt,
-                                l10n: l10n,
-                                colorSeed: draw.id,
-                              ),
-                            const SizedBox(height: 16),
-                            Text(draw.title, style: DrawRef.h1),
-                            const SizedBox(height: 4),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                DrawAvatar(
-                                  name: draw.businessName ?? '',
-                                  photoUrl: draw.businessPhoto,
-                                  radius: 14,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    l10n.drawsCardSubtitle(
-                                      draw.businessName ?? '',
-                                      draw.joinedCount,
-                                      l10n.drawsFreeEntry,
-                                    ),
-                                    style: DrawRef.caption,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            for (final p in draw.prizes)
-                              Container(
-                                width: double.infinity,
-                                margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.all(14),
-                                decoration: DrawRef.cardDecoration(),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: const BoxDecoration(
-                                        color: DrawRef.fieldBg,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.emoji_events_outlined,
-                                        size: 20,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            l10n.prizeLabel(p.rank),
-                                            style: DrawRef.caption,
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(p.label, style: DrawRef.body),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                const Icon(Icons.verified_user_outlined,
-                                    size: 16, color: DrawRef.muted),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () =>
-                                        showDrawRulesSheet(context, draw.id),
-                                    child: Text(
-                                      '${l10n.drawsFairnessNote} ${l10n.drawsRulesLink}',
-                                      style: DrawRef.caption,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (draw.type == 'vote_poll' &&
-                                draw.voteOptions.isNotEmpty &&
-                                voted)
-                              ..._voteBars(l10n, draw),
-                            if (draw.type == 'photo_contest' &&
-                                _photos.isNotEmpty)
-                              _photoGrid(),
-                            const SizedBox(height: 20),
-                            if (joined && _drawClosed) ...[
-                              if (_myWin == null) ...[
-                                DrawInfoBox(
-                                  icon: Icons.event_busy_outlined,
-                                  text: l10n.drawsHasEnded,
-                                ),
-                                const SizedBox(height: 10),
-                              ],
-                              DrawRefOutlineButton(
-                                label: 'View my entry',
-                                onPressed: () => _openJoinedScreen(),
-                              ),
-                            ] else if (joined) ...[
-                              DrawRefPrimaryButton(
-                                label: l10n.drawsYoureIn,
-                                onPressed: () => _openJoinedScreen(),
-                              ),
-                              if (draw.conditions.any((c) => c.kind == 'invite_friend')) ...[
-                                const SizedBox(height: 16),
-                                Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: DrawRef.cardDecoration(),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        l10n.drawsInviteFriendsBonus,
-                                        style: DrawRef.body,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      for (final c in draw.conditions.where(
-                                        (c) => c.kind == 'invite_friend',
-                                      ))
-                                        ListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          title: Text(c.label),
-                                          trailing: TextButton(
-                                            onPressed: () => _handleCondition(c),
-                                            child: Text(l10n.drawsInviteFriends),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              if (draw.conditions.any((c) => !c.required))
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: Text(
-                                    l10n.drawsOptionalBonusHint,
-                                    textAlign: TextAlign.center,
-                                    style: DrawRef.caption,
-                                  ),
-                                ),
-                            ] else if (_drawClosed) ...[
-                              DrawInfoBox(
-                                icon: Icons.event_busy_outlined,
-                                text: l10n.drawsHasEnded,
-                              ),
-                            ] else if (isCreator) ...[
-                              const DrawInfoBox(
-                                icon: Icons.storefront_outlined,
-                                text:
-                                    'This is your draw. Manage it from Business → Draws.',
-                              ),
-                            ] else ...[
-                              DrawRefPrimaryButton(
-                                label: draw.type == 'photo_contest'
-                                    ? 'Upload photo to join'
-                                    : l10n.drawsJoinDraw,
-                                onPressed: () async {
-                                  await Navigator.of(context).push(
-                                    AppPageRoute(
-                                      builder: (_) => UserDrawChecklistScreen(
-                                        drawId: widget.drawId,
-                                      ),
-                                    ),
-                                  );
-                                  if (mounted) await _load();
-                                },
-                              ),
-                            ],
                           ],
                         ),
                       ),
                     ),
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: DrawRef.footerPadding,
+                        child: _footer(l10n, draw, joined, isCreator),
+                      ),
+                    ),
                   ],
                 ),
+    );
+  }
+
+  Widget _hero(AppLocalizations l10n, BusinessDraw draw) {
+    final own = draw.coverImage?.trim() ?? '';
+    final url = own.isNotEmpty ? own : (draw.businessCover?.trim() ?? '');
+    const placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2E2E32), Color(0xFF000000)],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.card_giftcard_rounded,
+          size: 56,
+          color: Colors.white38,
+        ),
+      ),
+    );
+    return SizedBox(
+      height: 250,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (url.isEmpty)
+            placeholder
+          else
+            CachedAppImage(url: url, error: placeholder),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.center,
+                colors: [Colors.black45, Colors.transparent],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            top: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    _heroButton(
+                      Icons.arrow_back_rounded,
+                      () => Navigator.pop(context),
+                    ),
+                    const Spacer(),
+                    _heroButton(Icons.flag_outlined, _report),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: DrawRef.padH,
+            bottom: 14,
+            child: DrawEndsBadge(
+              endsAt: draw.endsAt,
+              l10n: l10n,
+              compact: false,
+              status: _drawClosed ? 'ended' : draw.status,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroButton(IconData icon, VoidCallback onTap) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, size: 20, color: Colors.black),
+        ),
+      ),
+    );
+  }
+
+  Widget _organizer(AppLocalizations l10n, BusinessDraw draw) {
+    return Row(
+      children: [
+        DrawAvatar(
+          name: draw.businessName ?? '',
+          photoUrl: draw.businessPhoto,
+          radius: 20,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(draw.businessName ?? '', style: DrawRef.label),
+              Text('Free entry', style: DrawRef.caption),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _facts(AppLocalizations l10n, BusinessDraw draw) {
+    final end = draw.endsAt?.toLocal();
+    return DrawStatGrid(
+      stats: [
+        (
+          value: end == null ? 'Open' : _formatDate(l10n, end),
+          label: _drawClosed
+              ? 'Ended'
+              : end == null
+                  ? 'No end date'
+                  : 'Ends',
+        ),
+        (value: '${draw.joinedCount}', label: 'Joined'),
+        (
+          value: '${draw.winnerCount}',
+          label: draw.winnerCount == 1 ? 'Winner' : 'Winners',
+        ),
+      ],
+    );
+  }
+
+  Widget _heading(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 10),
+      child: Text(title, style: DrawRef.h2),
+    );
+  }
+
+  Widget _prizeTile(AppLocalizations l10n, DrawPrize prize) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: DrawRef.cardDecoration(),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(
+              color: Color(0xFFFFF4D6),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.emoji_events_rounded,
+              size: 22,
+              color: Color(0xFFB7791F),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.prizeLabel(prize.rank), style: DrawRef.caption),
+                const SizedBox(height: 2),
+                Text(prize.label, style: DrawRef.body),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _steps(BusinessDraw draw) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: DrawRef.cardDecoration(),
+      child: Column(
+        children: [
+          for (var i = 0; i < draw.conditions.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor:
+                        _completed.contains(draw.conditions[i].id)
+                            ? Colors.green
+                            : Colors.black,
+                    child: _completed.contains(draw.conditions[i].id)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          )
+                        : Text(
+                            '${i + 1}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(draw.conditions[i].label, style: DrawRef.body),
+                  ),
+                  if (!draw.conditions[i].required)
+                    Text('Bonus', style: DrawRef.caption),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footer(
+    AppLocalizations l10n,
+    BusinessDraw draw,
+    bool joined,
+    bool isCreator,
+  ) {
+    if (joined && _drawClosed) {
+      return DrawRefOutlineButton(
+        label: 'View my entry',
+        onPressed: () => _openJoinedScreen(),
+      );
+    }
+    if (joined) {
+      return DrawRefPrimaryButton(
+        label: l10n.drawsYoureIn,
+        onPressed: () => _openJoinedScreen(),
+      );
+    }
+    if (_drawClosed) {
+      return DrawInfoBox(
+        icon: Icons.event_busy_outlined,
+        text: l10n.drawsHasEnded,
+      );
+    }
+    if (isCreator) {
+      return const DrawInfoBox(
+        icon: Icons.storefront_outlined,
+        text: 'This is your draw. Manage it from Business → Draws.',
+      );
+    }
+    return DrawRefPrimaryButton(
+      label: draw.type == 'photo_contest'
+          ? 'Upload photo to join'
+          : l10n.drawsJoinDraw,
+      onPressed: () async {
+        await Navigator.of(context).push(
+          AppPageRoute(
+            builder: (_) => UserDrawChecklistScreen(drawId: widget.drawId),
+          ),
+        );
+        if (mounted) await _load();
+      },
     );
   }
 

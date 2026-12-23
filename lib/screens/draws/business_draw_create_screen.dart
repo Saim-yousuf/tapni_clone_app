@@ -884,16 +884,9 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                       _drawField(l10n.drawsCreateCityName, _audienceCity),
                     ],
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.black,
-                        side: const BorderSide(color: DrawRef.fieldBorder),
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(DrawRef.radius),
-                        ),
-                        textStyle: DrawRef.button(size: 14),
-                      ),
+                    DrawRefOutlineButton(
+                      icon: Icons.add_rounded,
+                      label: l10n.drawsCreateAddEntryStep,
                       onPressed: () async {
                         final added = await showDrawConditionEditorSheet(
                           context,
@@ -914,8 +907,6 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           });
                         }
                       },
-                      icon: const Icon(Icons.add),
-                      label: Text(l10n.drawsCreateAddEntryStep),
                     ),
                   ],
                 ),

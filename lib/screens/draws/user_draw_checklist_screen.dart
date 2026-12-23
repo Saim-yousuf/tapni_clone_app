@@ -534,7 +534,8 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
 
   String _actionForCondition(DrawCondition c, AppLocalizations l10n) {
     if (c.kind == 'qr_scan') return l10n.drawsScan;
-    if (c.kind == 'invite_friend') return l10n.drawsInviteFriends;
+    if (c.kind == 'invite_friend') return 'Invite';
+    if (c.kind == 'follow_barqody') return 'Follow';
     if (c.kind.startsWith('open_')) return 'Visit';
     return l10n.drawsOpen;
   }

@@ -129,6 +129,7 @@ class BusinessDraw {
   final String? businessName;
   final String? businessUsername;
   final String? businessPhoto;
+  final String? businessCover;
   final String? voteQuestion;
   final List<Map<String, dynamic>> voteOptions;
   final String? quizQuestion;
@@ -166,6 +167,7 @@ class BusinessDraw {
     this.businessName,
     this.businessUsername,
     this.businessPhoto,
+    this.businessCover,
     this.voteQuestion,
     this.voteOptions = const [],
     this.quizQuestion,
@@ -229,6 +231,8 @@ class BusinessDraw {
           business is Map ? business['username']?.toString() : null,
       businessPhoto:
           business is Map ? business['profilePhoto']?.toString() : null,
+      businessCover:
+          business is Map ? business['coverPhoto']?.toString() : null,
       voteQuestion: json['voteQuestion']?.toString(),
       voteOptions: (json['voteOptions'] as List? ?? [])
           .whereType<Map>()
@@ -260,6 +264,7 @@ class ExploreDrawCard {
   final String businessName;
   final String businessUsername;
   final String? businessPhoto;
+  final String? businessCover;
   final int joinedCount;
   final DateTime? endsAt;
   final String? coverImage;
@@ -272,6 +277,7 @@ class ExploreDrawCard {
     this.businessName = '',
     this.businessUsername = '',
     this.businessPhoto,
+    this.businessCover,
     this.joinedCount = 0,
     this.endsAt,
     this.coverImage,
@@ -291,6 +297,7 @@ class ExploreDrawCard {
       businessName: '${json['businessName'] ?? ''}'.trim(),
       businessUsername: '${json['businessUsername'] ?? ''}'.trim(),
       businessPhoto: json['businessPhoto']?.toString(),
+      businessCover: json['businessCover']?.toString(),
       joinedCount: (json['joinedCount'] as num?)?.toInt() ??
           (json['stats'] is Map
               ? ((json['stats'] as Map)['joinedCount'] as num?)?.toInt() ?? 0
