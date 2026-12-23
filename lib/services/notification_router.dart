@@ -6,6 +6,8 @@ import 'package:tapni_app/providers/auth_provider.dart';
 import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/screens/analytics_screen.dart';
+import 'package:tapni_app/screens/draws/my_draws_screen.dart';
+import 'package:tapni_app/screens/draws/user_draw_detail_screen.dart';
 import 'package:tapni_app/screens/attendance/employee/employee_invitations_screen.dart';
 import 'package:tapni_app/screens/draws/business_draw_detail_screen.dart';
 import 'package:tapni_app/screens/draws/business_draw_winners_screen.dart';
@@ -144,7 +146,24 @@ class NotificationRouter {
       unawaited(navigator.push(AppPageRoute(builder: (_) => screen)));
     }
 
+    final drawId = value('drawId');
+    final dataRoute = value('route');
+
     switch (type) {
+      case 'draw':
+      case 'draw_result':
+        if (drawId.isEmpty) return;
+        push(UserDrawDetailScreen(drawId: drawId));
+      case 'draw_win':
+        if (drawId.isEmpty) return;
+        push(UserDrawDetailScreen(drawId: drawId));
+      case 'draw_business':
+        if (drawId.isEmpty) return;
+        if (dataRoute.contains('my_draws')) {
+          push(const MyDrawsScreen());
+        } else {
+          push(BusinessDrawDetailScreen(drawId: drawId));
+        }
       case 'catalog_order':
         if (orderId.isEmpty) return;
         push(

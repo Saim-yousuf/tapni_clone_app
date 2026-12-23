@@ -111,6 +111,14 @@ class DrawRepo {
     return BusinessDraw.fromJson(payload);
   }
 
+  Future<ApiResponse> deleteDraw(String id) {
+    return ApiHandler.request(
+      api: Api.draws.deleteDraw(id),
+      method: ApiMethod.delete,
+      authorization: true,
+    );
+  }
+
   Future<ApiResponse> endDraw(String id) {
     return ApiHandler.request(
       api: Api.draws.endDraw(id),

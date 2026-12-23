@@ -23,6 +23,8 @@ import 'package:tapni_app/utils/release_features.dart';
 import 'package:tapni_app/utils/zatca_qr_parser.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:tapni_app/utils/draw_navigation.dart';
+import 'package:tapni_app/utils/draw_qr_parser.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 
 /// Camera QR scanner. Content is detected automatically (profile / e-invoice /
@@ -33,11 +35,13 @@ import 'package:tapni_app/widgets/barqody_chrome.dart';
 class ScanScreen extends StatefulWidget {
   final bool inviteEmployee;
   final RewardProgram? enrollInProgram;
+  final bool returnBarcodeValue;
 
   const ScanScreen({
     super.key,
     this.inviteEmployee = false,
     this.enrollInProgram,
+    this.returnBarcodeValue = false,
   });
 
   @override
@@ -169,6 +173,27 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _handleScanResult(String value) async {
     if (!mounted) return;
+
+    if (widget.returnBarcodeValue) {
+      await _stopCamera();
+      if (mounted) Navigator.of(context).pop(value);
+      return;
+    }
+
+    final drawTarget = DrawQrParser.tryParse(value);
+    if (drawTarget != null &&
+        !widget.inviteEmployee &&
+        widget.enrollInProgram == null) {
+      await _stopCamera();
+      if (!mounted) return;
+      await DrawNavigation.openDraw(
+        context,
+        drawTarget.drawId,
+        pendingQrRaw: drawTarget.raw ?? value,
+      );
+      setState(() => _scanHandled = false);
+      return;
+    }
 
     final loyaltyEnrollBlocked = widget.enrollInProgram != null &&
         !ReleaseFeatures.canUseShopping &&

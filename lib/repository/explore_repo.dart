@@ -137,6 +137,10 @@ class ExploreRepo {
         .whereType<Map>()
         .map((e) => ExploreCoupon.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+    final draws = (payload['draws'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => ExploreDrawCard.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
 
     return ExploreNearbyResult(
       deals: deals,
@@ -144,6 +148,7 @@ class ExploreRepo {
       businesses: businesses,
       offers: offers,
       items: items,
+      draws: draws,
       page: (payload['page'] as num?)?.toInt() ?? 1,
       total: (payload['total'] as num?)?.toInt() ?? businesses.length,
       hasMore: payload['hasMore'] as bool? ?? false,

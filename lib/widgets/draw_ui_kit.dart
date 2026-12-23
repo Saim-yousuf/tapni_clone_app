@@ -417,6 +417,7 @@ class DrawConditionToggleTile extends StatelessWidget {
       case 'open_tiktok':
       case 'open_facebook':
       case 'open_youtube':
+      case 'open_snapchat':
         return Icons.link_rounded;
       case 'qr_scan':
         return Icons.qr_code_2_outlined;

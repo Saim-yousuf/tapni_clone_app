@@ -117,6 +117,7 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
       case 'open_tiktok':
       case 'open_facebook':
       case 'open_youtube':
+      case 'open_snapchat':
         final url = c.detail.startsWith('http')
             ? c.detail
             : 'https://${c.detail}';

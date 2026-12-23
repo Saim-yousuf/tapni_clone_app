@@ -230,6 +230,7 @@ class _OffersApi {
 class _DrawsApi {
   String get business => "${Api.baseUrl}/api/draws/business";
   String businessDraw(String id) => "${Api.baseUrl}/api/draws/business/$id";
+  String deleteDraw(String id) => businessDraw(id);
   String publishDraw(String id) =>
       "${Api.baseUrl}/api/draws/business/$id/publish";
   String refreshDrawQr(String id) =>

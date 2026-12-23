@@ -33,6 +33,8 @@ import 'package:tapni_app/screens/set_username_screen.dart';
 import 'package:tapni_app/screens/social_links_screen.dart';
 import 'package:tapni_app/screens/workplace_screen.dart';
 import 'package:tapni_app/screens/caller_id_setup_screen.dart';
+import 'package:tapni_app/screens/draws/business_draws_hub_screen.dart';
+import 'package:tapni_app/screens/draws/my_draws_screen.dart';
 import 'package:tapni_app/services/caller_id_service.dart';
 import 'package:tapni_app/utils/release_features.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
@@ -374,6 +376,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             AppPageRoute(
                               builder: (_) =>
                                   const OrdersListScreen(isBusinessView: false),
+                            ),
+                          );
+                        },
+                      ),
+                      WaToolsListTile(
+                        icon: Icons.celebration_outlined,
+                        title: 'My draws',
+                        subtitle: 'Giveaways you joined or won',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const MyDrawsScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      WaToolsListTile(
+                        icon: Icons.card_membership_outlined,
+                        title: 'Run a draw',
+                        subtitle: 'Create giveaways from your profile',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const BusinessDrawsHubScreen(),
                             ),
                           );
                         },

@@ -788,6 +788,12 @@ class SocialLink {
     return type == 'email';
   }
 
+  bool get _looksLikeFacebook {
+    final label = platformName.toLowerCase();
+    final type = (fieldType ?? '').toLowerCase();
+    return label.contains('facebook') || type.contains('facebook');
+  }
+
   /// Launch URL for [entryValue], using this link's platform / fieldType rules.
   String urlForValue(String entryValue) {
     final v = entryValue.trim();
@@ -805,6 +811,14 @@ class SocialLink {
         (fieldType == 'phone' && platform == SocialPlatform.whatsApp)) {
       final cleanPhone = v.replaceAll(RegExp(r'[+\s\-\(\)]'), '');
       return 'https://wa.me/$cleanPhone';
+    }
+    if (_looksLikeFacebook) {
+      final user = v.replaceFirst(RegExp(r'^@'), '');
+      if (user.isEmpty) return v;
+      if (user.startsWith('http://') || user.startsWith('https://')) {
+        return user;
+      }
+      return 'https://facebook.com/$user';
     }
     if (fieldType == 'phone') {
       final cleanPhone = v.replaceAll(RegExp(r'[+\s\-\(\)]'), '');

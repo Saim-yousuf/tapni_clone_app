@@ -280,12 +280,56 @@ class ExploreItem {
   }
 }
 
+class ExploreDrawCard {
+  ExploreDrawCard({
+    required this.id,
+    required this.title,
+    this.businessName = '',
+    this.businessUsername = '',
+    this.businessPhoto,
+    this.coverImage,
+    this.endsAt,
+    this.joinedCount = 0,
+    this.distanceKm,
+  });
+
+  final String id;
+  final String title;
+  final String businessName;
+  final String businessUsername;
+  final String? businessPhoto;
+  final String? coverImage;
+  final DateTime? endsAt;
+  final int joinedCount;
+  final double? distanceKm;
+
+  factory ExploreDrawCard.fromJson(Map<String, dynamic> json) {
+    DateTime? ends;
+    final raw = json['endsAt'];
+    if (raw != null) {
+      ends = DateTime.tryParse('$raw')?.toLocal();
+    }
+    return ExploreDrawCard(
+      id: '${json['id'] ?? ''}',
+      title: '${json['title'] ?? ''}'.trim(),
+      businessName: '${json['businessName'] ?? ''}'.trim(),
+      businessUsername: '${json['businessUsername'] ?? ''}'.trim(),
+      businessPhoto: json['businessPhoto']?.toString(),
+      coverImage: json['coverImage']?.toString(),
+      endsAt: ends,
+      joinedCount: (json['joinedCount'] as num?)?.toInt() ?? 0,
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+    );
+  }
+}
+
 class ExploreNearbyResult {
   final List<ExploreBusiness> businesses;
   final List<ExploreOffer> offers;
   final List<ExploreItem> items;
   final List<ExploreItem> deals;
   final List<ExploreCoupon> coupons;
+  final List<ExploreDrawCard> draws;
   final int page;
   final int total;
   final bool hasMore;
@@ -296,6 +340,7 @@ class ExploreNearbyResult {
     this.items = const [],
     this.deals = const [],
     this.coupons = const [],
+    this.draws = const [],
     required this.page,
     required this.total,
     required this.hasMore,

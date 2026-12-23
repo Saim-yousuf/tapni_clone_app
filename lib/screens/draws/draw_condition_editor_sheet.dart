@@ -9,6 +9,7 @@ const _conditionKinds = [
   'open_tiktok',
   'open_facebook',
   'open_youtube',
+  'open_snapchat',
   'qr_scan',
   'secret_code',
   'order_booking',
@@ -29,6 +30,8 @@ String drawConditionKindLabel(String kind, AppLocalizations l10n) {
       return l10n.drawsConditionKindOpenFacebook;
     case 'open_youtube':
       return l10n.drawsConditionKindOpenYoutube;
+    case 'open_snapchat':
+      return 'Visit Snapchat';
     case 'qr_scan':
       return l10n.drawsConditionKindQrScan;
     case 'secret_code':

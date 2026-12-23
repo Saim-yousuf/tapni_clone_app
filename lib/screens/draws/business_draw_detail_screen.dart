@@ -8,6 +8,7 @@ import 'package:tapni_app/screens/draws/business_draw_winners_screen.dart';
 import 'package:tapni_app/screens/draws/draw_name_picker_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/draw_catalog.dart';
+import 'package:tapni_app/utils/draw_errors.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/draw_preview_card.dart';
 import 'package:tapni_app/widgets/draw_ui_kit.dart';
@@ -43,6 +44,51 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
       _draw = detail.draw;
       _recent = detail.recentEntries;
     });
+  }
+
+  Future<void> _deleteDraw() async {
+    final draw = _draw;
+    if (draw == null) return;
+    final l10n = context.l10n;
+    if (draw.isActive && draw.joinedCount > 0) {
+      showAppToast(
+        context,
+        drawErrorMessage('DRAW_HAS_ENTRIES', null),
+        kind: AppToastKind.error,
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this draw?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final res = await _repo.deleteDraw(draw.id);
+    if (!mounted) return;
+    if (!res.success) {
+      final code = res.data is Map ? res.data['code']?.toString() : null;
+      showAppToast(
+        context,
+        drawErrorMessage(code, res.message),
+        kind: AppToastKind.error,
+      );
+      return;
+    }
+    showAppToast(context, 'Draw deleted', kind: AppToastKind.success);
+    Navigator.of(context).pop();
   }
 
   Future<void> _pickWinners() async {
@@ -363,6 +409,11 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
                                       final res = await _repo.endDraw(draw.id);
                                       if (mounted && res.success) _load();
                                     },
+                            ),
+                            const SizedBox(height: 10),
+                            DrawRefOutlineButton(
+                              label: 'Delete draw',
+                              onPressed: _deleteDraw,
                             ),
                           ],
                         ),

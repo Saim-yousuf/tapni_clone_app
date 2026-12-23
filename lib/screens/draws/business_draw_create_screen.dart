@@ -10,6 +10,7 @@ import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/screens/draws/draw_condition_editor_sheet.dart';
 import 'package:tapni_app/screens/draws/draw_create_type_fields.dart';
 import 'package:tapni_app/utils/draw_defaults.dart';
+import 'package:tapni_app/utils/draw_social_links.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
@@ -78,6 +79,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_loadCountryPurchaseFlag());
+      unawaited(_loadProfileSocialLinks());
       final id = widget.existingDrawId;
       if (id != null && id.isNotEmpty) {
         unawaited(_loadExistingDraw(id));
@@ -180,7 +182,45 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
       for (final c in _conditions) {
         _conditionOn[c.id] = c.required || c.kind != 'order_booking';
       }
+      if (id == 'social_giveaway') {
+        _mergeProfileSocialIntoConditions();
+      }
     });
+  }
+
+  Future<void> _loadProfileSocialLinks() async {
+    final profile = context.read<ProfileProvider>();
+    if (!profile.hasLoadedProfile) {
+      await profile.fetchProfile();
+    }
+    if (!mounted || _type != 'social_giveaway' || _editDrawId != null) return;
+    setState(() => _mergeProfileSocialIntoConditions());
+  }
+
+  void _mergeProfileSocialIntoConditions() {
+    final profile = context.read<ProfileProvider>();
+    final opts = drawSocialOptionsFromLinks(profile.profile.socialLinks);
+    if (opts.isEmpty) return;
+    final follow = _conditions.where((c) => c.kind == 'follow_barqody').toList();
+    final bonuses = _conditions.where((c) => !c.required).toList();
+    final social = buildSocialGiveawayConditions(
+      followBarqody: follow.isNotEmpty,
+      selectedLinks: opts,
+      inviteBonus: bonuses.any((c) => c.kind == 'invite_friend'),
+    );
+    final merged = <DrawCondition>[
+      ...follow,
+      ...social.where((c) => c.kind.startsWith('open_')),
+      ...bonuses,
+    ];
+  if (!merged.any((c) => c.kind == 'invite_friend')) {
+      final invite = social.where((c) => c.kind == 'invite_friend');
+      merged.addAll(invite);
+    }
+    _conditions = merged;
+    for (final c in _conditions) {
+      _conditionOn.putIfAbsent(c.id, () => true);
+    }
   }
 
   @override
