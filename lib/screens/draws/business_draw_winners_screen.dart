@@ -3,6 +3,8 @@ import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
+import 'package:tapni_app/utils/draw_errors.dart';
+import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 /// PDF: Winners screen — trophy, list with claim status, bottom actions.
@@ -37,6 +39,64 @@ class _BusinessDrawWinnersScreenState extends State<BusinessDrawWinnersScreen> {
     });
   }
 
+  Future<void> _markNextWaiting(BusinessDraw draw) async {
+    final w = draw.winners.firstWhere((e) => e.claimStatus == 'waiting');
+    final codeCtrl = TextEditingController();
+  final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mark prize given'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              w.userName?.trim().isNotEmpty == true
+                  ? w.userName!
+                  : 'Winner #${w.entryNumber.toString().padLeft(4, '0')}',
+            ),
+            if (w.userPhone?.trim().isNotEmpty == true) ...[
+              const SizedBox(height: 4),
+              Text(w.userPhone!, style: DrawRef.caption),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: codeCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Winner claim code',
+              ),
+              textCapitalization: TextCapitalization.characters,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(context.l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, codeCtrl.text.trim()),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (code == null || code.isEmpty || !mounted) return;
+    final res = await _repo.markWinnerClaimed(draw.id, w.rank, claimCode: code);
+    if (!mounted) return;
+    if (res.success) {
+      showAppToast(context, 'Marked as given', kind: AppToastKind.success);
+      _load();
+    } else {
+      final errCode = res.data is Map ? res.data['code']?.toString() : null;
+      showAppToast(
+        context,
+        drawErrorMessage(errCode, res.message),
+        kind: AppToastKind.error,
+      );
+    }
+  }
+
   String _statusLabel(String status) {
     switch (status) {
       case 'claimed':
@@ -66,7 +126,7 @@ class _BusinessDrawWinnersScreenState extends State<BusinessDrawWinnersScreen> {
                   children: [
                     Expanded(
                       child: ListView(
-                        padding: const EdgeInsets.all(20),
+                        padding: DrawRef.listPadding,
                         children: [
                           const Icon(
                             Icons.emoji_events_outlined,
@@ -91,19 +151,13 @@ class _BusinessDrawWinnersScreenState extends State<BusinessDrawWinnersScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      padding: DrawRef.footerPadding,
                       child: Column(
                         children: [
                           DrawRefPrimaryButton(
                             label: l10n.drawsMarkGiven,
                             onPressed: draw.winners.any((w) => w.claimStatus == 'waiting')
-                                ? () async {
-                                    final w = draw.winners.firstWhere(
-                                      (e) => e.claimStatus == 'waiting',
-                                    );
-                                    await _repo.markWinnerClaimed(draw.id, w.rank);
-                                    if (mounted) _load();
-                                  }
+                                ? () => _markNextWaiting(draw)
                                 : null,
                           ),
                           const SizedBox(height: 10),
@@ -155,7 +209,8 @@ class _BusinessDrawWinnersScreenState extends State<BusinessDrawWinnersScreen> {
                   style: DrawRef.label,
                 ),
                 Text(
-                  '${w.rank}${_ordinal(w.rank)} · #${w.entryNumber.toString().padLeft(4, '0')}',
+                  '${w.rank}${_ordinal(w.rank)} · #${w.entryNumber.toString().padLeft(4, '0')}'
+                  '${w.userPhone?.trim().isNotEmpty == true ? ' · ${w.userPhone}' : ''}',
                   style: DrawRef.caption,
                 ),
               ],

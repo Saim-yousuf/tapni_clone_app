@@ -13,6 +13,10 @@ String drawErrorMessage(String? code, String? fallback) {
       return 'Social link steps are disabled on this server.';
     case 'DRAW_HAS_ENTRIES':
       return 'End this draw first — people have already joined.';
+    case 'DRAW_NO_ENTRIES':
+      return 'No one has joined yet — share the draw first.';
+    case 'DRAW_CLAIM_CODE_INVALID':
+      return 'Claim code does not match. Ask the winner for their code.';
     default:
       return fallback ?? 'Something went wrong. Please try again.';
   }

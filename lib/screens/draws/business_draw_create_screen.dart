@@ -131,8 +131,8 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
       if (prizes.isNotEmpty) _prize1.text = prizes.first.label;
       if (prizes.length > 1) _prize2.text = prizes[1].label;
       if (prizes.length > 2) _prize3.text = prizes[2].label;
-      if (draw.startsAt != null) _starts = draw.startsAt!;
-      if (draw.endsAt != null) _ends = draw.endsAt!;
+      if (draw.startsAt != null) _starts = draw.startsAt!.toLocal();
+      if (draw.endsAt != null) _ends = draw.endsAt!.toLocal();
       _winners.text = '${draw.winnerCount}';
       _maxEntries.text = draw.maxEntries > 0 ? '${draw.maxEntries}' : '0';
       _audience = draw.audience;
@@ -260,6 +260,32 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     });
   }
 
+  String? _typeConfigError() {
+    switch (_type) {
+      case 'quiz':
+        if (_quizQuestion.text.trim().isEmpty || _quizAnswer.text.trim().isEmpty) {
+          return 'Add quiz question and correct answer.';
+        }
+      case 'vote_poll':
+        if (_voteQuestion.text.trim().isEmpty) {
+          return 'Add poll question and at least two options.';
+        }
+        final labels = [
+          _voteOpt1.text.trim(),
+          _voteOpt2.text.trim(),
+          _voteOpt3.text.trim(),
+        ].where((s) => s.isNotEmpty).length;
+        if (labels < 2) return 'Add poll question and at least two options.';
+      case 'match_predict':
+        if (_matchTitle.text.trim().isEmpty ||
+            _matchTeam1.text.trim().isEmpty ||
+            _matchTeam2.text.trim().isEmpty) {
+          return 'Add match title and both teams.';
+        }
+    }
+    return null;
+  }
+
   void _next() {
     // Step 0 = choose type only; title is entered on step 1 (Prize & dates).
     if (_step == 1 && _title.text.trim().isEmpty) {
@@ -269,6 +295,21 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
         kind: AppToastKind.warning,
       );
       return;
+    }
+    if (_step == 1) {
+      final typeErr = _typeConfigError();
+      if (typeErr != null) {
+        showAppToast(context, typeErr, kind: AppToastKind.warning);
+        return;
+      }
+      if (!_ends.isAfter(_starts)) {
+        showAppToast(
+          context,
+          'End time must be after start time.',
+          kind: AppToastKind.warning,
+        );
+        return;
+      }
     }
     if (_step < 3) {
       setState(() => _step += 1);
@@ -283,6 +324,11 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
 
   Future<void> _submit({required bool publish}) async {
     if (_busy) return;
+    final typeErr = _typeConfigError();
+    if (typeErr != null) {
+      showAppToast(context, typeErr, kind: AppToastKind.warning);
+      return;
+    }
     setState(() => _busy = true);
     final prizes = <DrawPrize>[];
     if (_prize1.text.trim().isNotEmpty) {
@@ -338,7 +384,23 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (res.success) {
-      Navigator.pop(context, true);
+      String? newId = _editDrawId;
+      final raw = res.data;
+      if (raw is Map) {
+        final data = raw['data'] is Map ? raw['data'] as Map : raw;
+        newId = data['id']?.toString() ?? data['_id']?.toString() ?? newId;
+      }
+      if (publish && mounted) {
+        showAppToast(
+          context,
+          'Draw published. Share it to get entries.',
+          kind: AppToastKind.success,
+        );
+      }
+      Navigator.pop(context, {
+        'published': publish,
+        'id': newId,
+      });
     } else {
       final code = _apiErrorCode(res);
       showAppToast(
@@ -421,6 +483,35 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     );
   }
 
+  List<String> _previewTypeLines() {
+    switch (_type) {
+      case 'quiz':
+        if (_quizQuestion.text.trim().isEmpty) return const [];
+        return [
+          'Q: ${_quizQuestion.text.trim()}',
+          if (_quizAnswer.text.trim().isNotEmpty) 'Answer hidden until join',
+        ];
+      case 'vote_poll':
+        final opts = [
+          _voteOpt1.text.trim(),
+          _voteOpt2.text.trim(),
+          _voteOpt3.text.trim(),
+        ].where((s) => s.isNotEmpty).toList();
+        if (_voteQuestion.text.trim().isEmpty && opts.isEmpty) return const [];
+        return [
+          if (_voteQuestion.text.trim().isNotEmpty) _voteQuestion.text.trim(),
+          ...opts.map((o) => '· $o'),
+        ];
+      case 'match_predict':
+        return [
+          if (_matchTitle.text.trim().isNotEmpty) _matchTitle.text.trim(),
+          '${_matchTeam1.text.trim()} vs ${_matchTeam2.text.trim()}',
+        ];
+      default:
+        return const [];
+    }
+  }
+
   List<DrawPrize> _previewPrizes() {
     final prizes = <DrawPrize>[];
     if (_prize1.text.trim().isNotEmpty) {
@@ -453,9 +544,32 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
         ? l10n.drawsMaxEntriesNoLimit
         : _maxEntries.text;
 
-    void back() {
+    Future<void> back() async {
       if (_step == 0) {
-        Navigator.pop(context);
+        final dirty = _title.text.trim().isNotEmpty ||
+            _prize1.text.trim().isNotEmpty ||
+            _coverBase64 != null;
+        if (dirty) {
+          final leave = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Discard draw?'),
+              content: const Text('Your changes will be lost.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(l10n.cancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Discard'),
+                ),
+              ],
+            ),
+          );
+          if (leave != true) return;
+        }
+        if (mounted) Navigator.pop(context);
       } else {
         setState(() => _step -= 1);
         _page.previousPage(
@@ -472,7 +586,13 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
       );
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        back();
+      },
+      child: Scaffold(
       backgroundColor: DrawRef.page,
       appBar: DrawRefAppBar(
         title: _step == 0 ? l10n.drawsNewDraw : stepLabels[_step],
@@ -483,7 +603,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
         children: [
           if (_step == 0)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              padding: const EdgeInsets.fromLTRB(DrawRef.padH, 8, DrawRef.padH, 0),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(l10n.drawsCreateStepChooseType, style: DrawRef.label),
@@ -509,7 +629,9 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                     DrawCoverHeader(
                       coverBase64: _coverBase64,
                       onChangePhoto: _pickCover,
-                      changeLabel: l10n.drawsCreateChangePhoto,
+                      changeLabel: _coverBase64 != null
+                          ? l10n.drawsCreateChangePhoto
+                          : 'Add cover photo',
                     ),
                     const SizedBox(height: 16),
                     _drawField(l10n.drawsCreateDrawTitleLabel, _title),
@@ -550,14 +672,16 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                         ),
                       ],
                     ),
-                    if (maxLabel == 'No limit')
+                    if ((int.tryParse(_winners.text) ?? 1) >
+                        _previewPrizes().length) ...[
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: Text(maxLabel, style: DrawRef.caption),
+                        child: Text(
+                          'You have fewer prizes than winners. Add more prize labels or lower winner count.',
+                          style: TextStyle(color: Colors.orange.shade800),
                         ),
                       ),
+                    ],
                     DrawCreateTypeFields(
                       type: _type,
                       quizQuestion: _quizQuestion,
@@ -614,6 +738,8 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           }
                         },
                       ),
+                    if (_conditions
+                        .any((c) => !c.required && _showCondition(c))) ...[
                     const SizedBox(height: 12),
                     Text(l10n.drawsBonusChances, style: DrawRef.h2),
                     const SizedBox(height: 8),
@@ -641,6 +767,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           }
                         },
                       ),
+                    ],
                     const SizedBox(height: 16),
                     Text(l10n.drawsCreateWhoCanJoin, style: DrawRef.h2),
                     const SizedBox(height: 10),
@@ -664,6 +791,15 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           context,
                         );
                         if (added != null) {
+                          final dup = _conditions.any((c) => c.kind == added.kind);
+                          if (dup) {
+                            showAppToast(
+                              context,
+                              'That step type is already on the list.',
+                              kind: AppToastKind.warning,
+                            );
+                            return;
+                          }
                           setState(() {
                             _conditions = [..._conditions, added];
                             _conditionOn[added.id] = true;
@@ -687,6 +823,8 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                       coverBase64: _coverBase64,
                       prizes: _previewPrizes(),
                       winnerCount: int.tryParse(_winners.text) ?? 1,
+                      drawType: _type,
+                      typePreviewLines: _previewTypeLines(),
                       requiredLabels: _activeConditions
                           .where((c) => c.required)
                           .map((c) => c.label)
@@ -728,6 +866,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/models/draw_models.dart';
@@ -95,6 +96,35 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
     final l10n = context.l10n;
     final draw = _draw;
     if (draw == null) return;
+    if (draw.joinedCount <= 0) {
+      showAppToast(
+        context,
+        drawErrorMessage('DRAW_NO_ENTRIES', null),
+        kind: AppToastKind.warning,
+      );
+      return;
+    }
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.drawsPickWinners),
+        content: Text(
+          'Pick winners from ${draw.joinedCount} '
+          'joiner${draw.joinedCount == 1 ? '' : 's'}? This ends the draw.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.drawsPickWinners),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
     if (draw.type == 'name_picker') {
       await Navigator.of(context).push(
         AppPageRoute(
@@ -267,12 +297,31 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
       showAppToast(context, l10n.drawsWinnersPicked, kind: AppToastKind.success);
       _load();
     } else {
+      final code = res.data is Map ? res.data['code']?.toString() : null;
       showAppToast(
         context,
-        res.message ?? l10n.drawsCouldNotPickWinners,
+        drawErrorMessage(code, res.message ?? l10n.drawsCouldNotPickWinners),
         kind: AppToastKind.error,
       );
     }
+  }
+
+  List<({String value, String label})> _ownerStats(
+    BusinessDraw draw,
+    AppLocalizations l10n,
+  ) {
+    final stats = <({String value, String label})>[
+      (value: '${draw.joinedCount}', label: l10n.drawsPeopleJoined),
+      (value: '${draw.totalEntries}', label: l10n.drawsTotalEntries),
+      (value: '${draw.newFollowers}', label: l10n.drawsNewFollowers),
+    ];
+    if (draw.type == 'shop_visit' ||
+        draw.conditions.any((c) => c.kind == 'qr_scan')) {
+      stats.add(
+        (value: '${draw.shopVisits}', label: l10n.drawsShopVisits),
+      );
+    }
+    return stats;
   }
 
   @override
@@ -325,26 +374,50 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
                                 style: DrawRef.caption),
                             const SizedBox(height: 16),
                           ],
-                          DrawStatGrid(
-                              stats: [
-                                (
-                                  value: '${draw.joinedCount}',
-                                  label: l10n.drawsPeopleJoined,
+                          DrawStatGrid(stats: _ownerStats(draw, l10n)),
+                          if (draw.winners.isEmpty &&
+                              (draw.prizes.isNotEmpty ||
+                                  draw.startsAt != null ||
+                                  draw.endsAt != null)) ...[
+                            const SizedBox(height: 20),
+                            if (draw.prizes.isNotEmpty) ...[
+                              Text(l10n.drawsRulesPrizes, style: DrawRef.h2),
+                              const SizedBox(height: 8),
+                              for (final p in draw.prizes)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Text(
+                                    '${p.rank}. ${p.label}',
+                                    style: DrawRef.label,
+                                  ),
                                 ),
-                                (
-                                  value: '${draw.totalEntries}',
-                                  label: l10n.drawsTotalEntries,
+                            ],
+                            if (draw.startsAt != null || draw.endsAt != null) ...[
+                              const SizedBox(height: 12),
+                              Text(l10n.drawsCreateStepPrizeDates, style: DrawRef.h2),
+                              const SizedBox(height: 6),
+                              if (draw.startsAt != null)
+                                Text(
+                                  'Starts ${drawRefShortDate(draw.startsAt!.toLocal())}',
+                                  style: DrawRef.caption,
                                 ),
-                                (
-                                  value: '${draw.newFollowers}',
-                                  label: l10n.drawsNewFollowers,
+                              if (draw.endsAt != null)
+                                Text(
+                                  'Ends ${drawRefShortDate(draw.endsAt!.toLocal(), withTime: true)}',
+                                  style: DrawRef.caption,
                                 ),
-                                (
-                                  value: '${draw.shopVisits}',
-                                  label: l10n.drawsShopVisits,
+                            ],
+                            if (draw.conditions.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Text(l10n.drawsRulesEntrySteps, style: DrawRef.h2),
+                              const SizedBox(height: 6),
+                              for (final c in draw.conditions)
+                                Text(
+                                  '${c.required ? "•" : "+"} ${c.label}',
+                                  style: DrawRef.caption,
                                 ),
-                              ],
-                            ),
+                            ],
+                          ],
                           if (_recent.isNotEmpty && draw.winners.isEmpty) ...[
                             const SizedBox(height: 20),
                             Text(l10n.drawsRecentEntries, style: DrawRef.h2),
@@ -377,7 +450,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
                           children: [
                             DrawRefPrimaryButton(
                               label: l10n.drawsPickWinners,
-                              onPressed: _pickWinners,
+                              onPressed: draw.joinedCount > 0 ? _pickWinners : null,
                             ),
                             const SizedBox(height: 10),
                             DrawRefOutlineButton(

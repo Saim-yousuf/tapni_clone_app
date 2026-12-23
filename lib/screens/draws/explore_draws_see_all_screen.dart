@@ -32,34 +32,15 @@ class ExploreDrawsSeeAllScreen extends StatelessWidget {
           children: [
             BarqodyTitleBar(title: context.l10n.drawsNearYouTitle),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 700;
-                  if (wide) {
-                    return ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: draws.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, i) {
-                        final d = draws[i];
-                        return DrawNearYouCard(
-                          draw: d,
-                          onTap: () => _open(context, d.id),
-                        );
-                      },
-                    );
-                  }
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: draws.length,
-                    itemBuilder: (context, i) {
-                      final d = draws[i];
-                      return DrawNearYouCard(
-                        draw: d,
-                        onTap: () => _open(context, d.id),
-                      );
-                    },
+              child: ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: draws.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (context, i) {
+                  final d = draws[i];
+                  return DrawNearYouCard(
+                    draw: d,
+                    onTap: () => _open(context, d.id),
                   );
                 },
               ),

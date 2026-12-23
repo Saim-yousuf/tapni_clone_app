@@ -15,7 +15,11 @@ Future<void> showDrawPosterSheet(
   required String title,
   required String businessName,
   required DateTime? endsAt,
+  String? qrData,
 }) async {
+  final qrPayload = (qrData != null && qrData.trim().isNotEmpty)
+      ? qrData.trim()
+      : DrawDeepLink.appUri(drawId);
   final key = GlobalKey();
   final endsLabel = endsAt?.toLocal().toString().split(' ').first ??
       context.l10n.drawsPosterEndsSoon;
@@ -43,7 +47,7 @@ Future<void> showDrawPosterSheet(
                     ),
                     const SizedBox(height: 8),
                     QrImageView(
-                      data: DrawDeepLink.appUri(drawId),
+                      data: qrPayload,
                       size: 180,
                       backgroundColor: Colors.white,
                     ),

@@ -1,4 +1,5 @@
 import 'package:tapni_app/utils/app_page_transitions.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/auth_provider.dart';
@@ -430,18 +431,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             );
                           },
                         ),
-                        WaToolsListTile(
-                          icon: Icons.celebration_outlined,
-                          title: 'My Draws',
-                          subtitle: 'Giveaways you joined and prizes you won',
-                          onTap: () {
-                            Navigator.of(context).push(
-                              AppPageRoute(
-                                builder: (_) => const MyDrawsScreen(),
-                              ),
-                            );
-                          },
-                        ),
                       ],
                     ],
 
@@ -512,18 +501,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
-                    WaToolsListTile(
-                      icon: Icons.admin_panel_settings_outlined,
-                      title: context.l10n.adminConsoleTitle,
-                      subtitle: context.l10n.adminConsoleSubtitle,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          AppPageRoute(
-                            builder: (_) => const AdminConsoleGateScreen(),
-                          ),
-                        );
-                      },
-                    ),
+                    if (kDebugMode)
+                      WaToolsListTile(
+                        icon: Icons.admin_panel_settings_outlined,
+                        title: context.l10n.adminConsoleTitle,
+                        subtitle: context.l10n.adminConsoleSubtitle,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const AdminConsoleGateScreen(),
+                            ),
+                          );
+                        },
+                      ),
                     WaToolsListTile(
                       icon: Icons.feedback_outlined,
                       title: context.l10n.sendFeedback,

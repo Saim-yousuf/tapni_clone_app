@@ -3,9 +3,12 @@ import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/l10n/draw_localizations_ext.dart';
+import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
+import 'package:tapni_app/screens/draws/draw_order_picker_sheet.dart';
 import 'package:tapni_app/screens/draws/draw_qr_scan_page.dart';
+import 'package:tapni_app/utils/draw_deep_link.dart';
 import 'package:tapni_app/screens/draws/user_draw_joined_screen.dart';
 import 'package:tapni_app/screens/draws/user_draw_match_screen.dart';
 import 'package:tapni_app/screens/draws/user_draw_quiz_screen.dart';
@@ -75,7 +78,7 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
 
   bool get _typeDone {
     final d = _draw;
-    if (d == null) return true;
+    if (d == null) return false;
     switch (d.type) {
       case 'match_predict':
         return _isDone('__predicted__');
@@ -101,7 +104,8 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
 
   int get _stepsTotal => _requiredTotal + (_needsTypeStep ? 1 : 0);
 
-  int get _stepsDone => _requiredDone + (_typeDone ? 1 : 0);
+  int get _stepsDone =>
+      _requiredDone + (_needsTypeStep && _typeDone ? 1 : 0);
 
   int get _stepsLeft => (_stepsTotal - _stepsDone).clamp(0, _stepsTotal);
 
@@ -201,6 +205,24 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
       case 'order_booking':
       case 'minimum_bill':
         if (!mounted) return;
+        final draw = _draw;
+        final bid = draw?.businessId ?? '';
+        if (bid.isNotEmpty) {
+          final picked = await showDrawOrderPickerSheet(
+            context,
+            businessId: bid,
+          );
+          if (picked != null) {
+            await _completeCondition(
+              c,
+              payload: {
+                if (picked.hasToken) 'tokenNumber': picked.tokenNumber,
+                'orderId': picked.id,
+              },
+            );
+          }
+          return;
+        }
         final orderId = await showDialog<String>(
           context: context,
           builder: (ctx) {
@@ -249,7 +271,12 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
         );
       case 'vote_poll':
         ok = await Navigator.of(context).push<bool>(
-          AppPageRoute(builder: (_) => UserDrawVoteScreen(draw: draw)),
+          AppPageRoute(
+            builder: (_) => UserDrawVoteScreen(
+              draw: draw,
+              showLiveResults: _isDone('__voted__'),
+            ),
+          ),
         );
       default:
         break;
@@ -329,10 +356,10 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
                         child: RefreshIndicator(
                           onRefresh: _load,
                           child: ListView(
-                            padding: const EdgeInsets.all(20),
+                            padding: DrawRef.listPadding,
                             children: [
                               Text(
-                                l10n.drawsProgressDone(
+                                l10n.drawsProgressLabel(
                                   _stepsDone,
                                   _stepsTotal,
                                 ),
@@ -356,10 +383,11 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
                                   title: c.label,
                                   done: _isDone(c.id),
                                   onAction: () => _handleCondition(c),
-                                  scan: c.kind == 'qr_scan',
+                                  actionLabel: _actionForCondition(c, l10n),
                                 ),
                               if (draw.conditions
-                                  .any((c) => !c.required)) ...[
+                                  .where((c) => !c.required)
+                                  .isNotEmpty) ...[
                                 const SizedBox(height: 20),
                                 Text(
                                   l10n.drawsBonusChances,
@@ -378,8 +406,7 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
                                         : null,
                                     done: _isDone(c.id),
                                     onAction: () => _handleCondition(c),
-                                    scan: c.kind == 'qr_scan',
-                                    invite: c.kind == 'invite_friend',
+                                    actionLabel: _actionForCondition(c, l10n),
                                   ),
                               ],
                             ],
@@ -387,11 +414,12 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                        padding: DrawRef.footerPadding,
                         child: DrawRefPrimaryButton(
-                          label: _canJoin
-                              ? l10n.drawsJoinDraw
-                              : l10n.drawsCompleteMoreToJoin(_stepsLeft),
+                          label: l10n.drawsJoinButtonLabel(
+                            canJoin: _canJoin,
+                            stepsLeft: _stepsLeft,
+                          ),
                           onPressed: _canJoin ? _join : null,
                         ),
                       ),
@@ -409,6 +437,7 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
     required VoidCallback onAction,
     bool scan = false,
     bool invite = false,
+    String? actionLabel,
   }) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -432,13 +461,21 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
           : TextButton(
               onPressed: onAction,
               child: Text(
-                scan
-                    ? l10n.drawsScan
-                    : invite
-                        ? l10n.drawsInviteFriends
-                        : l10n.drawsOpen,
+                actionLabel ??
+                    (scan
+                        ? l10n.drawsScan
+                        : invite
+                            ? l10n.drawsInviteFriends
+                            : l10n.drawsOpen),
               ),
             ),
     );
+  }
+
+  String _actionForCondition(DrawCondition c, AppLocalizations l10n) {
+    if (c.kind == 'qr_scan') return l10n.drawsScan;
+    if (c.kind == 'invite_friend') return l10n.drawsInviteFriends;
+    if (c.kind.startsWith('open_')) return 'Visit';
+    return l10n.drawsOpen;
   }
 }

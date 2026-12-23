@@ -1,3 +1,4 @@
+import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/models/loyalty_card_design.dart';
 import 'package:tapni_app/models/reward.dart';
 
@@ -277,49 +278,6 @@ class ExploreItem {
     final original = originalPrice ?? 0;
     if (original <= 0 || price >= original) return 0;
     return ((original - price) / original * 100).round();
-  }
-}
-
-class ExploreDrawCard {
-  ExploreDrawCard({
-    required this.id,
-    required this.title,
-    this.businessName = '',
-    this.businessUsername = '',
-    this.businessPhoto,
-    this.coverImage,
-    this.endsAt,
-    this.joinedCount = 0,
-    this.distanceKm,
-  });
-
-  final String id;
-  final String title;
-  final String businessName;
-  final String businessUsername;
-  final String? businessPhoto;
-  final String? coverImage;
-  final DateTime? endsAt;
-  final int joinedCount;
-  final double? distanceKm;
-
-  factory ExploreDrawCard.fromJson(Map<String, dynamic> json) {
-    DateTime? ends;
-    final raw = json['endsAt'];
-    if (raw != null) {
-      ends = DateTime.tryParse('$raw')?.toLocal();
-    }
-    return ExploreDrawCard(
-      id: '${json['id'] ?? ''}',
-      title: '${json['title'] ?? ''}'.trim(),
-      businessName: '${json['businessName'] ?? ''}'.trim(),
-      businessUsername: '${json['businessUsername'] ?? ''}'.trim(),
-      businessPhoto: json['businessPhoto']?.toString(),
-      coverImage: json['coverImage']?.toString(),
-      endsAt: ends,
-      joinedCount: (json['joinedCount'] as num?)?.toInt() ?? 0,
-      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
-    );
   }
 }
 

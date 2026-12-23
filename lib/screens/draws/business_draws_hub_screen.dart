@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/screens/draws/business_draw_create_screen.dart';
 import 'package:tapni_app/screens/draws/business_draw_detail_screen.dart';
+import 'package:tapni_app/screens/draws/business_draw_share_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/draw_catalog.dart';
 import 'package:tapni_app/widgets/draw_preview_card.dart';
@@ -65,10 +67,24 @@ class _BusinessDrawsHubScreenState extends State<BusinessDrawsHubScreen> {
   }
 
   Future<void> _create() async {
-    final created = await Navigator.of(context).push<bool>(
+    final created = await Navigator.of(context).push<Object?>(
       AppPageRoute(builder: (_) => const BusinessDrawCreateScreen()),
     );
-    if (created == true && mounted) _load();
+    if (!mounted) return;
+    if (created is Map && created['published'] == true) {
+      final id = created['id']?.toString();
+      if (id != null && id.isNotEmpty) {
+        final draw = await _repo.fetchBusinessDraw(id);
+        if (draw != null && mounted) {
+          await Navigator.of(context).push(
+            AppPageRoute(
+              builder: (_) => BusinessDrawShareScreen(draw: draw),
+            ),
+          );
+        }
+      }
+    }
+    if (created != null) _load();
   }
 
   String _subtitle(BusinessDraw d, AppLocalizations l10n) {
@@ -85,7 +101,7 @@ class _BusinessDrawsHubScreenState extends State<BusinessDrawsHubScreen> {
       );
       return l10n.drawsHubVotesDays(votes, time);
     }
-    return l10n.drawsHubEntriesDays(d.joinedCount, time);
+    return l10n.drawsHubEntriesLine(d.joinedCount, time);
   }
 
   @override
@@ -96,10 +112,6 @@ class _BusinessDrawsHubScreenState extends State<BusinessDrawsHubScreen> {
       appBar: DrawRefAppBar(
         title: l10n.drawsHubTitle,
         onBack: () => Navigator.pop(context),
-        trailing: IconButton(
-          onPressed: _create,
-          icon: const Icon(Icons.add, color: Colors.black),
-        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -125,9 +137,30 @@ class _BusinessDrawsHubScreenState extends State<BusinessDrawsHubScreen> {
                     ? Center(child: Text(_error!))
                     : _draws.isEmpty
                         ? Center(
-                            child: Text(
-                              l10n.drawsNoDrawsYet,
-                              style: DrawRef.caption,
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.emoji_events_outlined,
+                                    size: 48,
+                                    color: DrawRef.muted,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    l10n.drawsNoDrawsYet,
+                                    textAlign: TextAlign.center,
+                                    style: DrawRef.h2,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Create a giveaway, share the link, and grow your audience.',
+                                    textAlign: TextAlign.center,
+                                    style: DrawRef.caption,
+                                  ),
+                                ],
+                              ),
                             ),
                           )
                         : RefreshIndicator(

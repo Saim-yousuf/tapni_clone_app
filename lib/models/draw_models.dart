@@ -66,6 +66,7 @@ class DrawWinner {
   final DateTime? claimDeadline;
   final String? userId;
   final String? userName;
+  final String? userPhone;
 
   const DrawWinner({
     required this.rank,
@@ -75,6 +76,7 @@ class DrawWinner {
     this.claimDeadline,
     this.userId,
     this.userName,
+    this.userPhone,
   });
 
   factory DrawWinner.fromJson(Map<String, dynamic> json) => DrawWinner(
@@ -83,9 +85,15 @@ class DrawWinner {
         claimCode: json['claimCode']?.toString() ?? '',
         claimStatus: json['claimStatus']?.toString() ?? 'waiting',
         claimDeadline: DateTime.tryParse(json['claimDeadline']?.toString() ?? ''),
-        userId: json['user']?.toString() ??
+        userId: json['userId']?.toString() ??
+            json['user']?.toString() ??
             (json['user'] is Map ? json['user']['id']?.toString() : null),
-        userName: json['user'] is Map ? json['user']['name']?.toString() : null,
+        userName: json['user'] is Map
+            ? (json['user']['name']?.toString().trim().isNotEmpty == true
+                ? json['user']['name']?.toString()
+                : json['user']['username']?.toString())
+            : null,
+        userPhone: json['user'] is Map ? json['user']['phone']?.toString() : null,
       );
 }
 
@@ -242,6 +250,7 @@ class ExploreDrawCard {
   final String title;
   final String businessId;
   final String businessName;
+  final String businessUsername;
   final String? businessPhoto;
   final int joinedCount;
   final DateTime? endsAt;
@@ -251,8 +260,9 @@ class ExploreDrawCard {
   const ExploreDrawCard({
     required this.id,
     required this.title,
-    required this.businessId,
-    required this.businessName,
+    this.businessId = '',
+    this.businessName = '',
+    this.businessUsername = '',
     this.businessPhoto,
     this.joinedCount = 0,
     this.endsAt,
@@ -260,18 +270,28 @@ class ExploreDrawCard {
     this.distanceKm,
   });
 
-  factory ExploreDrawCard.fromJson(Map<String, dynamic> json) =>
-      ExploreDrawCard(
-        id: json['id']?.toString() ?? '',
-        title: json['title']?.toString() ?? '',
-        businessId: json['businessId']?.toString() ?? '',
-        businessName: json['businessName']?.toString() ?? '',
-        businessPhoto: json['businessPhoto']?.toString(),
-        joinedCount: (json['joinedCount'] as num?)?.toInt() ?? 0,
-        endsAt: DateTime.tryParse(json['endsAt']?.toString() ?? ''),
-        coverImage: json['coverImage']?.toString(),
-        distanceKm: (json['distanceKm'] as num?)?.toDouble(),
-      );
+  factory ExploreDrawCard.fromJson(Map<String, dynamic> json) {
+    DateTime? ends;
+    final rawEnds = json['endsAt'];
+    if (rawEnds != null) {
+      ends = DateTime.tryParse('$rawEnds')?.toLocal();
+    }
+    return ExploreDrawCard(
+      id: json['id']?.toString() ?? '',
+      title: '${json['title'] ?? ''}'.trim(),
+      businessId: json['businessId']?.toString() ?? '',
+      businessName: '${json['businessName'] ?? ''}'.trim(),
+      businessUsername: '${json['businessUsername'] ?? ''}'.trim(),
+      businessPhoto: json['businessPhoto']?.toString(),
+      joinedCount: (json['joinedCount'] as num?)?.toInt() ??
+          (json['stats'] is Map
+              ? ((json['stats'] as Map)['joinedCount'] as num?)?.toInt() ?? 0
+              : 0),
+      endsAt: ends,
+      coverImage: json['coverImage']?.toString(),
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+    );
+  }
 }
 
 class DrawParticipation {
@@ -280,6 +300,8 @@ class DrawParticipation {
   final List<String> completedConditions;
   final Map<String, dynamic>? progress;
   final bool? canJoin;
+  final bool viewerIsCreator;
+  final String? joinBlockedReason;
 
   const DrawParticipation({
     required this.entryNumber,
@@ -287,6 +309,8 @@ class DrawParticipation {
     this.completedConditions = const [],
     this.progress,
     this.canJoin,
+    this.viewerIsCreator = false,
+    this.joinBlockedReason,
   });
 
   factory DrawParticipation.fromJson(Map<String, dynamic> json) =>
@@ -300,6 +324,8 @@ class DrawParticipation {
             ? Map<String, dynamic>.from(json['progress'] as Map)
             : null,
         canJoin: json['canJoin'] == null ? null : json['canJoin'] == true,
+        viewerIsCreator: json['viewerIsCreator'] == true,
+        joinBlockedReason: json['joinBlockedReason']?.toString(),
       );
 
   bool get hasJoined => entryNumber > 0;

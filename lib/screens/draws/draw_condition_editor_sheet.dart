@@ -97,7 +97,9 @@ Future<DrawCondition?> showDrawConditionEditorSheet(
                 const SizedBox(height: 12),
                 TextField(
                   controller: detail,
-                  decoration: InputDecoration(labelText: l10n.drawsConditionDetail),
+                    decoration: const InputDecoration(
+                      labelText: 'Link or short note (optional)',
+                    ),
                 ),
                 if (kind == 'secret_code')
                   TextField(
@@ -115,22 +117,33 @@ Future<DrawCondition?> showDrawConditionEditorSheet(
                   TextFormField(
                     initialValue: '$bonus',
                     keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: l10n.drawsConditionBonusPerCompletion,
+                    decoration: const InputDecoration(
+                      labelText: 'Extra entries each time (e.g. 1)',
                     ),
                     onChanged: (v) => bonus = int.tryParse(v) ?? bonus,
                   ),
                   TextFormField(
                     initialValue: '$maxBonus',
                     keyboardType: TextInputType.number,
-                    decoration:
-                        InputDecoration(labelText: l10n.drawsConditionMaxBonus),
+                    decoration: const InputDecoration(
+                      labelText: 'Max extra entries from this step',
+                    ),
                     onChanged: (v) => maxBonus = int.tryParse(v) ?? maxBonus,
                   ),
                 ],
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: () {
+                    if (!required && bonus < 1) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Bonus steps need at least 1 extra entry per completion.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
                     final id = existing?.id ??
                         'c_${DateTime.now().millisecondsSinceEpoch}';
                     Navigator.pop(

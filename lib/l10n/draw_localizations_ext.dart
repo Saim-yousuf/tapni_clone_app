@@ -53,8 +53,28 @@ extension DrawCatalogL10n on AppLocalizations {
     return drawsPrizeNth(_ordinal(rank));
   }
 
-  String drawsCreatePreviewWinnersLine(int count) =>
-      '$count winner${count == 1 ? '' : 's'}, picked at random';
+  String drawsCreatePreviewWinnersLine(int count, {String? drawType}) {
+    final n = count == 1 ? '1 winner' : '$count winners';
+    switch (drawType) {
+      case 'quiz':
+        return '$n · correct quiz answers enter the draw';
+      case 'vote_poll':
+        return '$n · voters can enter (or poll decides)';
+      case 'match_predict':
+        return '$n · correct match picks enter the draw';
+      case 'photo_contest':
+        return '$n · chosen from photo entries';
+      case 'name_picker':
+        return '$n · picked from your name list';
+      default:
+        return '$n · picked fairly at random';
+    }
+  }
+
+  String drawsCardSubtitleJoined(String business, int joined, String free) {
+    final j = joined == 1 ? '1 joined' : '$joined joined';
+    return '$business · $j · $free';
+  }
 
   String get drawsBonusChances => 'Bonus chances';
 
@@ -72,6 +92,24 @@ extension DrawCatalogL10n on AppLocalizations {
   String get drawsInviteFriends => 'Invite friends';
 
   String get drawsChecklistTitle => 'To join';
+
+  String drawsProgressLabel(int done, int total) {
+    if (total <= 0) return 'Ready to join';
+    return '$done of $total done';
+  }
+
+  String drawsJoinButtonLabel({required bool canJoin, required int stepsLeft}) {
+    if (canJoin) return drawsJoinDraw;
+    if (stepsLeft <= 0) return drawsJoinDraw;
+    return stepsLeft == 1
+        ? 'Complete 1 more step'
+        : 'Complete $stepsLeft more steps';
+  }
+
+  String drawsHubEntriesLine(int entries, String time) {
+    final e = entries == 1 ? '1 entry' : '$entries entries';
+    return '$e · $time';
+  }
 
   String get drawsMatchPredictClosesNote =>
       'Answers close when the match starts. Correct answers enter the draw.';

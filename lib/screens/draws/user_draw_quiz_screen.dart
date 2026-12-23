@@ -77,7 +77,7 @@ class _UserDrawQuizScreenState extends State<UserDrawQuizScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: DrawRef.listPadding,
           children: [
             Text(
               draw.quizQuestion ?? l10n.drawsQuizDefault,

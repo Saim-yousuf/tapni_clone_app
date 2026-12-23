@@ -7,9 +7,14 @@ import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 class UserDrawVoteScreen extends StatefulWidget {
-  const UserDrawVoteScreen({super.key, required this.draw});
+  const UserDrawVoteScreen({
+    super.key,
+    required this.draw,
+    this.showLiveResults = false,
+  });
 
   final BusinessDraw draw;
+  final bool showLiveResults;
 
   @override
   State<UserDrawVoteScreen> createState() => _UserDrawVoteScreenState();
@@ -75,7 +80,7 @@ class _UserDrawVoteScreenState extends State<UserDrawVoteScreen> {
                 onRefresh: _reloadDraw,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(20),
+                  padding: DrawRef.listPadding,
                   children: [
                     Text(
                       draw.voteQuestion ?? l10n.drawsCastVote,
@@ -95,23 +100,26 @@ class _UserDrawVoteScreenState extends State<UserDrawVoteScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(label, style: DrawRef.label),
-                            const SizedBox(height: 6),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: LinearProgressIndicator(
-                                value: pct,
-                                minHeight: 10,
-                                backgroundColor: Colors.black12,
-                                color: Colors.black,
+                            if (widget.showLiveResults) ...[
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: pct,
+                                  minHeight: 10,
+                                  backgroundColor: Colors.black12,
+                                  color: Colors.black,
+                                ),
                               ),
-                            ),
-                            Text(
-                              total > 0 ? '${(pct * 100).round()}%' : '0%',
-                              style: DrawRef.caption,
-                            ),
-                            TextButton(
+                              Text(
+                                total > 0 ? '${(pct * 100).round()}%' : '0%',
+                                style: DrawRef.caption,
+                              ),
+                            ],
+                            const SizedBox(height: 6),
+                            DrawRefPrimaryButton(
+                              label: l10n.drawsVote,
                               onPressed: _busy ? null : () => _vote(id),
-                              child: Text(l10n.drawsVote),
                             ),
                           ],
                         ),

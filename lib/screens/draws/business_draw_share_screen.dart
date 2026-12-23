@@ -67,7 +67,7 @@ class _BusinessDrawShareScreenState extends State<BusinessDrawShareScreen> {
         onBack: () => Navigator.pop(context),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: DrawRef.listPadding,
         child: Column(
           children: [
             if (_refreshing)
@@ -100,6 +100,7 @@ class _BusinessDrawShareScreenState extends State<BusinessDrawShareScreen> {
                 title: _draw.title,
                 businessName: business,
                 endsAt: _draw.endsAt,
+                qrData: qr,
               ),
             ),
             const SizedBox(height: 8),

@@ -207,11 +207,16 @@ class DrawRepo {
     );
   }
 
-  Future<ApiResponse> markWinnerClaimed(String drawId, int rank) {
+  Future<ApiResponse> markWinnerClaimed(
+    String drawId,
+    int rank, {
+    required String claimCode,
+  }) {
     return ApiHandler.request(
       api: Api.draws.markWinnerClaimed(drawId, rank),
       method: ApiMethod.post,
       authorization: true,
+      jsonBody: {'claimCode': claimCode.trim()},
     );
   }
 

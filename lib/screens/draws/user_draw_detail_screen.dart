@@ -13,6 +13,7 @@ import 'package:tapni_app/screens/draws/draw_qr_scan_page.dart';
 import 'package:tapni_app/screens/draws/user_draw_winner_screen.dart';
 import 'package:tapni_app/screens/draws/draw_rules_sheet.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
+import 'package:tapni_app/utils/draw_qr_parser.dart';
 import 'package:tapni_app/widgets/draw_countdown.dart';
 import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
@@ -22,9 +23,14 @@ import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class UserDrawDetailScreen extends StatefulWidget {
-  const UserDrawDetailScreen({super.key, required this.drawId});
+  const UserDrawDetailScreen({
+    super.key,
+    required this.drawId,
+    this.pendingQrRaw,
+  });
 
   final String drawId;
+  final String? pendingQrRaw;
 
   @override
   State<UserDrawDetailScreen> createState() => _UserDrawDetailScreenState();
@@ -60,6 +66,28 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
       _myWin = res.myWin;
       _photos = photos;
     });
+    await _applyPendingQrScan(res.draw);
+  }
+
+  Future<void> _applyPendingQrScan(BusinessDraw? draw) async {
+    final raw = widget.pendingQrRaw?.trim();
+    if (raw == null || raw.isEmpty || draw == null) return;
+    DrawCondition? qrStep;
+    for (final c in draw.conditions) {
+      if (c.kind == 'qr_scan') {
+        qrStep = c;
+        break;
+      }
+    }
+    if (qrStep == null || _isDone(qrStep.id)) return;
+    final parsed = DrawQrParser.tryParse(raw);
+    final qrValue = parsed?.qrToken ?? raw;
+    await _repo.completeCondition(
+      widget.drawId,
+      conditionId: qrStep.id,
+      payload: {'qr': qrValue},
+    );
+    if (mounted) await _load();
   }
 
   int get _requiredTotal {
@@ -261,6 +289,8 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
     final l10n = context.l10n;
     final draw = _draw;
     final joined = _participation?.hasJoined ?? false;
+    final isCreator = _participation?.viewerIsCreator ?? false;
+    final voted = _completed.contains('__voted__');
     return Scaffold(
       backgroundColor: DrawRef.page,
       body: _loading
@@ -317,6 +347,7 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                               child: DrawEndsBadge(
                                 endsAt: draw.endsAt,
                                 l10n: l10n,
+                                status: _drawClosed ? 'ended' : draw.status,
                               ),
                             ),
                           ],
@@ -336,7 +367,7 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                       child: RefreshIndicator(
                         onRefresh: _load,
                         child: ListView(
-                          padding: const EdgeInsets.all(20),
+                          padding: DrawRef.listPadding,
                           children: [
                             if (_myWin != null)
                               GestureDetector(
@@ -351,8 +382,9 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                 },
                                 child: _winBanner(l10n, _myWin!),
                               ),
-                            if (draw.coverImage == null ||
-                                draw.coverImage!.isEmpty)
+                            if (!_drawClosed &&
+                                (draw.coverImage == null ||
+                                    draw.coverImage!.isEmpty))
                               DrawCountdownHero(endsAt: draw.endsAt, l10n: l10n),
                             const SizedBox(height: 8),
                             Text(draw.title, style: DrawRef.h1),
@@ -370,11 +402,7 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                 width: double.infinity,
                                 margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: DrawRef.fieldBg,
-                                  borderRadius:
-                                      BorderRadius.circular(DrawRef.radius),
-                                ),
+                                decoration: DrawRef.cardDecoration(),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -404,18 +432,13 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                 ),
                               ],
                             ),
-                            if (draw.type == 'vote_poll' && draw.voteOptions.isNotEmpty)
+                            if (draw.type == 'vote_poll' &&
+                                draw.voteOptions.isNotEmpty &&
+                                voted)
                               ..._voteBars(l10n, draw),
-                            if (draw.type == 'photo_contest') ...[
-                              const SizedBox(height: 12),
-                              if (!joined)
-                                OutlinedButton.icon(
-                                  onPressed: _uploadPhoto,
-                                  icon: const Icon(Icons.photo_outlined),
-                                  label: Text(l10n.drawsUploadPhoto),
-                                ),
-                              if (_photos.isNotEmpty) _photoGrid(),
-                            ],
+                            if (draw.type == 'photo_contest' &&
+                                _photos.isNotEmpty)
+                              _photoGrid(),
                             const SizedBox(height: 20),
                             if (joined) ...[
                               DrawRefPrimaryButton(
@@ -470,10 +493,7 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                               Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF5F5F5),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
+                                decoration: DrawRef.cardDecoration(),
                                 child: Text(
                                   l10n.drawsHasEnded,
                                   textAlign: TextAlign.center,
@@ -482,9 +502,22 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                   ),
                                 ),
                               ),
+                            ] else if (isCreator) ...[
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: DrawRef.cardDecoration(),
+                                child: Text(
+                                  'This is your draw. Manage it from Business → Draws.',
+                                  textAlign: TextAlign.center,
+                                  style: DrawRef.label,
+                                ),
+                              ),
                             ] else ...[
                               DrawRefPrimaryButton(
-                                label: l10n.drawsJoinDraw,
+                                label: draw.type == 'photo_contest'
+                                    ? 'Complete steps to join'
+                                    : l10n.drawsJoinDraw,
                                 onPressed: () async {
                                   await Navigator.of(context).push(
                                     AppPageRoute(

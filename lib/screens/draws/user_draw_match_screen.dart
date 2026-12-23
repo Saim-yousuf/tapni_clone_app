@@ -96,7 +96,7 @@ class _UserDrawMatchScreenState extends State<UserDrawMatchScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: DrawRef.listPadding,
           children: [
             Container(
               padding: const EdgeInsets.all(16),

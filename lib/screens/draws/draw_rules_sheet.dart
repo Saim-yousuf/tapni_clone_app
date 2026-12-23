@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 Future<void> showDrawRulesSheet(BuildContext context, String drawId) async {
   final rules = await DrawRepo().fetchDrawRules(drawId);
@@ -13,7 +14,7 @@ Future<void> showDrawRulesSheet(BuildContext context, String drawId) async {
     builder: (ctx) {
       final data = rules;
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: DrawRef.sheetPadding,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

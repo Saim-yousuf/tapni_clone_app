@@ -36,6 +36,7 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
   int _entryNumber = 0;
   int _ticketCount = 1;
   DateTime? _endsAt;
+  bool _drawEnded = false;
 
   @override
   void initState() {
@@ -67,6 +68,8 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
       setState(() {
         _loading = false;
         _endsAt = res.draw!.endsAt ?? _endsAt;
+        _drawEnded = res.draw!.status == 'ended' ||
+            (_endsAt != null && _endsAt!.isBefore(DateTime.now()));
         if (part != null && part.entryNumber > 0) {
           _entryNumber = part.entryNumber;
           _ticketCount = part.ticketCount;
@@ -109,7 +112,7 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.symmetric(horizontal: DrawRef.padH),
                       child: Column(
                         children: [
                           if (_error != null)
@@ -187,10 +190,12 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    l10n.drawsEntriesResultOn(
-                                      _ticketCount,
-                                      _resultDate(_endsAt),
-                                    ),
+                                    _drawEnded
+                                        ? l10n.drawsHasEnded
+                                        : l10n.drawsEntriesResultOn(
+                                            _ticketCount,
+                                            _resultDate(_endsAt),
+                                          ),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(color: DrawRef.muted),
                                   ),
@@ -212,7 +217,7 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              padding: DrawRef.footerPadding,
               child: Column(
                 children: [
                   DrawRefPrimaryButton(

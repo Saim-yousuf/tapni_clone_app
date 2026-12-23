@@ -5,6 +5,7 @@ import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/utils/draw_catalog.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/draw_countdown.dart';
 
 String drawRefShortDate(DateTime dt, {bool withTime = false}) {
@@ -39,6 +40,18 @@ class DrawRef {
   static const Color muted = Color(0xFF8E8E93);
   static const double radius = 14;
   static const double radiusLg = 18;
+  static const double padH = 16;
+  static const EdgeInsets listPadding = EdgeInsets.fromLTRB(padH, 8, padH, 16);
+  static const EdgeInsets footerPadding =
+      EdgeInsets.fromLTRB(padH, 8, padH, 20);
+  static const EdgeInsets sheetPadding =
+      EdgeInsets.fromLTRB(padH, 8, padH, 24);
+
+  static BoxDecoration cardDecoration({Color? color}) => BoxDecoration(
+        color: color ?? page,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: fieldBorder),
+      );
 
   static TextStyle h1 = const TextStyle(
     fontSize: 22,
@@ -95,9 +108,9 @@ class DrawRefAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: DrawRef.page,
       elevation: 0,
       scrolledUnderElevation: 0,
-      leading: IconButton(
-        onPressed: onBack ?? () => Navigator.maybePop(context),
-        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: CircleBackButton(onTap: onBack ?? () => Navigator.maybePop(context)),
       ),
       title: Text(title, style: DrawRef.h2),
       centerTitle: true,
@@ -215,13 +228,14 @@ class DrawTypeSelectGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
-      childAspectRatio: 1.05,
+      childAspectRatio: 0.92,
       children: [
         for (final t in kDrawTypes)
           _TypeCell(
             selected: selectedId == t.id,
             icon: t.icon,
             label: l10n.drawTypeTitle(t.id),
+            subtitle: l10n.drawTypeSubtitle(t.id),
             onTap: () => onSelect(t.id),
           ),
       ],
@@ -234,21 +248,27 @@ class _TypeCell extends StatelessWidget {
     required this.selected,
     required this.icon,
     required this.label,
+    required this.subtitle,
     required this.onTap,
   });
 
   final bool selected;
   final IconData icon;
   final String label;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final bg = selected ? Colors.black : DrawRef.fieldBg;
     final fg = selected ? Colors.white : Colors.black;
     return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(DrawRef.radius),
+      color: selected ? Colors.black : DrawRef.page,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DrawRef.radius),
+        side: selected
+            ? BorderSide.none
+            : const BorderSide(color: DrawRef.fieldBorder),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(DrawRef.radius),
@@ -271,6 +291,21 @@ class _TypeCell extends StatelessWidget {
                   height: 1.2,
                 ),
               ),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: selected ? Colors.white70 : DrawRef.muted,
+                    height: 1.2,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -306,7 +341,11 @@ class DrawCoverHeader extends StatelessWidget {
             _image() ??
                 Container(
                   color: DrawRef.fieldBg,
-                  child: const Icon(Icons.fastfood_outlined, size: 56),
+                  child: Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 48,
+                    color: DrawRef.muted.withValues(alpha: 0.7),
+                  ),
                 ),
             Positioned(
               right: 12,
@@ -378,10 +417,7 @@ class DrawConditionToggleTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Container(
-        decoration: BoxDecoration(
-          color: DrawRef.fieldBg,
-          borderRadius: BorderRadius.circular(DrawRef.radius),
-        ),
+        decoration: DrawRef.cardDecoration(),
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           leading: Icon(icon, size: 22),
@@ -464,8 +500,13 @@ class DrawAudienceSegment extends StatelessWidget {
 
   Widget _pill(String text, {required bool selected, required VoidCallback onTap}) {
     return Material(
-      color: selected ? Colors.black : DrawRef.fieldBg,
-      borderRadius: BorderRadius.circular(24),
+      color: selected ? Colors.black : DrawRef.page,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: selected
+            ? BorderSide.none
+            : const BorderSide(color: DrawRef.fieldBorder),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(24),
@@ -501,12 +542,9 @@ class DrawHubSegmentTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      margin: const EdgeInsets.symmetric(horizontal: DrawRef.padH),
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: DrawRef.fieldBg,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: DrawRef.cardDecoration(color: DrawRef.fieldBg),
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)
@@ -601,7 +639,7 @@ class DrawShareBlackCard extends StatelessWidget {
   }
 }
 
-/// Grow section: black highlighted Draws row (PDF business home).
+/// Grow section: Draws row (matches other Biz tools, with NEW pill).
 class DrawGrowHighlightRow extends StatelessWidget {
   const DrawGrowHighlightRow({
     super.key,
@@ -619,8 +657,11 @@ class DrawGrowHighlightRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.black,
-      borderRadius: BorderRadius.circular(16),
+      color: DrawRef.page,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: DrawRef.fieldBorder),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: loading ? null : onTap,
@@ -632,12 +673,12 @@ class DrawGrowHighlightRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: DrawRef.fieldBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.emoji_events_outlined,
-                  color: Colors.white,
+                  color: Colors.black,
                   size: 22,
                 ),
               ),
@@ -651,7 +692,6 @@ class DrawGrowHighlightRow extends StatelessWidget {
                         Text(
                           title,
                           style: const TextStyle(
-                            color: Colors.white,
                             fontWeight: FontWeight.w700,
                             fontSize: 16,
                           ),
@@ -663,28 +703,22 @@ class DrawGrowHighlightRow extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Colors.black,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             context.l10n.drawsGrowToolNew,
                             style: const TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.black,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
                             ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12.5,
-                      ),
-                    ),
+                    Text(subtitle, style: DrawRef.caption),
                   ],
                 ),
               ),
@@ -692,13 +726,10 @@ class DrawGrowHighlightRow extends StatelessWidget {
                 const SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 )
               else
-                const Icon(Icons.chevron_right, color: Colors.white70),
+                const Icon(Icons.chevron_right, color: DrawRef.muted),
             ],
           ),
         ),
@@ -717,6 +748,8 @@ class DrawExploreHeroCard extends StatelessWidget {
     required this.businessLogoUrl,
     required this.joinLabel,
     required this.onTap,
+    this.fullWidth = false,
+    this.status,
   });
 
   final String title;
@@ -726,6 +759,8 @@ class DrawExploreHeroCard extends StatelessWidget {
   final String? businessLogoUrl;
   final String joinLabel;
   final VoidCallback onTap;
+  final bool fullWidth;
+  final String? status;
 
   @override
   Widget build(BuildContext context) {
@@ -733,9 +768,9 @@ class DrawExploreHeroCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 300,
-        height: 168,
-        margin: const EdgeInsets.only(right: 12),
+        width: fullWidth ? double.infinity : 300,
+        height: fullWidth ? 156 : 168,
+        margin: fullWidth ? EdgeInsets.zero : const EdgeInsets.only(right: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           color: Colors.black,
@@ -747,7 +782,16 @@ class DrawExploreHeroCard extends StatelessWidget {
             if (coverImage != null && coverImage!.isNotEmpty)
               Image.network(coverImage!, fit: BoxFit.cover)
             else
-              Container(color: const Color(0xFF2A2A2A)),
+              Container(
+                color: const Color(0xFF2A2A2A),
+                child: Center(
+                  child: Icon(
+                    Icons.celebration_outlined,
+                    size: 40,
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
+                ),
+              ),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -763,7 +807,12 @@ class DrawExploreHeroCard extends StatelessWidget {
             Positioned(
               left: 12,
               top: 12,
-              child: DrawEndsBadge(endsAt: endsAt, l10n: l10n, compact: true),
+              child: DrawEndsBadge(
+                endsAt: endsAt,
+                l10n: l10n,
+                compact: true,
+                status: status,
+              ),
             ),
             Positioned(
               left: 14,
@@ -790,7 +839,7 @@ class DrawExploreHeroCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           subtitle,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white70,

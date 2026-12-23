@@ -138,22 +138,11 @@ class DrawCreateTypeFields extends StatelessWidget {
       );
     }
     if (type == 'buyer_draw') {
-      return Column(
-        children: [
-          TextField(
-            controller: purchaseMin,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: l10n.drawsCreateMinimumBill),
-            onChanged: onPurchaseMin,
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.drawsCreateAllowPurchase),
-            subtitle: Text(l10n.drawsCreateAllowPurchaseHint),
-            value: allowPurchase,
-            onChanged: onAllowPurchase,
-          ),
-        ],
+      return TextField(
+        controller: purchaseMin,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: l10n.drawsCreateMinimumBill),
+        onChanged: onPurchaseMin,
       );
     }
     return const SizedBox.shrink();

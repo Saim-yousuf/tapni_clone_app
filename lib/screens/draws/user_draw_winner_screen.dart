@@ -84,7 +84,7 @@ class _UserDrawWinnerScreenState extends State<UserDrawWinnerScreen> {
                     onRefresh: _load,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(24),
+                      padding: DrawRef.listPadding,
                       children: [
                         DrawWinnerClaimBody(
                           win: win!,

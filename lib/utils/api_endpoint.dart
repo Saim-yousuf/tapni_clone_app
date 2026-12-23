@@ -10,7 +10,7 @@ class Api {
   // Use localhost when Flutter runs on Chrome/desktop on this PC.
   // LAN IP (e.g. 192.168.x.x) is only needed for a physical phone on Wi‑Fi.
   /// Physical device on same Wi‑Fi as this PC (update if your LAN IP changes).
-  static const String _localBaseUrl = "http://192.168.100.98:3000";
+  static const String _localBaseUrl = "http://192.168.100.203:3000";
 
   static const String _liveBaseUrl = "https://barqody-backend.vercel.app";
 
@@ -24,8 +24,8 @@ class Api {
     if (override.isNotEmpty) {
       baseUrl = override;
     } else if (kDebugMode && !useLiveInDebug) {
-      // Debug → local backend (npm start on this PC, same Wi‑Fi as phone).
-      baseUrl = _localBaseUrl;
+      // Chrome/web on this PC → localhost; phone on Wi‑Fi → LAN IP.
+      baseUrl = kIsWeb ? 'http://127.0.0.1:3000' : _localBaseUrl;
     } else {
       // Release, or debug with --dart-define=BARQODY_USE_LIVE=true → Vercel.
       baseUrl = _liveBaseUrl;

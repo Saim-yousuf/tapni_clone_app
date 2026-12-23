@@ -17,6 +17,8 @@ class DrawPublishPreviewCard extends StatelessWidget {
     this.coverBase64,
     this.prizes = const [],
     this.winnerCount = 1,
+    this.drawType,
+    this.typePreviewLines = const [],
     this.requiredLabels = const [],
     this.bonusLabels = const [],
     this.fairnessNote,
@@ -30,6 +32,8 @@ class DrawPublishPreviewCard extends StatelessWidget {
   final String? coverBase64;
   final List<DrawPrize> prizes;
   final int winnerCount;
+  final String? drawType;
+  final List<String> typePreviewLines;
   final List<String> requiredLabels;
   final List<String> bonusLabels;
   final String? fairnessNote;
@@ -79,9 +83,20 @@ class DrawPublishPreviewCard extends StatelessWidget {
                       ),
                     ),
                 ],
+                if (typePreviewLines.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  for (final line in typePreviewLines)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(line, style: const TextStyle(fontSize: 14)),
+                    ),
+                ],
                 const SizedBox(height: 12),
                 Text(
-                  context.l10n.drawsCreatePreviewWinnersLine(winnerCount),
+                  context.l10n.drawsCreatePreviewWinnersLine(
+                    winnerCount,
+                    drawType: drawType,
+                  ),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 if (requiredLabels.isNotEmpty) ...[
@@ -282,6 +297,7 @@ class DrawStatGrid extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8EA)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

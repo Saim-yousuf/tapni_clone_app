@@ -1,3 +1,5 @@
+import 'package:tapni_app/utils/api_endpoint.dart';
+
 class DrawDeepLink {
   const DrawDeepLink({required this.drawId});
 
@@ -5,8 +7,7 @@ class DrawDeepLink {
 
   static String appUri(String drawId) => 'barqody://draw/$drawId';
 
-  static String webUrl(String drawId) =>
-      'https://barqody.com/draw/$drawId';
+  static String webUrl(String drawId) => '${Api.baseUrl}/draw/$drawId';
 
   static DrawDeepLink? tryParse(String raw) {
     final value = raw.trim();

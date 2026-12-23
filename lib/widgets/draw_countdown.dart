@@ -57,11 +57,13 @@ class DrawEndsBadge extends StatelessWidget {
     required this.endsAt,
     this.l10n,
     this.compact = true,
+    this.status,
   });
 
   final DateTime? endsAt;
   final AppLocalizations? l10n;
   final bool compact;
+  final String? status;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +88,7 @@ class DrawEndsBadge extends StatelessWidget {
   }
 
   String _label(AppLocalizations strings) {
+    if (status == 'ended') return strings.drawsCountdownEnded;
     final ends = endsAt;
     if (ends == null) return strings.drawsCountdownOpen;
     final diff = ends.difference(DateTime.now());

@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tapni_app/models/draw_models.dart';
 
 void main() {
-  test('DrawModel.fromJson parses public payload', () {
-    final draw = DrawModel.fromJson({
+  test('BusinessDraw.fromJson parses public payload', () {
+    final draw = BusinessDraw.fromJson({
       'id': 'abc',
       'title': 'Win a burger',
       'type': 'social_giveaway',
@@ -19,13 +19,13 @@ void main() {
           'required': true,
         },
       ],
-      'stats': {'joinedCount': 12, 'entries': 18},
+      'stats': {'joinedCount': 12, 'totalEntries': 18},
     });
 
     expect(draw.id, 'abc');
     expect(draw.prizes.single.label, 'Meal for two');
     expect(draw.conditions.single.kind, 'follow_barqody');
-    expect(draw.statsJoined, 12);
+    expect(draw.joinedCount, 12);
   });
 
   test('DrawParticipation gates join from API flags', () {
@@ -34,7 +34,7 @@ void main() {
       'canJoin': false,
       'completedConditions': [],
     });
-    expect(locked.joined, false);
+    expect(locked.hasJoined, false);
     expect(locked.canJoin, false);
 
     final ready = DrawParticipation.fromJson({
@@ -45,32 +45,24 @@ void main() {
     expect(ready.canJoin, true);
   });
 
-  test('DrawRepo list shape: API data as array', () {
-    final raw = {
-      'success': true,
-      'data': [
-        {'id': 'x1', 'title': 'Test draw', 'stats': {'joinedCount': 3}},
-      ],
-    };
-    final inner = raw['data'] as List;
-    expect(inner, isNotEmpty);
-    expect(inner.first['id'], 'x1');
+  test('ExploreDrawCard parses explore slice item', () {
+    final card = ExploreDrawCard.fromJson({
+      'id': 'x1',
+      'title': 'Test draw',
+      'businessName': 'Cozy Cup',
+      'joinedCount': 3,
+    });
+    expect(card.id, 'x1');
+    expect(card.businessName, 'Cozy Cup');
+    expect(card.joinedCount, 3);
   });
 
-  test('DrawPublicBundle merges participation and myWin', () {
-    final bundle = DrawPublicBundle.fromJson({
-      'draw': {
-        'id': 'd1',
-        'title': 'Quiz night',
-        'type': 'quiz',
-        'status': 'active',
-        'prizes': [],
-        'conditions': [],
-      },
-      'participation': {'entryNumber': 7, 'canJoin': false},
-      'myWin': {'rank': 1, 'claimCode': 'WIN123'},
+  test('DrawWinner parses claim fields', () {
+    final win = DrawWinner.fromJson({
+      'rank': 1,
+      'claimCode': 'WIN123',
     });
-    expect(bundle.participation?.entryNumber, 7);
-    expect(bundle.myWin?.claimCode, 'WIN123');
+    expect(win.rank, 1);
+    expect(win.claimCode, 'WIN123');
   });
 }
