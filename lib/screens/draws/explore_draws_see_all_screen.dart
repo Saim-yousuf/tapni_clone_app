@@ -40,6 +40,7 @@ class ExploreDrawsSeeAllScreen extends StatelessWidget {
                   final d = draws[i];
                   return DrawNearYouCard(
                     draw: d,
+                    fullWidth: true,
                     onTap: () => _open(context, d.id),
                   );
                 },

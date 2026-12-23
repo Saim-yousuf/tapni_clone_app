@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 class DrawCreateTypeFields extends StatelessWidget {
   const DrawCreateTypeFields({
@@ -53,12 +54,14 @@ class DrawCreateTypeFields extends StatelessWidget {
         children: [
           TextField(
             controller: quizQuestion,
-            decoration: InputDecoration(labelText: l10n.drawsCreateQuizQuestion),
+            decoration:
+                drawWizardInputDecoration(l10n.drawsCreateQuizQuestion),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: quizAnswer,
-            decoration: InputDecoration(labelText: l10n.drawsCreateCorrectAnswer),
+            decoration:
+                drawWizardInputDecoration(l10n.drawsCreateCorrectAnswer),
           ),
         ],
       );
@@ -68,25 +71,32 @@ class DrawCreateTypeFields extends StatelessWidget {
         children: [
           TextField(
             controller: matchTitle,
-            decoration: InputDecoration(labelText: l10n.drawsCreateMatchTitle),
+            decoration: drawWizardInputDecoration(l10n.drawsCreateMatchTitle),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: matchTeam1,
-            decoration: InputDecoration(labelText: l10n.drawsCreateTeam1),
+            decoration: drawWizardInputDecoration(
+              l10n.drawsCreateTeam1,
+              hint: 'Home team',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: matchTeam2,
-            decoration: InputDecoration(labelText: l10n.drawsCreateTeam2),
+            decoration: drawWizardInputDecoration(
+              l10n.drawsCreateTeam2,
+              hint: 'Away team',
+            ),
           ),
           if (onPickMatchKickoff != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Match starts'),
               subtitle: Text(
-                matchStartsAt?.toLocal().toString().split('.').first ??
-                    'Tap to set',
+                matchStartsAt != null
+                    ? drawRefShortDate(matchStartsAt!.toLocal(), withTime: true)
+                    : 'Tap to set',
               ),
               trailing: const Icon(Icons.schedule_outlined),
               onTap: onPickMatchKickoff,
@@ -109,22 +119,27 @@ class DrawCreateTypeFields extends StatelessWidget {
         children: [
           TextField(
             controller: voteQuestion,
-            decoration: InputDecoration(labelText: l10n.drawsCreatePollQuestion),
+            decoration: drawWizardInputDecoration(l10n.drawsCreatePollQuestion),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: voteOpt1,
-            decoration: InputDecoration(labelText: l10n.drawsCreateOption1),
+            decoration:
+                drawWizardInputDecoration(l10n.drawsCreateOption1, hint: ''),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: voteOpt2,
-            decoration: InputDecoration(labelText: l10n.drawsCreateOption2),
+            decoration:
+                drawWizardInputDecoration(l10n.drawsCreateOption2, hint: ''),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: voteOpt3,
-            decoration: InputDecoration(labelText: l10n.drawsCreateOption3),
+            decoration: drawWizardInputDecoration(
+              l10n.drawsCreateOption3,
+              hint: 'Optional',
+            ),
           ),
         ],
       );
@@ -134,14 +149,14 @@ class DrawCreateTypeFields extends StatelessWidget {
         controller: namePickerWinners,
         keyboardType: TextInputType.number,
         decoration:
-            InputDecoration(labelText: l10n.drawsCreateNumberOfWinners),
+            drawWizardInputDecoration(l10n.drawsCreateNumberOfWinners),
       );
     }
     if (type == 'buyer_draw') {
       return TextField(
         controller: purchaseMin,
         keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: l10n.drawsCreateMinimumBill),
+        decoration: drawWizardInputDecoration(l10n.drawsCreateMinimumBill),
         onChanged: onPurchaseMin,
       );
     }

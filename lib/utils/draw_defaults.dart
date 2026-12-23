@@ -37,8 +37,8 @@ class DrawCreateDefaults {
       'title': title,
       if (coverImage != null && coverImage.isNotEmpty) 'coverImage': coverImage,
       'prizes': prizes.map((p) => p.toJson()).toList(),
-      'startsAt': startsAt.toIso8601String(),
-      'endsAt': endsAt.toIso8601String(),
+      'startsAt': startsAt.toUtc().toIso8601String(),
+      'endsAt': endsAt.toUtc().toIso8601String(),
       'winnerCount': winnerCount,
       'maxEntries': maxEntries,
       'audience': audience,
@@ -53,7 +53,8 @@ class DrawCreateDefaults {
       },
       if (type == 'match_predict') ...{
         'matchTitle': matchTitle ?? title,
-        if (matchStartsAt != null) 'matchStartsAt': matchStartsAt.toIso8601String(),
+        if (matchStartsAt != null)
+          'matchStartsAt': matchStartsAt.toUtc().toIso8601String(),
         'matchTeams': matchTeams ?? const ['Team A', 'Team B'],
         'matchCollectScore': matchCollectScore,
       },

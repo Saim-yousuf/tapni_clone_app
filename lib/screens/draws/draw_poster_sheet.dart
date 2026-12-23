@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 Future<void> showDrawPosterSheet(
   BuildContext context, {
@@ -21,8 +22,9 @@ Future<void> showDrawPosterSheet(
       ? qrData.trim()
       : DrawDeepLink.appUri(drawId);
   final key = GlobalKey();
-  final endsLabel = endsAt?.toLocal().toString().split(' ').first ??
-      context.l10n.drawsPosterEndsSoon;
+  final endsLabel = endsAt != null
+      ? drawRefShortDate(endsAt.toLocal(), withTime: true)
+      : context.l10n.drawsPosterEndsSoon;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,

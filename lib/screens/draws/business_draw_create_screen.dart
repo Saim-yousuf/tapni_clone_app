@@ -51,12 +51,12 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
   final _quizQuestion = TextEditingController();
   final _quizAnswer = TextEditingController();
   final _matchTitle = TextEditingController();
-  final _matchTeam1 = TextEditingController(text: 'Team A');
-  final _matchTeam2 = TextEditingController(text: 'Team B');
+  final _matchTeam1 = TextEditingController();
+  final _matchTeam2 = TextEditingController();
   final _voteQuestion = TextEditingController();
-  final _voteOpt1 = TextEditingController(text: 'Option 1');
-  final _voteOpt2 = TextEditingController(text: 'Option 2');
-  final _voteOpt3 = TextEditingController(text: 'Option 3');
+  final _voteOpt1 = TextEditingController();
+  final _voteOpt2 = TextEditingController();
+  final _voteOpt3 = TextEditingController();
   final _namePickerWinners = TextEditingController(text: '1');
   final _purchaseMin = TextEditingController(text: '0');
   bool _allowPurchase = true;
@@ -145,6 +145,36 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
       if (draw.coverImage != null && draw.coverImage!.isNotEmpty) {
         _coverBase64 = draw.coverImage;
       }
+      if (draw.quizQuestion != null && draw.quizQuestion!.isNotEmpty) {
+        _quizQuestion.text = draw.quizQuestion!;
+      }
+      if (draw.quizAnswer != null && draw.quizAnswer!.isNotEmpty) {
+        _quizAnswer.text = draw.quizAnswer!;
+      }
+      if (draw.voteQuestion != null && draw.voteQuestion!.isNotEmpty) {
+        _voteQuestion.text = draw.voteQuestion!;
+      }
+      final voteOpts = draw.voteOptions;
+      if (voteOpts.isNotEmpty) {
+        _voteOpt1.text = voteOpts[0]['label']?.toString() ?? '';
+      }
+      if (voteOpts.length > 1) {
+        _voteOpt2.text = voteOpts[1]['label']?.toString() ?? '';
+      }
+      if (voteOpts.length > 2) {
+        _voteOpt3.text = voteOpts[2]['label']?.toString() ?? '';
+      }
+      if (draw.matchTitle != null && draw.matchTitle!.isNotEmpty) {
+        _matchTitle.text = draw.matchTitle!;
+      }
+      if (draw.matchTeams.length >= 2) {
+        _matchTeam1.text = draw.matchTeams[0];
+        _matchTeam2.text = draw.matchTeams[1];
+      }
+      if (draw.matchStartsAt != null) {
+        _matchStartsAt = draw.matchStartsAt!.toLocal();
+      }
+      _matchCollectScore = draw.matchCollectScore;
     });
   }
 
@@ -324,9 +354,33 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
 
   Future<void> _submit({required bool publish}) async {
     if (_busy) return;
+    if (_title.text.trim().isEmpty) {
+      showAppToast(
+        context,
+        context.l10n.drawsCreateAddTitleToast,
+        kind: AppToastKind.warning,
+      );
+      return;
+    }
     final typeErr = _typeConfigError();
     if (typeErr != null) {
       showAppToast(context, typeErr, kind: AppToastKind.warning);
+      return;
+    }
+    if (!_ends.isAfter(_starts)) {
+      showAppToast(
+        context,
+        'End time must be after start time.',
+        kind: AppToastKind.warning,
+      );
+      return;
+    }
+    if (publish && !_ends.isAfter(DateTime.now())) {
+      showAppToast(
+        context,
+        'Set an end date and time in the future before publishing.',
+        kind: AppToastKind.warning,
+      );
       return;
     }
     setState(() => _busy = true);
@@ -472,13 +526,14 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     String label,
     TextEditingController controller, {
     TextInputType? keyboard,
+    String? hint,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: controller,
         keyboardType: keyboard,
-        decoration: InputDecoration(labelText: label),
+        decoration: drawWizardInputDecoration(label, hint: hint),
       ),
     );
   }
@@ -601,12 +656,16 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
       ),
       body: Column(
         children: [
+          DrawWizardStepDots(step: _step),
           if (_step == 0)
             Padding(
-              padding: const EdgeInsets.fromLTRB(DrawRef.padH, 8, DrawRef.padH, 0),
+              padding: const EdgeInsets.fromLTRB(DrawRef.padH, 0, DrawRef.padH, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(l10n.drawsCreateStepChooseType, style: DrawRef.label),
+                child: Text(
+                  l10n.drawsCreateStepChooseType,
+                  style: DrawRef.caption,
+                ),
               ),
             ),
           Expanded(
@@ -624,7 +683,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                   ],
                 ),
                 ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: [
                     DrawCoverHeader(
                       coverBase64: _coverBase64,
@@ -633,56 +692,66 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           ? l10n.drawsCreateChangePhoto
                           : 'Add cover photo',
                     ),
-                    const SizedBox(height: 16),
-                    _drawField(l10n.drawsCreateDrawTitleLabel, _title),
-                    _drawField(l10n.drawsPrizeFirst, _prize1),
-                    _drawField(l10n.drawsCreatePrizeSecondOptional, _prize2),
-                    _drawField(l10n.drawsCreatePrizeThirdOptional, _prize3),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.drawsCreateStarts),
-                      subtitle: Text(drawRefShortDate(_starts)),
-                      trailing: const Icon(Icons.calendar_month_outlined),
-                      onTap: () => _pickDate(start: true),
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.drawsCreateEnds),
-                      subtitle: Text(drawRefShortDate(_ends, withTime: true)),
-                      trailing: const Icon(Icons.calendar_month_outlined),
-                      onTap: () => _pickDate(start: false),
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _drawField(
-                            l10n.drawsCreateWinnersCount,
-                            _winners,
-                            keyboard: TextInputType.number,
+                    DrawFormSection(
+                      title: l10n.drawsCreateBasicsSection,
+                      subtitle: l10n.drawsCreateBasicsSubtitle,
+                      child: Column(
+                        children: [
+                          _drawField(l10n.drawsCreateDrawTitleLabel, _title),
+                          _drawField(l10n.drawsPrizeFirst, _prize1),
+                          _drawField(
+                            l10n.drawsCreatePrizeSecondOptional,
+                            _prize2,
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _drawField(
-                            l10n.drawsCreateMaxEntries,
-                            _maxEntries,
-                            keyboard: TextInputType.number,
+                          _drawField(
+                            l10n.drawsCreatePrizeThirdOptional,
+                            _prize3,
                           ),
-                        ),
-                      ],
-                    ),
-                    if ((int.tryParse(_winners.text) ?? 1) >
-                        _previewPrizes().length) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          'You have fewer prizes than winners. Add more prize labels or lower winner count.',
-                          style: TextStyle(color: Colors.orange.shade800),
-                        ),
+                          DrawDateFieldRow(
+                            startLabel: l10n.drawsCreateStarts,
+                            endLabel: l10n.drawsCreateEnds,
+                            startsAt: _starts,
+                            endsAt: _ends,
+                            onPickStart: () => _pickDate(start: true),
+                            onPickEnd: () => _pickDate(start: false),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _drawField(
+                                  l10n.drawsCreateWinnersCount,
+                                  _winners,
+                                  keyboard: TextInputType.number,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _drawField(
+                                  l10n.drawsCreateMaxEntries,
+                                  _maxEntries,
+                                  keyboard: TextInputType.number,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if ((int.tryParse(_winners.text) ?? 1) >
+                              _previewPrizes().length)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                'You have fewer prizes than winners. Add more prize labels or lower winner count.',
+                                style: TextStyle(color: Colors.orange.shade800),
+                              ),
+                            ),
+                        ],
                       ),
-                    ],
-                    DrawCreateTypeFields(
+                    ),
+                    DrawFormSection(
+                      title: l10n.drawTypeTitle(_type),
+                      subtitle: 'Details for this draw type.',
+                      child: DrawCreateTypeFields(
                       type: _type,
                       quizQuestion: _quizQuestion,
                       quizAnswer: _quizAnswer,
@@ -703,6 +772,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           setState(() => _matchCollectScore = v),
                       matchStartsAt: _matchStartsAt,
                       onPickMatchKickoff: _pickMatchKickoff,
+                      ),
                     ),
                   ],
                 ),
@@ -812,13 +882,16 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                   ],
                 ),
                 ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: [
+                    Text(l10n.drawsCreatePreviewIntro, style: DrawRef.caption),
+                    const SizedBox(height: 14),
                     DrawPublishPreviewCard(
                       title: _title.text.trim().isEmpty
                           ? l10n.drawsCreateDrawTitleLabel
                           : _title.text.trim(),
                       businessName: businessName,
+                      startsAt: _starts,
                       endsAt: _ends,
                       coverBase64: _coverBase64,
                       prizes: _previewPrizes(),

@@ -50,7 +50,7 @@ class _BusinessDrawShareScreenState extends State<BusinessDrawShareScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final ends = _draw.endsAt != null
-        ? drawRefShortDate(_draw.endsAt!)
+        ? drawRefShortDate(_draw.endsAt!.toLocal(), withTime: true)
         : l10n.drawsTba;
     final qr = _draw.qrPayload.isNotEmpty
         ? _draw.qrPayload

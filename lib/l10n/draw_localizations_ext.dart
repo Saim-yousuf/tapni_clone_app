@@ -106,6 +106,16 @@ extension DrawCatalogL10n on AppLocalizations {
         : 'Complete $stepsLeft more steps';
   }
 
+  String get drawsHubNoEndDate => 'No end date';
+
+  String get drawsCreatePreviewIntro =>
+      'This is what customers see on Explore and your share link.';
+
+  String get drawsCreateBasicsSection => 'Basics';
+
+  String get drawsCreateBasicsSubtitle =>
+      'Title, prizes, schedule and limits.';
+
   String drawsHubEntriesLine(int entries, String time) {
     final e = entries == 1 ? '1 entry' : '$entries entries';
     return '$e · $time';

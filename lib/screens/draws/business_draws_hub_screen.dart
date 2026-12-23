@@ -88,12 +88,14 @@ class _BusinessDrawsHubScreenState extends State<BusinessDrawsHubScreen> {
   }
 
   String _subtitle(BusinessDraw d, AppLocalizations l10n) {
-    final left = d.endsAt != null
-        ? d.endsAt!.difference(DateTime.now()).inDays
-        : null;
-    final time = left != null && left >= 0
-        ? l10n.drawsHubDaysLeft(left)
-        : l10n.drawsHubEnded;
+    if (d.status == 'ended' || d.isEnded) {
+      return l10n.drawsHubEnded;
+    }
+    if (d.endsAt == null) {
+      return l10n.drawsHubNoEndDate;
+    }
+    final left = d.endsAt!.difference(DateTime.now()).inDays;
+    final time = left >= 0 ? l10n.drawsHubDaysLeft(left) : l10n.drawsHubEnded;
     if (d.type == 'vote_poll') {
       final votes = d.voteOptions.fold<int>(
         0,

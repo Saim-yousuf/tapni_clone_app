@@ -209,6 +209,188 @@ class DrawRefOutlineButton extends StatelessWidget {
   }
 }
 
+class DrawWizardStepDots extends StatelessWidget {
+  const DrawWizardStepDots({
+    super.key,
+    required this.step,
+    this.total = 3,
+  });
+
+  final int step;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    if (step < 1) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(DrawRef.padH, 4, DrawRef.padH, 8),
+      child: Row(
+        children: [
+          for (var i = 1; i <= total; i++) ...[
+            if (i > 1) const SizedBox(width: 6),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                height: 4,
+                decoration: BoxDecoration(
+                  color: i <= step ? Colors.black : DrawRef.fieldBg,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class DrawFormSection extends StatelessWidget {
+  const DrawFormSection({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.child,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: DrawRef.h2),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(subtitle!, style: DrawRef.caption),
+          ],
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class DrawDateFieldRow extends StatelessWidget {
+  const DrawDateFieldRow({
+    super.key,
+    required this.startLabel,
+    required this.endLabel,
+    required this.startsAt,
+    required this.endsAt,
+    required this.onPickStart,
+    required this.onPickEnd,
+  });
+
+  final String startLabel;
+  final String endLabel;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final VoidCallback onPickStart;
+  final VoidCallback onPickEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _DateCard(
+            label: startLabel,
+            value: drawRefShortDate(startsAt, withTime: true),
+            onTap: onPickStart,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _DateCard(
+            label: endLabel,
+            value: drawRefShortDate(endsAt, withTime: true),
+            onTap: onPickEnd,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DateCard extends StatelessWidget {
+  const _DateCard({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: DrawRef.fieldBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DrawRef.radius),
+        side: const BorderSide(color: DrawRef.fieldBorder),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DrawRef.radius),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: DrawRef.caption),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: DrawRef.label,
+                    ),
+                  ),
+                  const Icon(Icons.event_outlined, size: 20, color: DrawRef.muted),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+InputDecoration drawWizardInputDecoration(String label, {String? hint}) {
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    filled: true,
+    fillColor: DrawRef.fieldBg,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(DrawRef.radius),
+      borderSide: const BorderSide(color: DrawRef.fieldBorder),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(DrawRef.radius),
+      borderSide: const BorderSide(color: DrawRef.fieldBorder),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(DrawRef.radius),
+      borderSide: const BorderSide(color: Colors.black54, width: 1.2),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+  );
+}
+
 class DrawTypeSelectGrid extends StatelessWidget {
   const DrawTypeSelectGrid({
     super.key,
@@ -226,9 +408,9 @@ class DrawTypeSelectGrid extends StatelessWidget {
       crossAxisCount: 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 0.92,
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 1.55,
       children: [
         for (final t in kDrawTypes)
           _TypeCell(
@@ -273,36 +455,36 @@ class _TypeCell extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(DrawRef.radius),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 28, color: fg),
-              const SizedBox(height: 10),
+              Icon(icon, size: 22, color: fg),
+              const SizedBox(height: 6),
               Text(
                 label,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: fg,
-                  height: 1.2,
+                  height: 1.15,
                 ),
               ),
               if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
                   textAlign: TextAlign.center,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 9,
                     fontWeight: FontWeight.w500,
                     color: selected ? Colors.white70 : DrawRef.muted,
-                    height: 1.2,
+                    height: 1.1,
                   ),
                 ),
               ],

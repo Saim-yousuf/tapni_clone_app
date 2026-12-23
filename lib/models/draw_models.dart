@@ -127,6 +127,7 @@ class BusinessDraw {
   final String? voteQuestion;
   final List<Map<String, dynamic>> voteOptions;
   final String? quizQuestion;
+  final String? quizAnswer;
   final List<DrawQuizOption> quizOptions;
   final String? matchTitle;
   final DateTime? matchStartsAt;
@@ -163,6 +164,7 @@ class BusinessDraw {
     this.voteQuestion,
     this.voteOptions = const [],
     this.quizQuestion,
+    this.quizAnswer,
     this.quizOptions = const [],
     this.matchTitle,
     this.matchStartsAt,
@@ -228,6 +230,7 @@ class BusinessDraw {
           .map((e) => Map<String, dynamic>.from(e))
           .toList(),
       quizQuestion: json['quizQuestion']?.toString(),
+      quizAnswer: json['quizAnswer']?.toString(),
       quizOptions: (json['quizOptions'] as List? ?? [])
           .whereType<Map>()
           .map((e) => DrawQuizOption.fromJson(Map<String, dynamic>.from(e)))

@@ -5,6 +5,7 @@ import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/widgets/draw_countdown.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 /// Publish preview and marketing card aligned with BarQody Draws plan (page 7).
 class DrawPublishPreviewCard extends StatelessWidget {
@@ -12,6 +13,7 @@ class DrawPublishPreviewCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.businessName,
+  this.startsAt,
     required this.endsAt,
     this.coverImage,
     this.coverBase64,
@@ -27,6 +29,7 @@ class DrawPublishPreviewCard extends StatelessWidget {
 
   final String title;
   final String businessName;
+  final DateTime? startsAt;
   final DateTime? endsAt;
   final String? coverImage;
   final String? coverBase64;
@@ -41,12 +44,12 @@ class DrawPublishPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final typeLabel =
+        drawType != null ? l10n.drawTypeTitle(drawType!) : null;
+
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE8E8E8)),
-      ),
+      decoration: DrawRef.cardDecoration(),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -57,28 +60,64 @@ class DrawPublishPreviewCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                if (typeLabel != null) ...[
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: DrawRef.fieldBg,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      typeLabel,
+                      style: DrawRef.caption.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black87,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                ],
+                Text(title, style: DrawRef.h1.copyWith(fontSize: 20)),
                 const SizedBox(height: 4),
-                Text(
-                  businessName,
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontWeight: FontWeight.w500,
+                Text(businessName, style: DrawRef.caption),
+                if (startsAt != null || endsAt != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: DrawRef.fieldBg,
+                      borderRadius: BorderRadius.circular(DrawRef.radius),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (startsAt != null)
+                          Text(
+                            'Starts ${drawRefShortDate(startsAt!, withTime: true)}',
+                            style: DrawRef.label,
+                          ),
+                        if (startsAt != null && endsAt != null)
+                          const SizedBox(height: 4),
+                        if (endsAt != null)
+                          Text(
+                            'Ends ${drawRefShortDate(endsAt!, withTime: true)}',
+                            style: DrawRef.label,
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 if (prizes.isNotEmpty) ...[
                   const SizedBox(height: 12),
+                  Text('Prizes', style: DrawRef.label),
+                  const SizedBox(height: 6),
                   for (final p in prizes)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
-                        '${context.l10n.prizeLabel(p.rank)}: ${p.label}',
+                        '${l10n.prizeLabel(p.rank)}: ${p.label}',
                         style: const TextStyle(fontSize: 14),
                       ),
                     ),
@@ -101,21 +140,27 @@ class DrawPublishPreviewCard extends StatelessWidget {
                 ),
                 if (requiredLabels.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    context.l10n.drawsCreateRequired,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  Text(l10n.drawsCreateRequired, style: DrawRef.label),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final t in requiredLabels) _entryChip(t),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(requiredLabels.join(' · ')),
                 ],
                 if (bonusLabels.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(l10n.drawsBonusChances, style: DrawRef.label),
                   const SizedBox(height: 8),
-                  Text(
-                    context.l10n.drawsBonusChances,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final t in bonusLabels) _entryChip(t, muted: true),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(bonusLabels.join(' · ')),
                 ],
                 if (fairnessNote != null) ...[
                   const SizedBox(height: 12),
@@ -135,6 +180,25 @@ class DrawPublishPreviewCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  static Widget _entryChip(String label, {bool muted = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: muted ? Colors.white : DrawRef.fieldBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: DrawRef.fieldBorder),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: muted ? DrawRef.muted : Colors.black87,
+        ),
       ),
     );
   }

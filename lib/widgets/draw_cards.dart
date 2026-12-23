@@ -9,10 +9,12 @@ class DrawNearYouCard extends StatelessWidget {
     super.key,
     required this.draw,
     required this.onTap,
+    this.fullWidth = false,
   });
 
   final ExploreDrawCard draw;
   final VoidCallback onTap;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,7 @@ class DrawNearYouCard extends StatelessWidget {
       businessLogoUrl: draw.businessPhoto,
       joinLabel: l10n.drawsJoinFree,
       onTap: onTap,
-      fullWidth: true,
+      fullWidth: fullWidth,
     );
   }
 }
