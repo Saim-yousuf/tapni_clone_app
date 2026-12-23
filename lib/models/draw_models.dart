@@ -67,6 +67,7 @@ class DrawWinner {
   final String? userId;
   final String? userName;
   final String? userPhone;
+  final String? userPhoto;
 
   const DrawWinner({
     required this.rank,
@@ -77,6 +78,7 @@ class DrawWinner {
     this.userId,
     this.userName,
     this.userPhone,
+    this.userPhoto,
   });
 
   factory DrawWinner.fromJson(Map<String, dynamic> json) => DrawWinner(
@@ -94,6 +96,9 @@ class DrawWinner {
                 : json['user']['username']?.toString())
             : null,
         userPhone: json['user'] is Map ? json['user']['phone']?.toString() : null,
+        userPhoto: json['user'] is Map
+            ? json['user']['profilePhoto']?.toString()
+            : null,
       );
 }
 
@@ -339,12 +344,14 @@ class DrawRecentEntry {
   final int ticketCount;
   final DateTime? joinedAt;
   final String userName;
+  final String? userPhoto;
 
   const DrawRecentEntry({
     required this.entryNumber,
     required this.ticketCount,
     this.joinedAt,
     this.userName = '',
+    this.userPhoto,
   });
 
   factory DrawRecentEntry.fromJson(Map<String, dynamic> json) => DrawRecentEntry(
@@ -354,6 +361,9 @@ class DrawRecentEntry {
         userName: json['user'] is Map
             ? (json['user']['name']?.toString() ?? '')
             : '',
+        userPhoto: json['user'] is Map
+            ? json['user']['profilePhoto']?.toString()
+            : null,
       );
 }
 
@@ -404,6 +414,7 @@ class MyDrawRow {
   final String drawId;
   final String title;
   final String businessName;
+  final String? coverImage;
   final int entryNumber;
   final int ticketCount;
   final DateTime? endsAt;
@@ -419,6 +430,7 @@ class MyDrawRow {
     required this.drawId,
     required this.title,
     required this.businessName,
+    this.coverImage,
     required this.entryNumber,
     required this.ticketCount,
     this.endsAt,
@@ -435,6 +447,7 @@ class MyDrawRow {
         drawId: json['drawId']?.toString() ?? '',
         title: json['title']?.toString() ?? '',
         businessName: json['businessName']?.toString() ?? '',
+        coverImage: json['coverImage']?.toString(),
         entryNumber: (json['entryNumber'] as num?)?.toInt() ?? 0,
         ticketCount: (json['ticketCount'] as num?)?.toInt() ?? 0,
         endsAt: DateTime.tryParse(json['endsAt']?.toString() ?? ''),

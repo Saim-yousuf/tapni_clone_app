@@ -3,7 +3,7 @@ import 'package:tapni_app/models/draw_models.dart';
 import 'package:tapni_app/screens/draws/user_draw_detail_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/explore_location.dart';
-import 'package:tapni_app/widgets/barqody_chrome.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/widgets/draw_cards.dart';
 
@@ -26,14 +26,17 @@ class ExploreDrawsSeeAllScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: BarqodyChrome.scaffold,
+      backgroundColor: DrawRef.page,
+      appBar: DrawRefAppBar(
+        title: context.l10n.drawsNearYouTitle,
+        onBack: () => Navigator.pop(context),
+      ),
       body: SafeArea(
         child: Column(
           children: [
-            BarqodyTitleBar(title: context.l10n.drawsNearYouTitle),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.all(16),
+                padding: DrawRef.listPadding,
                 itemCount: draws.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 12),
                 itemBuilder: (context, i) {

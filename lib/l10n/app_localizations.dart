@@ -7720,7 +7720,7 @@ abstract class AppLocalizations {
   /// No description provided for @drawsDaysHoursLeft.
   ///
   /// In en, this message translates to:
-  /// **'{days} day(s) {hours} h left'**
+  /// **'{days, plural, =1{1 day} other{{days} days}} {hours} h left'**
   String drawsDaysHoursLeft(int days, int hours);
 
   /// No description provided for @drawsHoursMinutesLeft.
@@ -7744,7 +7744,7 @@ abstract class AppLocalizations {
   /// No description provided for @drawsCountdownEndsInDays.
   ///
   /// In en, this message translates to:
-  /// **'ENDS IN {days} DAY(S)'**
+  /// **'{days, plural, =1{ENDS IN 1 DAY} other{ENDS IN {days} DAYS}}'**
   String drawsCountdownEndsInDays(int days);
 
   /// No description provided for @drawsCountdownEndsInHm.
@@ -7870,8 +7870,8 @@ abstract class AppLocalizations {
   /// No description provided for @drawsShareWinMessage.
   ///
   /// In en, this message translates to:
-  /// **'I won {title}! Claim code {code}'**
-  String drawsShareWinMessage(String title, String code);
+  /// **'I won {title} on BarQody!'**
+  String drawsShareWinMessage(String title);
 
   /// No description provided for @drawsReportTitle.
   ///
@@ -8356,7 +8356,7 @@ abstract class AppLocalizations {
   /// No description provided for @drawsHubEnded.
   ///
   /// In en, this message translates to:
-  /// **'ended'**
+  /// **'Ended'**
   String get drawsHubEnded;
 
   /// No description provided for @drawsReportAction.

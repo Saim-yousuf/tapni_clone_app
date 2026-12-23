@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
@@ -73,7 +76,10 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
 
   bool get _needsTypeStep {
     final t = _draw?.type ?? '';
-    return t == 'match_predict' || t == 'quiz' || t == 'vote_poll';
+    return t == 'match_predict' ||
+        t == 'quiz' ||
+        t == 'vote_poll' ||
+        t == 'photo_contest';
   }
 
   bool get _typeDone {
@@ -86,6 +92,8 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
         return _isDone('__quiz_correct__');
       case 'vote_poll':
         return _isDone('__voted__');
+      case 'photo_contest':
+        return _isDone('__photo__');
       default:
         return true;
     }
@@ -173,7 +181,7 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
           context: context,
           builder: (ctx) {
             final ctrl = TextEditingController();
-            return AlertDialog(
+            return DrawAlertDialog(
               title: Text(ctx.l10n.drawsEnterCode),
               content: TextField(controller: ctrl),
               actions: [
@@ -227,7 +235,7 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
           context: context,
           builder: (ctx) {
             final ctrl = TextEditingController();
-            return AlertDialog(
+            return DrawAlertDialog(
               title: Text(ctx.l10n.drawsOrderIdTitle),
               content: TextField(
                 controller: ctrl,
@@ -256,6 +264,31 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
     }
   }
 
+  Future<void> _uploadPhoto() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 82,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final res = await _repo.completeCondition(
+      widget.drawId,
+      conditionId: '__photo__',
+      payload: {'photoUrl': 'data:image/jpeg;base64,${base64Encode(bytes)}'},
+    );
+    if (!mounted) return;
+    if (res.success) {
+      await _load();
+    } else {
+      showAppToast(
+        context,
+        res.message ?? context.l10n.drawsCouldNotUpdate,
+        kind: AppToastKind.error,
+      );
+    }
+  }
+
   Future<void> _openTypeScreen() async {
     final draw = _draw;
     if (draw == null || !mounted) return;
@@ -278,6 +311,8 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
             ),
           ),
         );
+      case 'photo_contest':
+        await _uploadPhoto();
       default:
         break;
     }
@@ -318,6 +353,8 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
         return l10n.drawsTypeEntryQuiz;
       case 'vote_poll':
         return l10n.drawsTypeEntryVote;
+      case 'photo_contest':
+        return 'Upload your photo';
       default:
         return '';
     }
@@ -363,9 +400,19 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
                                   _stepsDone,
                                   _stepsTotal,
                                 ),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 18,
+                                style: DrawRef.h2,
+                              ),
+                              const SizedBox(height: 10),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: _stepsTotal > 0
+                                      ? (_stepsDone / _stepsTotal)
+                                          .clamp(0.0, 1.0)
+                                      : 0,
+                                  minHeight: 6,
+                                  backgroundColor: DrawRef.fieldBg,
+                                  color: Colors.black,
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -375,6 +422,9 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
                                   title: _typeLabel(l10n),
                                   done: _typeDone,
                                   onAction: _openTypeScreen,
+                                  actionLabel: draw?.type == 'photo_contest'
+                                      ? 'Upload'
+                                      : null,
                                 ),
                               for (final c in draw!.conditions
                                   .where((c) => c.required))
@@ -389,12 +439,7 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
                                   .where((c) => !c.required)
                                   .isNotEmpty) ...[
                                 const SizedBox(height: 20),
-                                Text(
-                                  l10n.drawsBonusChances,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
+                                Text(l10n.drawsBonusChances, style: DrawRef.h2),
                                 const SizedBox(height: 8),
                                 for (final c in draw.conditions
                                     .where((c) => !c.required))
@@ -439,36 +484,51 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
     bool invite = false,
     String? actionLabel,
   }) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(title),
-      subtitle: subtitle != null ? Text(subtitle) : null,
-      trailing: done
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      decoration: DrawRef.cardDecoration(),
+      child: Row(
+        children: [
+          Icon(
+            done ? Icons.check_circle_rounded : Icons.circle_outlined,
+            size: 22,
+            color: done ? Colors.green : DrawRef.muted,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  l10n.drawsDoneLabel,
-                  style: const TextStyle(
-                    color: Colors.green,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                Text(title, style: DrawRef.body),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: DrawRef.caption),
+                ],
               ],
-            )
-          : TextButton(
-              onPressed: onAction,
-              child: Text(
-                actionLabel ??
-                    (scan
-                        ? l10n.drawsScan
-                        : invite
-                            ? l10n.drawsInviteFriends
-                            : l10n.drawsOpen),
-              ),
             ),
+          ),
+          const SizedBox(width: 10),
+          if (done)
+            Text(
+              l10n.drawsDoneLabel,
+              style: DrawRef.caption.copyWith(
+                color: Colors.green.shade700,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else
+            DrawPillButton(
+              label: actionLabel ??
+                  (scan
+                      ? l10n.drawsScan
+                      : invite
+                          ? l10n.drawsInviteFriends
+                          : l10n.drawsOpen),
+              onPressed: onAction,
+            ),
+        ],
+      ),
     );
   }
 

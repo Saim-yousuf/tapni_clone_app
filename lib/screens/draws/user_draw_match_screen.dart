@@ -123,29 +123,10 @@ class _UserDrawMatchScreenState extends State<UserDrawMatchScreen> {
             Text(l10n.drawsWhoWillWin, style: DrawRef.h2),
             const SizedBox(height: 12),
             for (final t in teams)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: _selected == t ? Colors.black : DrawRef.fieldBg,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: _closed ? null : () => setState(() => _selected = t),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      child: Text(
-                        t,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: _selected == t ? Colors.white : Colors.black,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              DrawOptionTile(
+                label: t,
+                selected: _selected == t,
+                onTap: _closed ? null : () => setState(() => _selected = t),
               ),
             if (draw.matchCollectScore) ...[
               const SizedBox(height: 16),
@@ -158,8 +139,8 @@ class _UserDrawMatchScreenState extends State<UserDrawMatchScreen> {
                       controller: _home,
                       enabled: !_closed,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: teams.isNotEmpty ? teams[0] : l10n.drawsHomeScore,
+                      decoration: drawWizardInputDecoration(
+                        teams.isNotEmpty ? teams[0] : l10n.drawsHomeScore,
                       ),
                     ),
                   ),
@@ -169,9 +150,8 @@ class _UserDrawMatchScreenState extends State<UserDrawMatchScreen> {
                       controller: _away,
                       enabled: !_closed,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText:
-                            teams.length > 1 ? teams[1] : l10n.drawsAwayScore,
+                      decoration: drawWizardInputDecoration(
+                        teams.length > 1 ? teams[1] : l10n.drawsAwayScore,
                       ),
                     ),
                   ),
@@ -181,7 +161,8 @@ class _UserDrawMatchScreenState extends State<UserDrawMatchScreen> {
             const SizedBox(height: 16),
             Text(
               _closed ? l10n.drawsPredictionsClosed : l10n.drawsMatchPredictClosesNote,
-              style: TextStyle(color: DrawRef.muted, height: 1.35),
+              textAlign: TextAlign.center,
+              style: DrawRef.caption.copyWith(height: 1.4),
             ),
             const SizedBox(height: 24),
             DrawRefPrimaryButton(

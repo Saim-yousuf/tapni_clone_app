@@ -4059,7 +4059,13 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String drawsDaysHoursLeft(int days, int hours) {
-    return '$days day(s) $hours h left';
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 $hours h left';
   }
 
   @override
@@ -4075,7 +4081,13 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String drawsCountdownEndsInDays(int days) {
-    return 'ENDS IN $days DAY(S)';
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'ENDS IN $days DAYS',
+      one: 'ENDS IN 1 DAY',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4156,8 +4168,8 @@ class AppLocalizationsSv extends AppLocalizations {
   String get drawsShareMyWin => 'Share my win';
 
   @override
-  String drawsShareWinMessage(String title, String code) {
-    return 'I won $title! Claim code $code';
+  String drawsShareWinMessage(String title) {
+    return 'I won $title on BarQody!';
   }
 
   @override
@@ -4428,7 +4440,7 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get drawsHubEnded => 'ended';
+  String get drawsHubEnded => 'Ended';
 
   @override
   String get drawsReportAction => 'Report';

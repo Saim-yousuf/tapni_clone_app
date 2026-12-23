@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
-import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 Future<void> showDrawRulesSheet(BuildContext context, String drawId) async {
@@ -13,49 +12,57 @@ Future<void> showDrawRulesSheet(BuildContext context, String drawId) async {
     showDragHandle: true,
     builder: (ctx) {
       final data = rules;
-      return Padding(
-        padding: DrawRef.sheetPadding,
+      return SizedBox(
+        width: double.infinity,
         child: SingleChildScrollView(
+          padding: DrawRef.sheetPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 data?['title']?.toString() ?? l10n.drawsRulesTitle,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: DrawRef.sheetTitle,
               ),
               const SizedBox(height: 12),
               if (data?['fairnessNote'] != null)
                 Text(
                   data!['fairnessNote'].toString(),
-                  style: TextStyle(color: BarqodyChrome.secondaryText),
+                  style: DrawRef.caption.copyWith(fontSize: 13, height: 1.4),
                 ),
               if (data?['regionNote'] != null) ...[
                 const SizedBox(height: 8),
                 Text(
                   data!['regionNote'].toString(),
-                  style: TextStyle(color: BarqodyChrome.secondaryText),
+                  style: DrawRef.caption.copyWith(fontSize: 13, height: 1.4),
                 ),
               ],
               const SizedBox(height: 16),
               Text(
                 l10n.drawsRulesPrizes,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: DrawRef.body,
               ),
               for (final p in (data?['prizes'] as List? ?? []))
                 if (p is Map)
-                  Text('${p['rank']}: ${p['label']}'),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${p['rank']}. ${p['label']}',
+                      style: DrawRef.label,
+                    ),
+                  ),
               const SizedBox(height: 12),
               Text(
                 l10n.drawsRulesEntrySteps,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: DrawRef.body,
               ),
               for (final c in (data?['conditions'] as List? ?? []))
                 if (c is Map)
-                  Text(
-                    '${c['required'] == false ? l10n.drawsRulesBonusPrefix : ""}${c['label'] ?? c['kind']}',
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${c['required'] == false ? l10n.drawsRulesBonusPrefix : ""}${c['label'] ?? c['kind']}',
+                      style: DrawRef.label,
+                    ),
                   ),
             ],
           ),

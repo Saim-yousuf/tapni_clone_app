@@ -846,7 +846,7 @@
   },
   "drawsOpenUntilEnded": "Open until ended by business",
   "drawsHasEnded": "This draw has ended",
-  "drawsDaysHoursLeft": "{days} day(s) {hours} h left",
+  "drawsDaysHoursLeft": "{days, plural, =1{1 day} other{{days} days}} {hours} h left",
   "@drawsDaysHoursLeft": {
     "placeholders": {
       "days": {
@@ -870,7 +870,7 @@
   },
   "drawsCountdownOpen": "OPEN",
   "drawsCountdownEnded": "ENDED",
-  "drawsCountdownEndsInDays": "ENDS IN {days} DAY(S)",
+  "drawsCountdownEndsInDays": "{days, plural, =1{ENDS IN 1 DAY} other{ENDS IN {days} DAYS}}",
   "@drawsCountdownEndsInDays": {
     "placeholders": {
       "days": {
@@ -963,13 +963,10 @@
     }
   },
   "drawsShareMyWin": "Share my win",
-  "drawsShareWinMessage": "I won {title}! Claim code {code}",
+  "drawsShareWinMessage": "I won {title} on BarQody!",
   "@drawsShareWinMessage": {
     "placeholders": {
       "title": {
-        "type": "String"
-      },
-      "code": {
         "type": "String"
       }
     }
@@ -1166,7 +1163,7 @@
       }
     }
   },
-  "drawsHubEnded": "ended",
+  "drawsHubEnded": "Ended",
   "adminConsoleTitle": "Admin console",
   "adminConsoleSubtitle": "Review reported draws",
   "adminLoginTitle": "Admin sign in",

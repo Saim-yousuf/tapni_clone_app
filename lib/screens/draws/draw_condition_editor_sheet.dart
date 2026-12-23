@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/models/draw_models.dart';
@@ -80,7 +81,7 @@ Future<DrawCondition?> showDrawConditionEditorSheet(
               children: [
                 DropdownButtonFormField<String>(
                   value: kind,
-                  decoration: InputDecoration(labelText: l10n.drawsConditionStepType),
+                  decoration: drawWizardInputDecoration(l10n.drawsConditionStepType),
                   items: [
                     for (final k in _conditionKinds)
                       DropdownMenuItem(
@@ -90,26 +91,34 @@ Future<DrawCondition?> showDrawConditionEditorSheet(
                   ],
                   onChanged: (v) => setLocal(() => kind = v ?? kind),
                 ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: label,
-                  decoration: InputDecoration(labelText: l10n.drawsConditionLabel),
+                  decoration: drawWizardInputDecoration(l10n.drawsConditionLabel),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: detail,
-                    decoration: const InputDecoration(
-                      labelText: 'Link or short note (optional)',
-                    ),
+                  decoration: drawWizardInputDecoration(
+                    'Link or short note (optional)',
+                  ),
                 ),
-                if (kind == 'secret_code')
+                if (kind == 'secret_code') ...[
+                  const SizedBox(height: 12),
                   TextField(
                     controller: code,
-                    decoration:
-                        InputDecoration(labelText: l10n.drawsConditionSecretCode),
+                    decoration: drawWizardInputDecoration(
+                      l10n.drawsConditionSecretCode,
+                    ),
                   ),
+                ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.drawsConditionRequiredToEnter),
+                  title: Text(
+                    l10n.drawsConditionRequiredToEnter,
+                    style: DrawRef.body,
+                  ),
+                  activeTrackColor: Colors.black,
                   value: required,
                   onChanged: (v) => setLocal(() => required = v),
                 ),
@@ -117,22 +126,24 @@ Future<DrawCondition?> showDrawConditionEditorSheet(
                   TextFormField(
                     initialValue: '$bonus',
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Extra entries each time (e.g. 1)',
+                    decoration: drawWizardInputDecoration(
+                      'Extra entries each time (e.g. 1)',
                     ),
                     onChanged: (v) => bonus = int.tryParse(v) ?? bonus,
                   ),
+                  const SizedBox(height: 12),
                   TextFormField(
                     initialValue: '$maxBonus',
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Max extra entries from this step',
+                    decoration: drawWizardInputDecoration(
+                      'Max extra entries from this step',
                     ),
                     onChanged: (v) => maxBonus = int.tryParse(v) ?? maxBonus,
                   ),
                 ],
                 const SizedBox(height: 12),
-                FilledButton(
+                DrawRefPrimaryButton(
+                  label: l10n.drawsConditionSaveStep,
                   onPressed: () {
                     if (!required && bonus < 1) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
@@ -164,7 +175,6 @@ Future<DrawCondition?> showDrawConditionEditorSheet(
                       ),
                     );
                   },
-                  child: Text(l10n.drawsConditionSaveStep),
                 ),
               ],
             );

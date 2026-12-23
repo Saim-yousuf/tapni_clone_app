@@ -84,41 +84,23 @@ class _UserDrawQuizScreenState extends State<UserDrawQuizScreen> {
               style: DrawRef.h1,
             ),
             const SizedBox(height: 8),
-            Text(l10n.drawsQuizPickOne, style: DrawRef.caption),
+            Text(
+              options.isNotEmpty ? l10n.drawsQuizPickOne : 'Type your answer',
+              style: DrawRef.caption,
+            ),
             const SizedBox(height: 20),
             if (options.isNotEmpty)
               for (final o in options)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color:
-                        _selectedId == o.id ? Colors.black : DrawRef.fieldBg,
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => setState(() => _selectedId = o.id),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          o.label,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: _selectedId == o.id
-                                ? Colors.white
-                                : Colors.black,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                DrawOptionTile(
+                  label: o.label,
+                  selected: _selectedId == o.id,
+                  onTap: () => setState(() => _selectedId = o.id),
                 )
             else
               TextField(
                 controller: _freeText,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: l10n.drawsQuizPickOne,
-                ),
+                decoration: drawWizardInputDecoration('Your answer'),
               ),
             const SizedBox(height: 24),
             DrawRefPrimaryButton(

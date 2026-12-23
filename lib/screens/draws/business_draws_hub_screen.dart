@@ -138,37 +138,15 @@ class _BusinessDrawsHubScreenState extends State<BusinessDrawsHubScreen> {
                 : _error != null
                     ? Center(child: Text(_error!))
                     : _draws.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.emoji_events_outlined,
-                                    size: 48,
-                                    color: DrawRef.muted,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    l10n.drawsNoDrawsYet,
-                                    textAlign: TextAlign.center,
-                                    style: DrawRef.h2,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Create a giveaway, share the link, and grow your audience.',
-                                    textAlign: TextAlign.center,
-                                    style: DrawRef.caption,
-                                  ),
-                                ],
-                              ),
-                            ),
+                        ? DrawEmptyState(
+                            title: l10n.drawsNoDrawsYet,
+                            subtitle:
+                                'Create a giveaway, share the link, and grow your audience.',
                           )
                         : RefreshIndicator(
                             onRefresh: _load,
                             child: ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                               itemCount: _draws.length,
                               separatorBuilder: (_, __) =>
                                   const SizedBox(height: 10),
@@ -210,7 +188,7 @@ class _BusinessDrawsHubScreenState extends State<BusinessDrawsHubScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: DrawRef.footerPadding,
           child: DrawRefPrimaryButton(
             label: l10n.drawsNewDraw,
             onPressed: _create,

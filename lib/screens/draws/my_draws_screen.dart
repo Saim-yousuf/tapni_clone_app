@@ -69,23 +69,25 @@ class _MyDrawsScreenState extends State<MyDrawsScreen>
                 setState(() {});
               },
             ),
+            const SizedBox(height: 4),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : list.isEmpty
-                      ? Center(child: Text(l10n.drawsNoDrawsYet))
+                      ? DrawEmptyState(title: l10n.drawsNoDrawsYet)
                       : RefreshIndicator(
                           onRefresh: _load,
                           child: ListView.separated(
-                            padding: const EdgeInsets.all(16),
+                            padding: DrawRef.listPadding,
                             itemCount: list.length,
                             separatorBuilder: (_, __) =>
-                                const Divider(height: 1),
+                                const SizedBox(height: 10),
                             itemBuilder: (context, i) {
                               final row = list[i];
                               return DrawHubListTile(
                                 title: row.title,
                                 subtitle: row.listSubtitle(l10n),
+                                coverImage: row.coverImage,
                                 onTap: () {
                                   Navigator.of(context).push(
                                     AppPageRoute(

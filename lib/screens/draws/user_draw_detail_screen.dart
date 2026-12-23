@@ -168,7 +168,7 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
           builder: (ctx) {
             final ctrl = TextEditingController();
             final dlgL10n = ctx.l10n;
-            return AlertDialog(
+            return DrawAlertDialog(
               title: Text(dlgL10n.drawsEnterCode),
               content: TextField(controller: ctrl),
               actions: [
@@ -205,7 +205,7 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
           builder: (ctx) {
             final ctrl = TextEditingController();
             final dlgL10n = ctx.l10n;
-            return AlertDialog(
+            return DrawAlertDialog(
               title: Text(dlgL10n.drawsOrderIdTitle),
               content: TextField(
                 controller: ctrl,
@@ -232,20 +232,6 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
       default:
         await _completeCondition(c);
     }
-  }
-
-  Future<void> _uploadPhoto() async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    final b64 = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-    final res = await _repo.completeCondition(
-      widget.drawId,
-      conditionId: '__photo__',
-      payload: {'photoUrl': b64},
-    );
-    if (!mounted) return;
-    if (res.success) await _load();
   }
 
   bool get _drawClosed {
@@ -385,16 +371,34 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                             if (!_drawClosed &&
                                 (draw.coverImage == null ||
                                     draw.coverImage!.isEmpty))
-                              DrawCountdownHero(endsAt: draw.endsAt, l10n: l10n),
-                            const SizedBox(height: 8),
-                            Text(draw.title, style: DrawRef.h1),
-                            Text(
-                              l10n.drawsCardSubtitle(
-                                draw.businessName ?? '',
-                                draw.joinedCount,
-                                l10n.drawsFreeEntry,
+                              DrawCountdownHero(
+                                endsAt: draw.endsAt,
+                                l10n: l10n,
+                                colorSeed: draw.id,
                               ),
-                              style: DrawRef.caption,
+                            const SizedBox(height: 16),
+                            Text(draw.title, style: DrawRef.h1),
+                            const SizedBox(height: 4),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                DrawAvatar(
+                                  name: draw.businessName ?? '',
+                                  photoUrl: draw.businessPhoto,
+                                  radius: 14,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.drawsCardSubtitle(
+                                      draw.businessName ?? '',
+                                      draw.joinedCount,
+                                      l10n.drawsFreeEntry,
+                                    ),
+                                    style: DrawRef.caption,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 16),
                             for (final p in draw.prizes)
@@ -403,14 +407,35 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                 margin: const EdgeInsets.only(bottom: 8),
                                 padding: const EdgeInsets.all(14),
                                 decoration: DrawRef.cardDecoration(),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
                                   children: [
-                                    Text(
-                                      l10n.prizeLabel(p.rank),
-                                      style: DrawRef.caption,
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: const BoxDecoration(
+                                        color: DrawRef.fieldBg,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.emoji_events_outlined,
+                                        size: 20,
+                                      ),
                                     ),
-                                    Text(p.label, style: DrawRef.label),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            l10n.prizeLabel(p.rank),
+                                            style: DrawRef.caption,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(p.label, style: DrawRef.body),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -440,7 +465,19 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                 _photos.isNotEmpty)
                               _photoGrid(),
                             const SizedBox(height: 20),
-                            if (joined) ...[
+                            if (joined && _drawClosed) ...[
+                              if (_myWin == null) ...[
+                                DrawInfoBox(
+                                  icon: Icons.event_busy_outlined,
+                                  text: l10n.drawsHasEnded,
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                              DrawRefOutlineButton(
+                                label: 'View my entry',
+                                onPressed: () => _openJoinedScreen(),
+                              ),
+                            ] else if (joined) ...[
                               DrawRefPrimaryButton(
                                 label: l10n.drawsYoureIn,
                                 onPressed: () => _openJoinedScreen(),
@@ -449,18 +486,13 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                 const SizedBox(height: 16),
                                 Container(
                                   padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(color: Colors.black12),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
+                                  decoration: DrawRef.cardDecoration(),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         l10n.drawsInviteFriendsBonus,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                        style: DrawRef.body,
                                       ),
                                       const SizedBox(height: 8),
                                       for (final c in draw.conditions.where(
@@ -483,40 +515,25 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
                                   padding: const EdgeInsets.only(top: 12),
                                   child: Text(
                                     l10n.drawsOptionalBonusHint,
-                                    style: TextStyle(
-                                      color: DrawRef.muted,
-                                      fontSize: 13,
-                                    ),
+                                    textAlign: TextAlign.center,
+                                    style: DrawRef.caption,
                                   ),
                                 ),
                             ] else if (_drawClosed) ...[
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(16),
-                                decoration: DrawRef.cardDecoration(),
-                                child: Text(
-                                  l10n.drawsHasEnded,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                              DrawInfoBox(
+                                icon: Icons.event_busy_outlined,
+                                text: l10n.drawsHasEnded,
                               ),
                             ] else if (isCreator) ...[
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(16),
-                                decoration: DrawRef.cardDecoration(),
-                                child: Text(
-                                  'This is your draw. Manage it from Business → Draws.',
-                                  textAlign: TextAlign.center,
-                                  style: DrawRef.label,
-                                ),
+                              const DrawInfoBox(
+                                icon: Icons.storefront_outlined,
+                                text:
+                                    'This is your draw. Manage it from Business → Draws.',
                               ),
                             ] else ...[
                               DrawRefPrimaryButton(
                                 label: draw.type == 'photo_contest'
-                                    ? 'Complete steps to join'
+                                    ? 'Upload photo to join'
                                     : l10n.drawsJoinDraw,
                                 onPressed: () async {
                                   await Navigator.of(context).push(
@@ -633,61 +650,55 @@ class _UserDrawDetailScreenState extends State<UserDrawDetailScreen> {
   }
 
   Widget _winBanner(AppLocalizations l10n, DrawWinner win) {
+    final claimed = win.claimStatus == 'claimed';
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFFE8F5E9),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(DrawRef.radius),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            l10n.drawsCongratulations,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.emoji_events_rounded,
+              color: Color(0xFFB7791F),
+              size: 26,
+            ),
           ),
-          Text(l10n.drawsYouWonPrize(_ordinalRank(win.rank))),
-          if (win.claimDeadline != null)
-            Text(
-              l10n.drawsClaimBefore(_formatDate(l10n, win.claimDeadline)),
-              style: TextStyle(color: DrawRef.muted),
-            ),
-          if (win.claimCode.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              l10n.drawsShowCodeAt(
-                _draw?.businessName ?? l10n.drawsTheBusiness,
-              ),
-              style: TextStyle(color: DrawRef.muted),
-            ),
-            Text(
-              win.claimCode,
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 2,
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    Share.share(
-                      l10n.drawsShareWinMessage(
-                        _draw?.title ?? l10n.drawsTypeFallback,
-                        win.claimCode,
-                      ),
-                    );
-                  },
-                  child: Text(l10n.drawsShareMyWin),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.drawsYouWonPrize(_ordinalRank(win.rank)),
+                  style: DrawRef.label,
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  claimed
+                      ? l10n.drawsPrizeClaimedSuccess
+                      : win.claimDeadline != null
+                          ? l10n.drawsClaimBefore(
+                              _formatDate(l10n, win.claimDeadline),
+                            )
+                          : l10n.drawsShowCodeAt(
+                              _draw?.businessName ?? l10n.drawsTheBusiness,
+                            ),
+                  style: DrawRef.caption,
+                ),
+              ],
+            ),
           ),
+          const Icon(Icons.chevron_right_rounded, color: DrawRef.muted),
         ],
       ),
     );

@@ -32,6 +32,7 @@ class DrawNearYouCard extends StatelessWidget {
       joinLabel: l10n.drawsJoinFree,
       onTap: onTap,
       fullWidth: fullWidth,
+      colorSeed: draw.id,
     );
   }
 }

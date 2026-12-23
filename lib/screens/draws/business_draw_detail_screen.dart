@@ -61,7 +61,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
     }
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => DrawAlertDialog(
         title: const Text('Delete this draw?'),
         content: const Text('This cannot be undone.'),
         actions: [
@@ -106,7 +106,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
     }
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => DrawAlertDialog(
         title: Text(l10n.drawsPickWinners),
         content: Text(
           'Pick winners from ${draw.joinedCount} '
@@ -151,7 +151,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
         builder: (ctx) {
           final picked = <String>{};
           return StatefulBuilder(
-            builder: (context, setSt) => AlertDialog(
+            builder: (context, setSt) => DrawAlertDialog(
               title: Text(l10n.drawsPickWinningPhotos),
               content: SizedBox(
                 width: 320,
@@ -227,7 +227,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
           final home = TextEditingController();
           final away = TextEditingController();
           return StatefulBuilder(
-            builder: (context, setSt) => AlertDialog(
+            builder: (context, setSt) => DrawAlertDialog(
               title: Text(l10n.drawsWinningTeam),
               content: SingleChildScrollView(
                 child: Column(
@@ -366,57 +366,71 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
                   children: [
                     Expanded(
                       child: ListView(
-                        padding: const EdgeInsets.all(16),
+                        padding: DrawRef.listPadding,
                         children: [
                           if (draw.winners.isEmpty) ...[
                             Text(draw.title, style: DrawRef.h1),
-                            Text(drawTypeLabel(draw.type, l10n),
-                                style: DrawRef.caption),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                _chip(drawTypeLabel(draw.type, l10n)),
+                                if (draw.status == 'ended' || draw.isEnded) ...[
+                                  const SizedBox(width: 6),
+                                  _chip(l10n.drawsHubEnded, dark: true),
+                                ],
+                              ],
+                            ),
                             const SizedBox(height: 16),
                           ],
+                          if (draw.coverImage != null &&
+                              draw.coverImage!.isNotEmpty) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: Image.network(
+                                  draw.coverImage!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      const ColoredBox(color: DrawRef.fieldBg),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
                           DrawStatGrid(stats: _ownerStats(draw, l10n)),
-                          if (draw.winners.isEmpty &&
-                              (draw.prizes.isNotEmpty ||
-                                  draw.startsAt != null ||
-                                  draw.endsAt != null)) ...[
-                            const SizedBox(height: 20),
-                            if (draw.prizes.isNotEmpty) ...[
-                              Text(l10n.drawsRulesPrizes, style: DrawRef.h2),
-                              const SizedBox(height: 8),
-                              for (final p in draw.prizes)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Text(
+                          if (draw.winners.isEmpty) ...[
+                            if (draw.prizes.isNotEmpty)
+                              _section(l10n.drawsRulesPrizes, [
+                                for (final p in draw.prizes)
+                                  _line(
+                                    Icons.emoji_events_outlined,
                                     '${p.rank}. ${p.label}',
-                                    style: DrawRef.label,
                                   ),
-                                ),
-                            ],
-                            if (draw.startsAt != null || draw.endsAt != null) ...[
-                              const SizedBox(height: 12),
-                              Text(l10n.drawsCreateStepPrizeDates, style: DrawRef.h2),
-                              const SizedBox(height: 6),
-                              if (draw.startsAt != null)
-                                Text(
-                                  'Starts ${drawRefShortDate(draw.startsAt!.toLocal())}',
-                                  style: DrawRef.caption,
-                                ),
-                              if (draw.endsAt != null)
-                                Text(
-                                  'Ends ${drawRefShortDate(draw.endsAt!.toLocal(), withTime: true)}',
-                                  style: DrawRef.caption,
-                                ),
-                            ],
-                            if (draw.conditions.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Text(l10n.drawsRulesEntrySteps, style: DrawRef.h2),
-                              const SizedBox(height: 6),
-                              for (final c in draw.conditions)
-                                Text(
-                                  '${c.required ? "•" : "+"} ${c.label}',
-                                  style: DrawRef.caption,
-                                ),
-                            ],
+                              ]),
+                            if (draw.startsAt != null || draw.endsAt != null)
+                              _section('Dates', [
+                                if (draw.startsAt != null)
+                                  _line(
+                                    Icons.play_circle_outline_rounded,
+                                    'Starts ${drawRefShortDate(draw.startsAt!.toLocal())}',
+                                  ),
+                                if (draw.endsAt != null)
+                                  _line(
+                                    Icons.event_outlined,
+                                    'Ends ${drawRefShortDate(draw.endsAt!.toLocal(), withTime: true)}',
+                                  ),
+                              ]),
+                            if (draw.conditions.isNotEmpty)
+                              _section(l10n.drawsRulesEntrySteps, [
+                                for (final c in draw.conditions)
+                                  _line(
+                                    c.required
+                                        ? Icons.check_circle_outline_rounded
+                                        : Icons.add_circle_outline_rounded,
+                                    c.label,
+                                  ),
+                              ]),
                           ],
                           if (_recent.isNotEmpty && draw.winners.isEmpty) ...[
                             const SizedBox(height: 20),
@@ -445,7 +459,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
                     ),
                     if (draw.winners.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        padding: DrawRef.footerPadding,
                         child: Column(
                           children: [
                             DrawRefPrimaryButton(
@@ -460,7 +474,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
                                   : () async {
                                       final ok = await showDialog<bool>(
                                         context: context,
-                                        builder: (ctx) => AlertDialog(
+                                        builder: (ctx) => DrawAlertDialog(
                                           title: Text(l10n.drawsEndEarly),
                                           content:
                                               Text(l10n.drawsEndEarlyConfirm),
@@ -483,17 +497,21 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
                                       if (mounted && res.success) _load();
                                     },
                             ),
-                            const SizedBox(height: 10),
-                            DrawRefOutlineButton(
-                              label: 'Delete draw',
+                            const SizedBox(height: 4),
+                            TextButton(
                               onPressed: _deleteDraw,
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.red.shade700,
+                                textStyle: DrawRef.button(size: 14),
+                              ),
+                              child: const Text('Delete draw'),
                             ),
                           ],
                         ),
                       )
                     else
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        padding: DrawRef.footerPadding,
                         child: Column(
                           children: [
                             DrawRefPrimaryButton(
@@ -524,20 +542,62 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
     );
   }
 
+  Widget _chip(String text, {bool dark = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: dark ? Colors.black : DrawRef.fieldBg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: DrawRef.caption.copyWith(
+          fontWeight: FontWeight.w700,
+          color: dark ? Colors.white : Colors.black87,
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String title, List<Widget> lines) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: DrawRef.h2),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: DrawRef.cardDecoration(),
+            child: Column(children: lines),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _line(IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: DrawRef.muted),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: DrawRef.label)),
+        ],
+      ),
+    );
+  }
+
   Widget _entryRow(DrawRecentEntry e, String ago) {
     final name = e.userName;
-    final initial = name.isNotEmpty
-        ? name.substring(0, 1).toUpperCase()
-        : '?';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: DrawRef.fieldBg,
-            child: Text(initial, style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
+          DrawAvatar(name: name, photoUrl: e.userPhoto, radius: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -545,7 +605,7 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
               children: [
                 Text(e.userName, style: DrawRef.label),
                 Text(
-                  '#${e.entryNumber.toString().padLeft(4, '0')} · ${e.ticketCount} entries',
+                  '#${e.entryNumber.toString().padLeft(4, '0')} · ${e.ticketCount} ${e.ticketCount == 1 ? 'entry' : 'entries'}',
                   style: DrawRef.caption,
                 ),
               ],
@@ -567,6 +627,13 @@ class _BusinessDrawDetailScreenState extends State<BusinessDrawDetailScreen> {
       ),
       child: Row(
         children: [
+          DrawAvatar(
+            name: w.userName ?? '',
+            photoUrl: w.userPhoto,
+            radius: 18,
+            background: Colors.white,
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               (w.userName ?? '').isNotEmpty ? w.userName! : 'Winner',

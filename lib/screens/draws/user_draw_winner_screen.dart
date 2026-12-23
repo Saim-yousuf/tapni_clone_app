@@ -72,7 +72,7 @@ class _UserDrawWinnerScreenState extends State<UserDrawWinnerScreen> {
     return Scaffold(
       backgroundColor: DrawRef.page,
       appBar: DrawRefAppBar(
-        title: l10n.drawsCongratulations,
+        title: '',
         onBack: () => Navigator.maybePop(context),
       ),
       body: SafeArea(

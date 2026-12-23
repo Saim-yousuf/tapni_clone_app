@@ -47,10 +47,28 @@ class DrawWinnerClaimBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (showFullScreenActions) ...[
+          Center(
+            child: Container(
+              width: 80,
+              height: 80,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFF4D6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.emoji_events_rounded,
+                size: 42,
+                color: Color(0xFFB7791F),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         Text(
           l10n.drawsCongratulations,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
@@ -76,7 +94,7 @@ class DrawWinnerClaimBody extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: const Color(0xFFE8F5E9),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(DrawRef.radius),
             ),
             child: Row(
               children: [
@@ -123,7 +141,7 @@ class DrawWinnerClaimBody extends StatelessWidget {
           DrawRefOutlineButton(
             label: l10n.drawsShareMyWin,
             onPressed: () => Share.share(
-              l10n.drawsShareWinMessage(drawTitle, win.claimCode),
+              l10n.drawsShareWinMessage(drawTitle),
             ),
           ),
         ],
@@ -136,14 +154,15 @@ class DrawWinnerClaimBody extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.black26),
-        borderRadius: BorderRadius.circular(12),
+        color: DrawRef.fieldBg,
+        border: Border.all(color: DrawRef.fieldBorder),
+        borderRadius: BorderRadius.circular(DrawRef.radius),
       ),
       child: Text(
         code,
         textAlign: TextAlign.center,
         style: const TextStyle(
-          fontSize: 32,
+          fontSize: 28,
           fontWeight: FontWeight.w900,
           letterSpacing: 2,
         ),

@@ -86,16 +86,11 @@ class _BusinessPublicDrawsScreenState extends State<BusinessPublicDrawsScreen> {
                   ),
                 )
               : _draws.isEmpty
-                  ? Center(
-                      child: Text(
-                        l10n.drawsNoActiveDraws,
-                        style: DrawRef.caption,
-                      ),
-                    )
+                  ? DrawEmptyState(title: l10n.drawsNoActiveDraws)
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: DrawRef.listPadding,
                         itemCount: _draws.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (context, i) {

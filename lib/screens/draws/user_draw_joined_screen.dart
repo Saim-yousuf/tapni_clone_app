@@ -6,6 +6,7 @@ import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/screens/draws/my_draws_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
+import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
 /// PDF: "You're in!" after successful join.
@@ -101,11 +102,13 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.arrow_back_rounded),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(DrawRef.padH, 8, DrawRef.padH, 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: CircleBackButton(
+                  onTap: () => Navigator.maybePop(context),
+                ),
               ),
             ),
             Expanded(
@@ -145,7 +148,7 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
                           Text(
                             l10n.drawsYoureIn,
                             style: const TextStyle(
-                              fontSize: 28,
+                              fontSize: 26,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -205,7 +208,7 @@ class _UserDrawJoinedScreenState extends State<UserDrawJoinedScreen> {
                           ),
                           const SizedBox(height: 28),
                           Text(
-                            l10n.drawsInviteFriendsBonus,
+                            'Share this draw with your friends',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontWeight: FontWeight.w600,

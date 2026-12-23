@@ -166,7 +166,7 @@ class DrawPublishPreviewCard extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     fairnessNote!,
-                    style: const TextStyle(fontSize: 13, color: Colors.black54),
+                    style: DrawRef.caption,
                   ),
                 ],
                 if (lockNote != null) ...[
@@ -264,8 +264,11 @@ class DrawHubListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      color: DrawRef.page,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DrawRef.radius),
+        side: const BorderSide(color: DrawRef.fieldBorder),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -296,16 +299,13 @@ class DrawHubListTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                        fontSize: 15,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.black54,
-                      ),
+                      style: DrawRef.caption,
                     ),
                   ],
                 ),
@@ -336,19 +336,24 @@ class DrawStatGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final columns = stats.length == 3 ? 3 : 2;
     return Column(
       children: [
-        for (var i = 0; i < stats.length; i += 2)
+        for (var i = 0; i < stats.length; i += columns)
           Padding(
-            padding: EdgeInsets.only(bottom: i + 2 < stats.length ? 8 : 0),
-            child: Row(
-              children: [
-                Expanded(child: _cell(stats[i])),
-                if (i + 1 < stats.length) ...[
-                  const SizedBox(width: 8),
-                  Expanded(child: _cell(stats[i + 1])),
+            padding: EdgeInsets.only(
+              bottom: i + columns < stats.length ? 8 : 0,
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var j = i; j < i + columns && j < stats.length; j++) ...[
+                    if (j > i) const SizedBox(width: 8),
+                    Expanded(child: _cell(stats[j])),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
       ],
@@ -358,11 +363,7 @@ class DrawStatGrid extends StatelessWidget {
   Widget _cell(({String value, String label}) s) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8E8EA)),
-      ),
+      decoration: DrawRef.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

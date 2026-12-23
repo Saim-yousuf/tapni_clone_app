@@ -1,3 +1,4 @@
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:tapni_app/l10n/app_localizations.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
@@ -8,26 +9,22 @@ class DrawCountdownHero extends StatelessWidget {
     super.key,
     required this.endsAt,
     required this.l10n,
+    this.colorSeed = '',
   });
 
   final DateTime? endsAt;
   final AppLocalizations l10n;
+  final String colorSeed;
 
   @override
   Widget build(BuildContext context) {
     final ends = endsAt;
     if (ends == null) {
-      return Text(
-        l10n.drawsOpenUntilEnded,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      );
+      return _box(Icons.all_inclusive_rounded, l10n.drawsOpenUntilEnded);
     }
     final diff = ends.difference(DateTime.now());
     if (diff.isNegative) {
-      return Text(
-        l10n.drawsHasEnded,
-        style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black54),
-      );
+      return _box(Icons.event_busy_outlined, l10n.drawsHasEnded);
     }
     final days = diff.inDays;
     final hours = diff.inHours % 24;
@@ -35,16 +32,56 @@ class DrawCountdownHero extends StatelessWidget {
     final label = days >= 1
         ? l10n.drawsDaysHoursLeft(days, hours)
         : l10n.drawsHoursMinutesLeft(diff.inHours, mins);
+    return _box(Icons.schedule_rounded, label);
+  }
+
+  Widget _box(IconData icon, String label) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F5),
-        borderRadius: BorderRadius.circular(10),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: DrawCardColors.of(colorSeed),
+        ),
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.card_giftcard_rounded,
+              size: 28,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: Colors.white70),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

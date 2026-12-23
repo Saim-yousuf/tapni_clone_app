@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/l10n/draw_localizations_ext.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
@@ -61,10 +62,7 @@ Future<bool?> showDrawReportSheet(BuildContext context, String drawId) {
               children: [
                 Text(
                   l10n.drawsReportTitle,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: DrawRef.sheetTitle,
                 ),
                 const SizedBox(height: 12),
                 ...reasons.map(
@@ -72,27 +70,23 @@ Future<bool?> showDrawReportSheet(BuildContext context, String drawId) {
                     value: r.$1,
                     groupValue: selected,
                     onChanged: (v) => setSt(() => selected = v),
-                    title: Text(r.$2),
+                    title: Text(r.$2, style: DrawRef.body),
+                    activeColor: Colors.black,
                     contentPadding: EdgeInsets.zero,
+                    dense: true,
                   ),
                 ),
                 if (selected == 'other')
                   TextField(
                     controller: otherCtrl,
-                    decoration: InputDecoration(
-                      labelText: l10n.drawsReportOther,
-                    ),
+                    decoration:
+                        drawWizardInputDecoration(l10n.drawsReportOther),
                     maxLines: 2,
                   ),
                 const SizedBox(height: 12),
-                FilledButton(
+                DrawRefPrimaryButton(
+                  label: l10n.drawsSubmit,
                   onPressed: selected == null ? null : submit,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    backgroundColor: Colors.black,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text(l10n.drawsSubmit),
                 ),
               ],
             ),

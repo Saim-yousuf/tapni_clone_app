@@ -44,7 +44,7 @@ class _BusinessDrawWinnersScreenState extends State<BusinessDrawWinnersScreen> {
     final codeCtrl = TextEditingController();
   final code = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => DrawAlertDialog(
         title: const Text('Mark prize given'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -183,8 +183,6 @@ class _BusinessDrawWinnersScreenState extends State<BusinessDrawWinnersScreen> {
 
   Widget _winnerRow(DrawWinner w) {
     final name = w.userName ?? '';
-    final initial =
-        name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '#';
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -194,10 +192,10 @@ class _BusinessDrawWinnersScreenState extends State<BusinessDrawWinnersScreen> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: Colors.white,
-            child: Text(initial, style: const TextStyle(fontWeight: FontWeight.w700)),
+          DrawAvatar(
+            name: name,
+            photoUrl: w.userPhoto,
+            background: Colors.white,
           ),
           const SizedBox(width: 12),
           Expanded(

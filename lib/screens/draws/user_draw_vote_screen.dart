@@ -94,33 +94,42 @@ class _UserDrawVoteScreenState extends State<UserDrawVoteScreen> {
                       final label = o['label']?.toString() ?? '';
                       final votes = (o['votes'] as num?)?.toInt() ?? 0;
                       final pct = total > 0 ? votes / total : 0.0;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
+                        decoration: DrawRef.cardDecoration(),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(label, style: DrawRef.label),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(label, style: DrawRef.body),
+                                ),
+                                const SizedBox(width: 10),
+                                DrawPillButton(
+                                  label: l10n.drawsVote,
+                                  onPressed: _busy ? null : () => _vote(id),
+                                ),
+                              ],
+                            ),
                             if (widget.showLiveResults) ...[
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 10),
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(6),
                                 child: LinearProgressIndicator(
                                   value: pct,
-                                  minHeight: 10,
-                                  backgroundColor: Colors.black12,
+                                  minHeight: 8,
+                                  backgroundColor: DrawRef.fieldBg,
                                   color: Colors.black,
                                 ),
                               ),
+                              const SizedBox(height: 6),
                               Text(
                                 total > 0 ? '${(pct * 100).round()}%' : '0%',
                                 style: DrawRef.caption,
                               ),
                             ],
-                            const SizedBox(height: 6),
-                            DrawRefPrimaryButton(
-                              label: l10n.drawsVote,
-                              onPressed: _busy ? null : () => _vote(id),
-                            ),
                           ],
                         ),
                       );

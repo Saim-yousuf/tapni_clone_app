@@ -1751,7 +1751,7 @@
   },
   "drawsOpenUntilEnded": "Open until ended by business",
   "drawsHasEnded": "This draw has ended",
-  "drawsDaysHoursLeft": "{days} day(s) {hours} h left",
+  "drawsDaysHoursLeft": "{days, plural, =1{1 day} other{{days} days}} {hours} h left",
   "@drawsDaysHoursLeft": {
     "placeholders": {
       "days": { "type": "int" },
@@ -1767,7 +1767,7 @@
   },
   "drawsCountdownOpen": "OPEN",
   "drawsCountdownEnded": "ENDED",
-  "drawsCountdownEndsInDays": "ENDS IN {days} DAY(S)",
+  "drawsCountdownEndsInDays": "{days, plural, =1{ENDS IN 1 DAY} other{ENDS IN {days} DAYS}}",
   "@drawsCountdownEndsInDays": {
     "placeholders": {
       "days": { "type": "int" }
@@ -1836,11 +1836,10 @@
     }
   },
   "drawsShareMyWin": "Share my win",
-  "drawsShareWinMessage": "I won {title}! Claim code {code}",
+  "drawsShareWinMessage": "I won {title} on BarQody!",
   "@drawsShareWinMessage": {
     "placeholders": {
-      "title": { "type": "String" },
-      "code": { "type": "String" }
+      "title": { "type": "String" }
     }
   },
   "drawsReportTitle": "Report this draw?",
@@ -1995,7 +1994,7 @@
       "days": { "type": "int" }
     }
   },
-  "drawsHubEnded": "ended",
+  "drawsHubEnded": "Ended",
   "drawsReportAction": "Report",
   "drawsOk": "OK",
   "drawsTheBusiness": "the business",

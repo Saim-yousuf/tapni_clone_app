@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tapni_app/utils/api_endpoint.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
 
 void main() {
@@ -13,6 +14,7 @@ void main() {
   });
 
   test('webUrl matches share pattern', () {
-    expect(DrawDeepLink.webUrl('id1'), 'https://barqody.com/draw/id1');
+    Api.baseUrl = 'https://example.test';
+    expect(DrawDeepLink.webUrl('id1'), 'https://example.test/draw/id1');
   });
 }

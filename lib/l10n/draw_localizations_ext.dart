@@ -155,7 +155,7 @@ extension DrawCatalogL10n on AppLocalizations {
   String get drawsYourEntryNumberLabel => 'Your entry number';
 
   String drawsEntriesResultOn(int entries, String date) =>
-      '$entries entries · result on $date';
+      '$entries ${entries == 1 ? 'entry' : 'entries'} · result on $date';
 
   String get drawsExploreEmpty => 'No draws near you right now';
 
@@ -193,10 +193,10 @@ extension DrawCatalogL10n on AppLocalizations {
   String get drawsWinNotificationTitle => 'You won the draw!';
 
   String drawsWinnersPickedTitle(int count) =>
-      '$count winners picked';
+      '$count ${count == 1 ? 'winner' : 'winners'} picked';
 
   String drawsWinnersPickedSubtitle(int entries) =>
-      'From $entries entries, chosen by BarQody';
+      'From $entries ${entries == 1 ? 'entry' : 'entries'}, chosen by BarQody';
 
   String _ordinal(int n) {
     if (n == 1) return '1st';

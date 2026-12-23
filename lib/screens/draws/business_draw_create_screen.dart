@@ -607,7 +607,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
         if (dirty) {
           final leave = await showDialog<bool>(
             context: context,
-            builder: (ctx) => AlertDialog(
+            builder: (ctx) => DrawAlertDialog(
               title: const Text('Discard draw?'),
               content: const Text('Your changes will be lost.'),
               actions: [
@@ -642,7 +642,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     }
 
     return PopScope(
-      canPop: _step == 0,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         back();
@@ -664,7 +664,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   l10n.drawsCreateStepChooseType,
-                  style: DrawRef.caption,
+                  style: DrawRef.h2,
                 ),
               ),
             ),
@@ -692,6 +692,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           ? l10n.drawsCreateChangePhoto
                           : 'Add cover photo',
                     ),
+                    const SizedBox(height: 20),
                     DrawFormSection(
                       title: l10n.drawsCreateBasicsSection,
                       subtitle: l10n.drawsCreateBasicsSubtitle,
@@ -715,7 +716,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                             onPickStart: () => _pickDate(start: true),
                             onPickEnd: () => _pickDate(start: false),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 16),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -736,18 +737,46 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                               ),
                             ],
                           ),
-                          if ((int.tryParse(_winners.text) ?? 1) >
-                              _previewPrizes().length)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text(
-                                'You have fewer prizes than winners. Add more prize labels or lower winner count.',
-                                style: TextStyle(color: Colors.orange.shade800),
-                              ),
+                          ListenableBuilder(
+                            listenable: Listenable.merge(
+                              [_prize1, _prize2, _prize3, _winners],
                             ),
+                            builder: (context, _) {
+                              final filled = [_prize1, _prize2, _prize3]
+                                  .where((p) => p.text.trim().isNotEmpty)
+                                  .length;
+                              final winners = int.tryParse(_winners.text) ?? 1;
+                              if (filled == 0 || winners <= filled) {
+                                return const SizedBox.shrink();
+                              }
+                              return Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFF6E5),
+                                  borderRadius:
+                                      BorderRadius.circular(DrawRef.radius),
+                                ),
+                                child: Text(
+                                  'You have fewer prizes than winners. Add more prize labels or lower winner count.',
+                                style: DrawRef.caption.copyWith(
+                                  color: Colors.orange.shade900,
+                                  height: 1.4,
+                                ),
+                                ),
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
+                    if (const {
+                      'quiz',
+                      'match_predict',
+                      'vote_poll',
+                      'name_picker',
+                      'buyer_draw',
+                    }.contains(_type))
                     DrawFormSection(
                       title: l10n.drawTypeTitle(_type),
                       subtitle: 'Details for this draw type.',
@@ -855,7 +884,16 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                       _drawField(l10n.drawsCreateCityName, _audienceCity),
                     ],
                     const SizedBox(height: 12),
-                    TextButton.icon(
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.black,
+                        side: const BorderSide(color: DrawRef.fieldBorder),
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(DrawRef.radius),
+                        ),
+                        textStyle: DrawRef.button(size: 14),
+                      ),
                       onPressed: () async {
                         final added = await showDrawConditionEditorSheet(
                           context,

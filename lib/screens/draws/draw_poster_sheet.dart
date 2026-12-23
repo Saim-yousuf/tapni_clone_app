@@ -31,11 +31,13 @@ Future<void> showDrawPosterSheet(
     builder: (ctx) {
       final sheetL10n = ctx.l10n;
       return Padding(
-        padding: const EdgeInsets.all(20),
+        padding: DrawRef.sheetPadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RepaintBoundary(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(DrawRef.radius),
+              child: RepaintBoundary(
               key: key,
               child: Container(
                 width: double.infinity,
@@ -70,12 +72,22 @@ Future<void> showDrawPosterSheet(
                   ],
                 ),
               ),
+              ),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.black,
+                      side: const BorderSide(color: Colors.black, width: 1.2),
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(DrawRef.radius),
+                      ),
+                      textStyle: DrawRef.button(size: 13),
+                    ),
                     onPressed: () async {
                       try {
                         final boundary = key.currentContext?.findRenderObject()
@@ -110,9 +122,18 @@ Future<void> showDrawPosterSheet(
                     child: Text(sheetL10n.drawsDownloadPoster),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.black,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(DrawRef.radius),
+                      ),
+                      textStyle: DrawRef.button(size: 13),
+                    ),
                     onPressed: () => Share.share(
                       sheetL10n.drawsPosterShareMessage(
                         title,

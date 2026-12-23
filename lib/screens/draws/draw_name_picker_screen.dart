@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
@@ -84,7 +85,7 @@ class _DrawNamePickerScreenState extends State<DrawNamePickerScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: DrawRef.page,
       body: SafeArea(
         child: Column(
           children: [
@@ -102,9 +103,11 @@ class _DrawNamePickerScreenState extends State<DrawNamePickerScreen> {
                         controller: _names,
                         maxLines: null,
                         expands: true,
-                        decoration: InputDecoration(
-                          hintText: l10n.drawsNamePickerPasteHint,
-                        ),
+                        textAlignVertical: TextAlignVertical.top,
+                        decoration: drawWizardInputDecoration(
+                          '',
+                          hint: l10n.drawsNamePickerPasteHint,
+                        ).copyWith(labelText: null),
                       ),
                     ),
                     if (_winner != null) ...[
@@ -113,25 +116,18 @@ class _DrawNamePickerScreenState extends State<DrawNamePickerScreen> {
                         _winner!,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 32,
+                          color: Colors.black,
+                          fontSize: 28,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
                     const SizedBox(height: 16),
-                    FilledButton(
+                    DrawRefPrimaryButton(
+                      label: _busy
+                          ? l10n.drawsNamePickerPicking
+                          : l10n.drawsNamePickerPickWinner,
                       onPressed: _busy ? null : _pick,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                      ),
-                      child: Text(
-                        _busy
-                            ? l10n.drawsNamePickerPicking
-                            : l10n.drawsNamePickerPickWinner,
-                      ),
                     ),
                   ],
                 ),
