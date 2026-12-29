@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:tapni_app/utils/theme.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
+import 'package:tapni_app/widgets/auth_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
+import 'package:tapni_app/widgets/profile_link_grid.dart';
 import 'package:tapni_app/widgets/profile_screen_shimmer.dart';
 
 /// Skeleton for [ExploreItemDetailScreen] — hero image, title, business row, CTA bar.
@@ -262,12 +264,194 @@ class CustomerProgramDetailShimmer extends StatelessWidget {
   }
 }
 
-/// Re-export for scanned business profiles opened from Explore.
+/// Skeleton for [ScannedProfileScreen] — cover photo, overlapping avatar on
+/// a rounded sheet, name/bio lines, action buttons, link grid. Keeps a real,
+/// working back button on top of the cover, like the loaded screen does.
 class ScannedProfileShimmer extends StatelessWidget {
   const ScannedProfileShimmer({super.key});
 
+  static const _coverHeight = 220.0;
+  static const _sheetOverlap = 28.0;
+  static const _avatarSize = 96.0;
+
   @override
   Widget build(BuildContext context) {
-    return const ProfileScreenShimmer();
+    final topInset = MediaQuery.paddingOf(context).top;
+    const sheetTop = _coverHeight - _sheetOverlap;
+    const avatarTop = sheetTop - _avatarSize / 2 + 6;
+
+    // The moving shimmer gradient is masked onto whatever the child paints,
+    // so AppShimmer must wrap only the small bone shapes (boxes with
+    // transparent gaps between them) — never a solid background, or the
+    // whole background paints as one flat shimmer block with no visible
+    // shapes. The white sheet card below sits outside any AppShimmer.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          top: sheetTop,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(BarqodyChrome.sheetRadius),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: _coverHeight,
+          child: AppShimmer(
+            child: const ShimmerBox(
+              width: double.infinity,
+              height: _coverHeight,
+              borderRadius: 0,
+            ),
+          ),
+        ),
+        Positioned(
+          top: sheetTop,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: AppShimmer(
+            child: SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  15,
+                  0,
+                  40,
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD1D1D6),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    const SizedBox(height: _avatarSize / 2 + 2),
+                    const ShimmerBox(width: 160, height: 20, borderRadius: 8),
+                    const SizedBox(height: 10),
+                    const ShimmerBox(width: 100, height: 14, borderRadius: 6),
+                    const SizedBox(height: 10),
+                    const ShimmerBox(width: 220, height: 12, borderRadius: 6),
+                    const SizedBox(height: 6),
+                    const ShimmerBox(width: 160, height: 12, borderRadius: 6),
+                    const SizedBox(height: 28),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: ProfileLinkGrid.horizontalPad,
+                      ),
+                      child: const Row(
+                        children: [
+                          Expanded(
+                            child: ShimmerBox(
+                              width: double.infinity,
+                              height: 48,
+                              borderRadius: 24,
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: ShimmerBox(
+                              width: double.infinity,
+                              height: 48,
+                              borderRadius: 24,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: ProfileLinkGrid.horizontalPad,
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const spacing = ProfileLinkGrid.spacing;
+                          final cellWidth =
+                              ProfileLinkGrid.cellWidth(constraints.maxWidth);
+                          final iconSize = cellWidth;
+                          final radius =
+                              ProfileLinkGrid.cornerRadius(iconSize);
+
+                          return Wrap(
+                            spacing: spacing,
+                            runSpacing: ProfileLinkGrid.runSpacing,
+                            alignment: WrapAlignment.center,
+                            children: List.generate(6, (_) {
+                              return SizedBox(
+                                width: cellWidth,
+                                child: Column(
+                                  children: [
+                                    ShimmerBox(
+                                      width: iconSize,
+                                      height: iconSize,
+                                      borderRadius: radius,
+                                    ),
+                                    const SizedBox(
+                                      height: ProfileLinkGrid.labelGap,
+                                    ),
+                                    ShimmerBox(
+                                      width: iconSize * 0.7,
+                                      height: 12,
+                                      borderRadius: 6,
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: avatarTop,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: Container(
+              width: _avatarSize,
+              height: _avatarSize,
+              padding: const EdgeInsets.all(3),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: AppShimmer(
+                child: const ShimmerBox(
+                  width: double.infinity,
+                  height: double.infinity,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: topInset + 6,
+          left: 16,
+          child: const AuthBackButton(),
+        ),
+      ],
+    );
   }
 }

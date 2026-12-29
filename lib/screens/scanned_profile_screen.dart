@@ -20,6 +20,7 @@ import 'package:tapni_app/models/social_link.dart';
 import 'package:tapni_app/models/user_custom_card.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
 import 'package:tapni_app/repository/follow_repo.dart';
+import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/repository/reward_repo.dart';
 import 'package:tapni_app/screens/draws/business_public_draws_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/business/add_stamp_screen.dart';
@@ -82,6 +83,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
   List<RewardEnrollment> _customerProgramEnrollments = [];
   bool _followBusy = false;
   BusinessRewards _rewards = const BusinessRewards();
+  bool _hasDraws = false;
   /// Local override after a successful exchange on this screen.
   bool? _contactExchangedOverride;
   final ValueNotifier<double> _sheetExpandProgress = ValueNotifier<double>(0);
@@ -306,6 +308,9 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
           RewardRepo().getBusinessRewards(profile.id ?? '').then((rewards) {
             if (mounted) setState(() => _rewards = rewards);
           });
+          DrawRepo().fetchBusinessPublicDraws(profile.id ?? '').then((draws) {
+            if (mounted) setState(() => _hasDraws = draws.isNotEmpty);
+          });
         }
         setState(() {
           _profile = profile;
@@ -355,7 +360,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
     final showChrome =
         !_isLoading && _errorMessage == null && _profile != null;
     final systemUi = AppTheme.systemUiFor(Theme.of(context).brightness);
-    final overlayStyle = showChrome
+    final overlayStyle = (showChrome || _isLoading)
         ? systemUi.copyWith(statusBarColor: Colors.transparent)
         : systemUi;
 
@@ -364,7 +369,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         body: SafeArea(
-          top: !showChrome,
+          top: !showChrome && !_isLoading,
           child: _isLoading
               ? const ScannedProfileShimmer()
               : _errorMessage != null
@@ -1665,7 +1670,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
             );
           },
         ),
-      if (isBusiness)
+      if (isBusiness && _hasDraws)
         (
           feature: ProfileFeatureKind.draws,
           label: l10n.drawsProfileChip,

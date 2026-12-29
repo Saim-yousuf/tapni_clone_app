@@ -25,12 +25,21 @@ class ReviewsListScreen extends StatelessWidget {
           children: [
             const BarqodyTitleBar(title: 'Reviews'),
             Expanded(
-              child: SingleChildScrollView(
-                child: ProfileReviewsSection(
-                  profile: profile,
-                  isOwnProfile: isOwnProfile,
-                  catalogItems: catalogItems,
-                ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: ProfileReviewsSection(
+                        profile: profile,
+                        isOwnProfile: isOwnProfile,
+                        catalogItems: catalogItems,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
