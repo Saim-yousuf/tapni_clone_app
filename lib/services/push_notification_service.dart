@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
+import 'package:tapni_app/screens/chat/chat_thread_screen.dart';
 import 'package:tapni_app/firebase_options.dart';
 import 'package:tapni_app/models/stored_account.dart';
 import 'package:tapni_app/providers/invitation_provider.dart';
@@ -210,7 +211,12 @@ class PushNotificationService {
           AccountStorage.findAccountByEmailOrId(userId: recipient) == null) {
         return;
       }
-      await _showLocalNotification(message);
+      final active = AccountStorage.getActiveAccount()?.userId ?? '';
+      final viewing =
+          data['type']?.toString() == 'chat' &&
+          data['threadId']?.toString() == ChatThreadScreen.openThreadId &&
+          (recipient.isEmpty || recipient == active);
+      if (!viewing) await _showLocalNotification(message);
       _refreshInAppState(data);
     });
 

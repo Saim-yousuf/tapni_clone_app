@@ -26,6 +26,7 @@ import 'package:tapni_app/widgets/auth_ui.dart';
 import 'package:tapni_app/widgets/barqody_avatar_welcome.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/link_platform_icon.dart';
+import 'package:tapni_app/widgets/profile_link_grid.dart';
 import 'package:tapni_app/widgets/links_widget.dart';
 import 'package:tapni_app/widgets/connection_error_state.dart';
 import 'package:tapni_app/widgets/profile_screen_shimmer.dart';
@@ -482,7 +483,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildViewMode(ProfileProvider profileProvider, UserProfile profile) {
     final bio = profile.bio.trim();
     final bottomPad = MediaQuery.paddingOf(context).bottom;
-    const padH = 20.0;
+    const padH = ProfileLinkGrid.horizontalPad;
 
     // Cover 270 at rest; after scroll 100 stays visible.
     // Missing cover uses [ProfileCoverPlaceholder] at the same size.
@@ -1443,15 +1444,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const columns = 4;
-        // Equal 3-col tiles; corner radius matches Add Link catalog (130→24).
-        const spacing = 14.0;
-        const runSpacing = 40.0;
-        final cellWidth =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
-        // Fill cell so every app tile is identical size (no 112 cap).
+        const spacing = ProfileLinkGrid.spacing;
+        const runSpacing = ProfileLinkGrid.runSpacing;
+        final cellWidth = ProfileLinkGrid.cellWidth(constraints.maxWidth);
         final iconSize = cellWidth;
-        final radius = LinkPlatformIcon.cornerRadius(iconSize);
+        final radius = ProfileLinkGrid.cornerRadius(iconSize);
 
         if (activeLinks.isEmpty && !isEditable) {
           return ProfileEmptyState(
@@ -1461,8 +1458,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           );
         }
 
-        // Label row height under tiles (screenshot: compact label, no drag icon).
-        const labelSlotHeight = 22.0;
+        const labelSlotHeight = 15.0;
 
         return Wrap(
           spacing: spacing,
@@ -1501,7 +1497,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: ProfileLinkGrid.labelGap),
                       const SizedBox(height: labelSlotHeight),
                     ],
                   ),
@@ -1673,46 +1669,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         width: cellWidth,
         child: Column(
           children: [
-            Container(
-              width: iconSize,
-              height: iconSize,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(radius),
-              ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(radius),
-                border: Border.all(
-                  color: const Color(0xFFE5E7EB),
-                  width: 1,
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(radius),
-                child: SizedBox(
-                  width: iconSize,
-                  height: iconSize,
-                  child: LinkPlatformIcon(
-                    link: link,
-                    size: iconSize,
-                    fit: BoxFit.cover,
-                  ),
-                ),
+            ProfileLinkGrid.iconFrame(
+              iconSize: iconSize,
+              radius: radius,
+              child: LinkPlatformIcon(
+                link: link,
+                size: iconSize,
+                fit: BoxFit.cover,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: ProfileLinkGrid.labelGap),
             Text(
               link.platformName,
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.black,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                height: 1.2,
-              ),
+              style: ProfileLinkGrid.labelStyle,
             ),
           ],
         ),

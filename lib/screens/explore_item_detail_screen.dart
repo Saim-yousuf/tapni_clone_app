@@ -34,6 +34,7 @@ import 'package:tapni_app/widgets/catalog_size_chips.dart';
 import 'package:tapni_app/widgets/wa_primary_button.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:tapni_app/services/chat_share.dart';
 
 class ExploreItemDetailScreen extends StatefulWidget {
   final ExploreItem exploreItem;
@@ -451,6 +452,35 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                     ),
                   ),
                   actions: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: CircleAssetButton(
+                        asset: 'assets/images/png/bag-icon.png',
+                        child: const Icon(
+                          Icons.ios_share_rounded,
+                          size: 18,
+                          color: Colors.black,
+                        ),
+                        onTap: () async {
+                          final kind =
+                              ChatShare.catalogKindForType(widget.catalogType);
+                          final snap = ChatShare.exploreItemSnapshot(
+                            exploreItem: _explore,
+                            catalogItem: _item,
+                            businessName: _businessName,
+                            username: widget.profile.username ?? '',
+                            catalogType: widget.catalogType,
+                            currency: _currency,
+                          );
+                          await ChatShare.sendCard(
+                            context,
+                            kind: kind,
+                            refId: _item.id,
+                            snapshot: snap,
+                          );
+                        },
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(right: 12),
                       child: Consumer<ExploreCartProvider>(

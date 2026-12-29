@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tapni_app/providers/chat_provider.dart';
 import 'package:tapni_app/providers/auth_provider.dart';
 import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
@@ -22,6 +23,8 @@ import 'package:tapni_app/screens/explore_screen.dart';
 import 'package:tapni_app/screens/invitations/invitation_detail_screen.dart';
 import 'package:tapni_app/screens/invitations/invitations_home_screen.dart';
 import 'package:tapni_app/screens/leads_screen.dart';
+import 'package:tapni_app/screens/chat/chat_thread_screen.dart';
+import 'package:tapni_app/models/chat_thread_summary.dart';
 import 'package:tapni_app/screens/linked_devices/linked_devices_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/business/loyalty_hub_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/customer/customer_loyalty_home_screen.dart';
@@ -176,6 +179,23 @@ class NotificationRouter {
         push(const AnalyticsScreen(showBackButton: true));
       case 'contact_exchange':
         push(const LeadsScreen(showBackButton: true));
+      case 'chat':
+        final threadId = value('threadId');
+        if (threadId.isEmpty) return;
+        final chat = context.read<ChatProvider>();
+        await chat.fetchThreads(silent: true);
+        ChatPeerSummary? peer;
+        for (final thread in chat.threads) {
+          if (thread.id == threadId) peer = thread.peer;
+        }
+        push(
+          ChatThreadScreen(
+            threadId: threadId,
+            peer:
+                peer ??
+                ChatPeerSummary(id: value('peerId'), name: value('title')),
+          ),
+        );
       case 'subscription':
         if (ReleaseFeatures.canUseBusinessPro) push(SubscriptionScreen());
       case 'loyalty_stamp':

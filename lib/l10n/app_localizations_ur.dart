@@ -3790,6 +3790,21 @@ class AppLocalizationsUr extends AppLocalizations {
       'ابھی کوئی کوئک لنکس دستیاب نہیں۔ آپ چھوڑ کر بعد میں لنکس سے شامل کر سکتے ہیں۔';
 
   @override
+  String get chatCouldNotTranslate => 'Could not translate';
+
+  @override
+  String get voiceTranslateMicDenied =>
+      'Microphone permission is needed to translate voice notes.';
+
+  @override
+  String get voiceTranslateUnsupported =>
+      'Speech recognition isn\'t available on this device.';
+
+  @override
+  String get voiceTranslateNoSpeech =>
+      'Couldn\'t make out any speech. Try again with the volume up.';
+
+  @override
   String get quickAddCatalogError =>
       'ہم آپ کے لنکس لوڈ نہیں کر سکے۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔';
 

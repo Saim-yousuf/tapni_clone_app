@@ -9,6 +9,7 @@ import 'package:tapni_app/screens/scanned_profile_screen.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/loyalty_card_design_renderer.dart';
+import 'package:tapni_app/services/chat_share.dart';
 import 'package:tapni_app/widgets/reward_stamp_slot.dart';
 
 /// Figma `Offer` — stamp card + Enroll Me / Enrolled CTA + visit business.
@@ -134,6 +135,24 @@ class _ExploreOfferDetailScreenState extends State<ExploreOfferDetailScreen> {
                       loading: _loadingEnrollment,
                       enrolled: _isEnrolled,
                       onEnroll: _onEnrollMe,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        ChatShare.sendCard(
+                          context,
+                          kind: 'reward',
+                          refId: offer.id,
+                          snapshot: ChatShare.rewardOfferSnapshot(offer),
+                        );
+                      },
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: const Text('Send in chat'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.black,
+                        side: const BorderSide(color: Colors.black),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                     ),
                     const SizedBox(height: 28),
                     Text(

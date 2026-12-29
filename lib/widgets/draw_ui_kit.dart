@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:tapni_app/utils/app_ui.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/cached_app_image.dart';
@@ -1403,6 +1404,70 @@ class DrawPillButton extends StatelessWidget {
         textStyle: DrawRef.button(size: 13),
       ),
       child: Text(label),
+    );
+  }
+}
+
+class DrawKeepVisible extends StatefulWidget {
+  const DrawKeepVisible({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<DrawKeepVisible> createState() => _DrawKeepVisibleState();
+}
+
+class _DrawKeepVisibleState extends State<DrawKeepVisible>
+    with WidgetsBindingObserver {
+  bool _focused = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (_focused) _schedule();
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 300), _reveal);
+  }
+
+  void _reveal() {
+    if (!mounted || !_focused) return;
+    final target = context.findRenderObject();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (target == null || position == null) return;
+    position.ensureVisible(
+      target,
+      alignment: 0.2,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) {
+        _focused = focused;
+        if (focused) _schedule();
+      },
+      child: widget.child,
     );
   }
 }

@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:tapni_app/models/business_offer.dart';
 import 'package:tapni_app/repository/offer_repo.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
+import 'package:tapni_app/services/chat_share.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 
 /// Customer-facing active offers for a business (browse / pick for checkout).
 class CustomerOffersScreen extends StatefulWidget {
   final String businessId;
+  final String? businessName;
   final String? catalogType;
   final bool pickMode;
 
   const CustomerOffersScreen({
     super.key,
     required this.businessId,
+    this.businessName,
     this.catalogType,
     this.pickMode = false,
   });
@@ -177,14 +180,43 @@ class _CustomerOffersScreenState extends State<CustomerOffersScreen> {
                                               ),
                                             ],
                                             const SizedBox(height: 8),
-                                            Text(
-                                              o.hasCode
-                                                  ? 'Code: ${o.code}'
-                                                  : 'Apply at checkout',
-                                              style: WaUi.body.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 13,
-                                              ),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    o.hasCode
+                                                        ? 'Code: ${o.code}'
+                                                        : 'Apply at checkout',
+                                                    style: WaUi.body.copyWith(
+                                                      fontWeight: FontWeight.w700,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (!widget.pickMode)
+                                                  IconButton(
+                                                    onPressed: () {
+                                                      ChatShare.sendCard(
+                                                        context,
+                                                        kind: 'coupon',
+                                                        refId: o.id,
+                                                        snapshot: ChatShare
+                                                            .businessOfferSnapshot(
+                                                          o,
+                                                          businessName: widget
+                                                                  .businessName ??
+                                                              '',
+                                                        ),
+                                                      );
+                                                    },
+                                                    icon: const Icon(
+                                                      Icons.send_rounded,
+                                                      size: 20,
+                                                    ),
+                                                    color: Colors.black,
+                                                    tooltip: 'Send in chat',
+                                                  ),
+                                              ],
                                             ),
                                           ],
                                         ),

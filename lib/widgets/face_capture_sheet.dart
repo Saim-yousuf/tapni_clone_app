@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:tapni_app/utils/camera_helper.dart';
+import 'package:tapni_app/utils/photos_helper.dart';
 import 'package:tapni_app/widgets/attendance_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/sheet_scaffold.dart';
@@ -40,6 +42,11 @@ class _FaceCaptureSheetState extends State<FaceCaptureSheet> {
   Future<void> _capture() async {
     setState(() => _isCapturing = true);
     try {
+      if (kIsWeb) {
+        if (!await PhotosHelper.ensurePickFromGallery()) return;
+      } else {
+        if (!await CameraHelper.ensurePermission()) return;
+      }
       final image = await _picker.pickImage(
         source: kIsWeb ? ImageSource.gallery : ImageSource.camera,
         preferredCameraDevice: CameraDevice.front,

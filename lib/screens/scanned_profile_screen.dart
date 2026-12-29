@@ -10,6 +10,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/utils/theme.dart';
 import 'package:tapni_app/helper/launcher.dart';
 import 'package:tapni_app/widgets/link_platform_icon.dart';
+import 'package:tapni_app/widgets/profile_link_grid.dart';
+import 'package:tapni_app/widgets/profile_feature_icon.dart';
 import 'package:tapni_app/widgets/verified_name.dart';
 import 'package:tapni_app/models/catalog_item.dart';
 import 'package:tapni_app/models/profile.dart';
@@ -25,6 +27,7 @@ import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/screens/main_shell.dart';
+import 'package:tapni_app/services/chat_navigation.dart';
 import 'package:tapni_app/utils/constant.dart';
 import 'package:tapni_app/utils/preference_helper.dart';
 import 'package:tapni_app/utils/release_features.dart';
@@ -378,7 +381,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
   }
 
   /// Content inset (profile body). Title-bar back uses 16 — see chrome below.
-  static const double _padH = 20.0;
+  static const double _padH = ProfileLinkGrid.horizontalPad;
 
   Widget _buildSimpleTopBar() {
     final m = AuthScale.of(context);
@@ -1181,17 +1184,64 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                                                       ),
                                                     ],
                                                   )
-                                                : _ScannedActionPill(
-                                                    label: context
-                                                        .l10n.exchangeContact,
-                                                    filled:
-                                                        !_hasExchangedContact(
-                                                      profile,
-                                                    ),
-                                                    onTap: _hasExchangedContact(
-                                                            profile)
-                                                        ? null
-                                                        : _exchangeContact,
+                                                : Column(
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child:
+                                                                _ScannedActionPill(
+                                                              label: 'Message',
+                                                              filled: true,
+                                                              onTap: profile.id ==
+                                                                          null ||
+                                                                      profile
+                                                                          .id!
+                                                                          .isEmpty
+                                                                  ? null
+                                                                  : () =>
+                                                                      openChatWithUser(
+                                                                        context,
+                                                                        userId:
+                                                                            profile.id!,
+                                                                        name: profile
+                                                                            .businessName
+                                                                            ?.trim()
+                                                                            .isNotEmpty ==
+                                                                        true
+                                                                            ? profile
+                                                                                .businessName!
+                                                                            : profile.name,
+                                                                        username:
+                                                                            profile.username ??
+                                                                                '',
+                                                                        profilePhoto:
+                                                                            profile.profilePhotoUrl ??
+                                                                                '',
+                                                                      ),
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 12,
+                                                          ),
+                                                          Expanded(
+                                                            child:
+                                                                _ScannedActionPill(
+                                                              label: context
+                                                                  .l10n
+                                                                  .exchangeContact,
+                                                              filled: false,
+                                                              onTap:
+                                                                  _hasExchangedContact(
+                                                                        profile,
+                                                                      )
+                                                                      ? null
+                                                                      : _exchangeContact,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ],
                                                   ),
                                           );
                                         }
@@ -1493,13 +1543,11 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const columns = 4;
-        const spacing = 14.0;
-        const runSpacing = 40.0;
-        final cellWidth =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        const spacing = ProfileLinkGrid.spacing;
+        const runSpacing = ProfileLinkGrid.runSpacing;
+        final cellWidth = ProfileLinkGrid.cellWidth(constraints.maxWidth);
         final iconSize = cellWidth;
-        final radius = LinkPlatformIcon.cornerRadius(iconSize);
+        final radius = ProfileLinkGrid.cornerRadius(iconSize);
 
         return Wrap(
           spacing: spacing,
@@ -1513,46 +1561,22 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                 onTap: () => _openScannedLink(link, profile),
                 child: Column(
                   children: [
-                    Container(
-                      width: iconSize,
-                      height: iconSize,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(radius),
-                      ),
-                      foregroundDecoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(radius),
-                        border: Border.all(
-                          color: const Color(0xFFE5E7EB),
-                          width: 1,
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(radius - 1),
-                        child: SizedBox(
-                          width: iconSize,
-                          height: iconSize,
-                          child: LinkPlatformIcon(
-                            link: link,
-                            size: iconSize,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
+                    ProfileLinkGrid.iconFrame(
+                      iconSize: iconSize,
+                      radius: radius,
+                      child: LinkPlatformIcon(
+                        link: link,
+                        size: iconSize,
+                        fit: BoxFit.cover,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: ProfileLinkGrid.labelGap),
                     Text(
                       link.platformName,
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.black,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
-                      ),
+                      style: ProfileLinkGrid.labelStyle,
                     ),
                   ],
                 ),
@@ -1566,23 +1590,21 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
                   onTap: tile.onTap,
                   child: Column(
                     children: [
-                      BusinessLinkIcon(
-                        catalogType: null,
-                        icon: tile.icon,
-                        size: iconSize,
+                      ProfileLinkGrid.iconFrame(
+                        iconSize: iconSize,
+                        radius: radius,
+                        child: ProfileFeatureIcon(
+                          kind: tile.feature,
+                          size: iconSize,
+                        ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: ProfileLinkGrid.labelGap),
                       Text(
                         tile.label,
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                        ),
+                        style: ProfileLinkGrid.labelStyle,
                       ),
                     ],
                   ),
@@ -1594,7 +1616,11 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
     );
   }
 
-  List<({IconData icon, String label, VoidCallback onTap})> _extraTiles(
+  List<({
+    ProfileFeatureKind feature,
+    String label,
+    VoidCallback onTap,
+  })> _extraTiles(
     UserProfile profile,
     AppLocalizations l10n,
   ) {
@@ -1605,7 +1631,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
     return [
       if (Constants.reviewsEnabled && (isBusiness || profile.reviewCount > 0))
         (
-          icon: Icons.star_rounded,
+          feature: ProfileFeatureKind.reviews,
           label: 'Reviews',
           onTap: () async {
             await Navigator.of(context).push(
@@ -1626,7 +1652,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
         ),
       if (!_rewards.isEmpty)
         (
-          icon: Icons.card_giftcard_rounded,
+          feature: ProfileFeatureKind.rewards,
           label: 'Rewards',
           onTap: () {
             Navigator.of(context).push(
@@ -1641,7 +1667,7 @@ class _ScannedProfileScreenState extends State<ScannedProfileScreen> {
         ),
       if (isBusiness)
         (
-          icon: Icons.emoji_events_outlined,
+          feature: ProfileFeatureKind.draws,
           label: l10n.drawsProfileChip,
           onTap: () {
             Navigator.of(context).push(

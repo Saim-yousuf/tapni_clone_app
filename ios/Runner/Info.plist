@@ -55,6 +55,10 @@
 		<string>Main</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Camera access is required to scan QR codes, capture face for attendance, and business cards.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Microphone access is used to record voice messages in chat.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>Speech recognition is used to translate voice messages in chat.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Photo library access is required to scan QR codes from images.</string>
 		<key>NSContactsUsageDescription</key>

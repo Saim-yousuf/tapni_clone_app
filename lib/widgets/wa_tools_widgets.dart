@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:tapni_app/utils/app_fonts.dart';
 import 'package:tapni_app/utils/app_motion.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
+
+TextStyle _waText(
+  double size, {
+  FontWeight weight = FontWeight.w400,
+  Color color = WaUi.primaryText,
+}) => AppFonts.textStyle(
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+  height: AppFonts.isUrdu ? 1.55 : 1.3,
+  letterSpacing: 0,
+);
 
 class WaToolsHeader extends StatelessWidget {
   final String title;
   final List<Widget>? actions;
 
-  const WaToolsHeader({
-    super.key,
-    required this.title,
-    this.actions,
-  });
+  const WaToolsHeader({super.key, required this.title, this.actions});
 
   @override
   Widget build(BuildContext context) {
@@ -23,14 +32,7 @@ class WaToolsHeader extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: Text(
-                  title,
-                  style: WaUi.toolsTitleOf(
-                    weight: FontWeight.w600,
-                    size: 24,
-                    color: Colors.black,
-                  ),
-                ),
+                child: Text(title, style: _waText(22, color: Colors.black)),
               ),
             ),
             if (actions != null) ...actions!,
@@ -49,15 +51,8 @@ class WaSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
-      child: Text(
-        title,
-        style: WaUi.sectionHeader.copyWith(
-          fontWeight: FontWeight.w700,
-          fontSize: 15,
-          color: WaUi.primaryText,
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+      child: Text(title, style: _waText(16, weight: FontWeight.w500)),
     );
   }
 }
@@ -84,35 +79,24 @@ class WaToolsListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showChevron = onTap != null && trailing == null;
-
     final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(28, 11, 16, 11),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 30, color: const Color(0xFF3C3C43)),
-          const SizedBox(width: 16),
+          Icon(icon, size: 24, color: titleColor ?? const Color(0xFF54565A)),
+          const SizedBox(width: 28),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: WaUi.listTitle.copyWith(
-                    color: titleColor ?? WaUi.primaryText,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                  ),
+                  style: _waText(16, color: titleColor ?? WaUi.primaryText),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: WaUi.listSubtitle.copyWith(
-                    color: const Color(0xFF8E8E93),
-                    fontSize: 13,
-                    height: 1.3,
-                  ),
+                  style: _waText(14, color: const Color(0xFF5E6064)),
                 ),
               ],
             ),
@@ -130,19 +114,7 @@ class WaToolsListTile extends StatelessWidget {
               ),
             ),
           if (trailing != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: trailing!,
-            )
-          else if (showChevron)
-            const Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: Icon(
-                Icons.chevron_right_rounded,
-                size: 22,
-                color: Color(0xFFC7C7CC),
-              ),
-            ),
+            Padding(padding: const EdgeInsets.only(left: 8), child: trailing!),
         ],
       ),
     );
@@ -150,9 +122,100 @@ class WaToolsListTile extends StatelessWidget {
     return AppAppear(
       child: Material(
         color: WaUi.toolsScaffold,
-        child: onTap == null
-            ? content
-            : InkWell(onTap: onTap, child: content),
+        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      ),
+    );
+  }
+}
+
+class WaToolsDivider extends StatelessWidget {
+  const WaToolsDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 10),
+      child: Divider(height: 1, thickness: 1, color: Color(0xFFE9E9EC)),
+    );
+  }
+}
+
+class WaHowToRow extends StatelessWidget {
+  final List<Widget> cards;
+
+  const WaHowToRow({super.key, required this.cards});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              cards[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class WaHowToCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool dark;
+  final VoidCallback onTap;
+
+  const WaHowToCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.dark = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 148,
+      child: Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE5E5EA)),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 84,
+                color: dark ? WaUi.buttonDark : const Color(0xFFF2F2F7),
+                child: Icon(
+                  icon,
+                  size: 38,
+                  color: dark ? Colors.white : WaUi.primaryText,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 10, 12),
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _waText(14),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

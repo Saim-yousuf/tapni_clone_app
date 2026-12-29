@@ -52,16 +52,22 @@ class DrawCreateTypeFields extends StatelessWidget {
     if (type == 'quiz') {
       return Column(
         children: [
-          TextField(
-            controller: quizQuestion,
-            decoration:
-                drawWizardInputDecoration(l10n.drawsCreateQuizQuestion),
+          DrawKeepVisible(
+            child: TextField(
+              controller: quizQuestion,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreateQuizQuestion,
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: quizAnswer,
-            decoration:
-                drawWizardInputDecoration(l10n.drawsCreateCorrectAnswer),
+          DrawKeepVisible(
+            child: TextField(
+              controller: quizAnswer,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreateCorrectAnswer,
+              ),
+            ),
           ),
         ],
       );
@@ -69,24 +75,30 @@ class DrawCreateTypeFields extends StatelessWidget {
     if (type == 'match_predict') {
       return Column(
         children: [
-          TextField(
-            controller: matchTitle,
-            decoration: drawWizardInputDecoration(l10n.drawsCreateMatchTitle),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: matchTeam1,
-            decoration: drawWizardInputDecoration(
-              l10n.drawsCreateTeam1,
-              hint: 'Home team',
+          DrawKeepVisible(
+            child: TextField(
+              controller: matchTitle,
+              decoration: drawWizardInputDecoration(l10n.drawsCreateMatchTitle),
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: matchTeam2,
-            decoration: drawWizardInputDecoration(
-              l10n.drawsCreateTeam2,
-              hint: 'Away team',
+          DrawKeepVisible(
+            child: TextField(
+              controller: matchTeam1,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreateTeam1,
+                hint: 'Home team',
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DrawKeepVisible(
+            child: TextField(
+              controller: matchTeam2,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreateTeam2,
+                hint: 'Away team',
+              ),
             ),
           ),
           if (onPickMatchKickoff != null)
@@ -117,47 +129,66 @@ class DrawCreateTypeFields extends StatelessWidget {
     if (type == 'vote_poll') {
       return Column(
         children: [
-          TextField(
-            controller: voteQuestion,
-            decoration: drawWizardInputDecoration(l10n.drawsCreatePollQuestion),
+          DrawKeepVisible(
+            child: TextField(
+              controller: voteQuestion,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreatePollQuestion,
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: voteOpt1,
-            decoration:
-                drawWizardInputDecoration(l10n.drawsCreateOption1, hint: ''),
+          DrawKeepVisible(
+            child: TextField(
+              controller: voteOpt1,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreateOption1,
+                hint: '',
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: voteOpt2,
-            decoration:
-                drawWizardInputDecoration(l10n.drawsCreateOption2, hint: ''),
+          DrawKeepVisible(
+            child: TextField(
+              controller: voteOpt2,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreateOption2,
+                hint: '',
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: voteOpt3,
-            decoration: drawWizardInputDecoration(
-              l10n.drawsCreateOption3,
-              hint: 'Optional',
+          DrawKeepVisible(
+            child: TextField(
+              controller: voteOpt3,
+              decoration: drawWizardInputDecoration(
+                l10n.drawsCreateOption3,
+                hint: 'Optional',
+              ),
             ),
           ),
         ],
       );
     }
     if (type == 'name_picker') {
-      return TextField(
-        controller: namePickerWinners,
-        keyboardType: TextInputType.number,
-        decoration:
-            drawWizardInputDecoration(l10n.drawsCreateNumberOfWinners),
+      return DrawKeepVisible(
+        child: TextField(
+          controller: namePickerWinners,
+          keyboardType: TextInputType.number,
+          decoration: drawWizardInputDecoration(
+            l10n.drawsCreateNumberOfWinners,
+          ),
+        ),
       );
     }
     if (type == 'buyer_draw') {
-      return TextField(
-        controller: purchaseMin,
-        keyboardType: TextInputType.number,
-        decoration: drawWizardInputDecoration(l10n.drawsCreateMinimumBill),
-        onChanged: onPurchaseMin,
+      return DrawKeepVisible(
+        child: TextField(
+          controller: purchaseMin,
+          keyboardType: TextInputType.number,
+          decoration: drawWizardInputDecoration(l10n.drawsCreateMinimumBill),
+          onChanged: onPurchaseMin,
+        ),
       );
     }
     return const SizedBox.shrink();

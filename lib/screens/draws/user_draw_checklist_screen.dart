@@ -12,15 +12,17 @@ import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/screens/draws/draw_order_picker_sheet.dart';
 import 'package:tapni_app/screens/draws/draw_qr_scan_page.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
+import 'package:tapni_app/utils/open_and_return.dart';
 import 'package:tapni_app/screens/draws/user_draw_joined_screen.dart';
 import 'package:tapni_app/screens/draws/user_draw_match_screen.dart';
 import 'package:tapni_app/screens/draws/user_draw_quiz_screen.dart';
 import 'package:tapni_app/screens/draws/user_draw_vote_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
+import 'package:tapni_app/utils/photos_helper.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:tapni_app/widgets/draw_link_picker.dart';
 import 'package:tapni_app/widgets/draw_ui_kit.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// PDF checklist: progress, required/bonus steps, join CTA.
 class UserDrawChecklistScreen extends StatefulWidget {
@@ -162,11 +164,11 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
       case 'open_facebook':
       case 'open_youtube':
       case 'open_snapchat':
-        final url = c.detail.startsWith('http')
-            ? c.detail
-            : 'https://${c.detail}';
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-        await _completeCondition(c);
+        final link = await pickDrawConditionLink(context, c);
+        if (link == null) return;
+        if (await openLinkAndWaitForReturn(link) && mounted) {
+          await _completeCondition(c);
+        }
       case 'qr_scan':
         if (!mounted) return;
         final qr = await Navigator.of(context).push<String>(
@@ -265,6 +267,7 @@ class _UserDrawChecklistScreenState extends State<UserDrawChecklistScreen> {
   }
 
   Future<void> _uploadPhoto() async {
+    if (!await PhotosHelper.ensurePickFromGallery()) return;
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       maxWidth: 1200,

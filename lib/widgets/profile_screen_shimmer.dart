@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tapni_app/widgets/profile_link_grid.dart';
 
 /// Lightweight shimmer used while the main profile screen is waiting on API.
 class AppShimmer extends StatefulWidget {
@@ -99,7 +100,10 @@ class ProfileScreenShimmer extends StatelessWidget {
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: ProfileLinkGrid.horizontalPad,
+            vertical: 10,
+          ),
           child: Column(
             children: [
               const SizedBox(height: 20),
@@ -113,17 +117,15 @@ class ProfileScreenShimmer extends StatelessWidget {
               const SizedBox(height: 30),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  const columns = 4;
-                  const spacing = 14.0;
+                  const spacing = ProfileLinkGrid.spacing;
                   final cellWidth =
-                      (constraints.maxWidth - spacing * (columns - 1)) /
-                          columns;
-                  final iconSize = cellWidth > 130 ? 130.0 : cellWidth;
-                  final radius = 24.0 * (iconSize / 130.0);
+                      ProfileLinkGrid.cellWidth(constraints.maxWidth);
+                  final iconSize = cellWidth;
+                  final radius = ProfileLinkGrid.cornerRadius(iconSize);
 
                   return Wrap(
                     spacing: spacing,
-                    runSpacing: 16,
+                    runSpacing: ProfileLinkGrid.runSpacing,
                     alignment: WrapAlignment.center,
                     children: List.generate(6, (_) {
                       return SizedBox(
@@ -135,10 +137,10 @@ class ProfileScreenShimmer extends StatelessWidget {
                               height: iconSize,
                               borderRadius: radius,
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: ProfileLinkGrid.labelGap),
                             ShimmerBox(
                               width: iconSize * 0.7,
-                              height: 14,
+                              height: 12,
                               borderRadius: 6,
                             ),
                           ],

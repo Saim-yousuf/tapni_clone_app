@@ -1,3 +1,4 @@
+import 'package:tapni_app/providers/chat_provider.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -74,7 +75,14 @@ class AuthProvider extends ChangeNotifier {
       _clearSubscriptionData(context),
       _clearInvitationData(context),
       _clearNotificationData(context),
+      _clearChatData(context),
     ]);
+  }
+
+  Future<void> _clearChatData(BuildContext context) async {
+    if (context.mounted) {
+      Provider.of<ChatProvider>(context, listen: false).reset();
+    }
   }
 
   Future<void> _clearNotificationData(BuildContext context) async {

@@ -83,12 +83,17 @@ class _LocationSheetState extends State<_LocationSheet> {
       _locating = true;
       _message = null;
     });
-    final loc = await LocationHelper.getCurrentLocation();
+    final allowed = await LocationHelper.ensurePermission(openSettings: true);
+    final loc = allowed
+        ? await LocationHelper.getCurrentLocation(openSettings: false)
+        : null;
     if (!mounted) return;
     if (loc == null) {
       setState(() {
         _locating = false;
-        _message = 'Turn on location access, or search your city above.';
+        _message = allowed
+            ? 'Could not get GPS. Search your city above.'
+            : 'Location allow karein, ya upar se city search karein.';
       });
       return;
     }

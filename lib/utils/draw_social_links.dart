@@ -144,3 +144,69 @@ List<DrawCondition> buildSocialGiveawayConditions({
   }
   return conditions;
 }
+const _drawPlatformNames = {
+  'open_instagram': 'Instagram',
+  'open_facebook': 'Facebook',
+  'open_tiktok': 'TikTok',
+  'open_youtube': 'YouTube',
+  'open_snapchat': 'Snapchat',
+};
+
+String drawPlatformName(String kind) => _drawPlatformNames[kind] ?? kind;
+
+Map<String, int> repeatedSocialKinds(Iterable<DrawCondition> conditions) {
+  final counts = <String, int>{};
+  for (final c in conditions) {
+    if (!c.required || !_drawPlatformNames.containsKey(c.kind)) continue;
+    counts[c.kind] = (counts[c.kind] ?? 0) + 1;
+  }
+  counts.removeWhere((_, count) => count < 2);
+  return counts;
+}
+
+List<DrawCondition> mergeAnyOneLinks(
+  List<DrawCondition> conditions,
+  Set<String> anyOneKinds,
+) {
+  final repeated = repeatedSocialKinds(conditions).keys.toSet();
+  final merge = anyOneKinds.intersection(repeated);
+  final done = <String>{};
+  final out = <DrawCondition>[];
+  for (final c in conditions) {
+    if (!c.required || !merge.contains(c.kind)) {
+      out.add(c);
+      continue;
+    }
+    if (!done.add(c.kind)) continue;
+    out.add(
+      DrawCondition(
+        id: c.id,
+        kind: c.kind,
+        label: 'Visit any one ${drawPlatformName(c.kind)}',
+        detail: c.detail,
+        required: true,
+        meta: {
+          'links': [
+            for (final other in conditions)
+              if (other.required && other.kind == c.kind)
+                {
+                  'label': other.label.replaceFirst('Visit ', ''),
+                  'url': other.detail,
+                },
+          ],
+        },
+      ),
+    );
+  }
+  return out;
+}
+
+List<({String label, String url})> drawConditionLinks(DrawCondition c) {
+  final raw = c.meta?['links'];
+  if (raw is! List) return const [];
+  return [
+    for (final item in raw)
+      if (item is Map && (item['url']?.toString() ?? '').isNotEmpty)
+        (label: item['label']?.toString() ?? '', url: item['url'].toString()),
+  ];
+}

@@ -70,7 +70,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return;
     }
     unawaited(
-      NotificationRouter.open({...item.routeData, 'notificationId': item.id}),
+      NotificationRouter.open(
+        {...item.routeData, 'notificationId': item.id}..remove('recipientId'),
+      ),
     );
   }
 

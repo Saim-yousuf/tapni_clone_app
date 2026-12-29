@@ -1,5 +1,4 @@
 import 'package:tapni_app/utils/app_page_transitions.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/providers/auth_provider.dart';
@@ -17,15 +16,11 @@ import 'package:tapni_app/providers/locale_provider.dart';
 import 'package:tapni_app/screens/app_language_screen.dart';
 import 'package:tapni_app/screens/business/business_suite_shell_screen.dart';
 import 'package:tapni_app/screens/business_website/business_website_setup_guide_sheet.dart';
-import 'package:tapni_app/screens/find_user_screen.dart';
-import 'package:tapni_app/screens/admin/admin_console_gate_screen.dart';
 import 'package:tapni_app/screens/help/help_center_screen.dart';
 import 'package:tapni_app/screens/invitations/invitations_home_screen.dart';
 import 'package:tapni_app/screens/phone_auth_screen.dart';
-import 'package:tapni_app/screens/draws/my_draws_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/customer/customer_loyalty_home_screen.dart';
 import 'package:tapni_app/screens/main_shell.dart';
-import 'package:tapni_app/screens/notifications_screen.dart';
 import 'package:tapni_app/screens/orders/orders_list_screen.dart';
 import 'package:tapni_app/screens/payments/customer_payment_center_screen.dart';
 import 'package:tapni_app/screens/qr_code_screen.dart';
@@ -35,7 +30,7 @@ import 'package:tapni_app/screens/social_links_screen.dart';
 import 'package:tapni_app/screens/workplace_screen.dart';
 import 'package:tapni_app/screens/caller_id_setup_screen.dart';
 import 'package:tapni_app/screens/draws/business_draws_hub_screen.dart';
-import 'package:tapni_app/screens/draws/my_draws_screen.dart';
+import 'package:tapni_app/screens/draws/draws_menu_screen.dart';
 import 'package:tapni_app/services/caller_id_service.dart';
 import 'package:tapni_app/utils/release_features.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
@@ -149,12 +144,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!response.success) {
       final errorMessage = (response.message ?? '').trim();
       showAppToast(
-            context,
-            errorMessage.isNotEmpty
-                      ? errorMessage
-                      : context.l10n.couldNotUpdateProfileVisibility,
-            kind: AppToastKind.error,
-          );
+        context,
+        errorMessage.isNotEmpty
+            ? errorMessage
+            : context.l10n.couldNotUpdateProfileVisibility,
+        kind: AppToastKind.error,
+      );
     }
   }
 
@@ -163,7 +158,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final profile = Provider.of<ProfileProvider>(context).profile;
     final notifications = Provider.of<NotificationProvider>(context);
     final localeProvider = Provider.of<LocaleProvider>(context);
-    final unreadCount = notifications.unreadCount;
     final languageSubtitle = localeProvider.isSystemLanguage
         ? context.l10n.phoneLanguage
         : (localeProvider.selectedLanguage?.displayName ??
@@ -175,7 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: SafeArea(
         bottom: false,
         child: Padding(
-           padding: const EdgeInsets.only(bottom: 50),
+          padding: const EdgeInsets.only(bottom: 50),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -198,10 +192,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    const SizedBox(height: 8),
+                    WaSectionHeader('How to'),
+                    WaHowToRow(
+                      cards: [
+                        WaHowToCard(
+                          icon: Icons.campaign_outlined,
+                          label: 'Run a giveaway for your followers',
+                          dark: true,
+                          onTap: () => Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const BusinessDrawsHubScreen(),
+                            ),
+                          ),
+                        ),
+                        WaHowToCard(
+                          icon: Icons.qr_code_2_rounded,
+                          label: 'Share your card with a QR code',
+                          onTap: () => SharingProfileSheet.show(context),
+                        ),
+                        WaHowToCard(
+                          icon: Icons.link_rounded,
+                          label: 'Add social and website links',
+                          onTap: () => Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const SocialLinksScreen(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    WaSectionHeader('Grow your business'),
                     if (ReleaseFeatures.canShowBusinessSuite)
                       profile.isPro || planState?.needsRenewal == true
-                          ? _BusinessSuiteCard(
+                          ? WaToolsListTile(
+                              icon: Icons.storefront_outlined,
+                              title: 'Business Suite',
+                              subtitle:
+                                  'Orders, bookings, team, loyalty, ads & more',
                               showBadge: notifications.hasUnreadOrders,
                               onTap: () {
                                 Navigator.of(context).push(
@@ -214,11 +242,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 );
                               },
                             )
-                          : WaForYouCard(
-                              title: context.l10n.tryBusinessPro2,
-                              description:
+                          : WaToolsListTile(
+                              icon: Icons.storefront_outlined,
+                              title: context.l10n.tryBusinessPro,
+                              subtitle:
                                   context.l10n.unlockBusinessProDescription,
-                              buttonLabel: context.l10n.tryBusinessPro,
                               onTap: () => SubcriptionSheet.show(context),
                             ),
                     if (planState != null && planState.state != 'none')
@@ -228,7 +256,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         subtitle: planState.summary,
                         onTap: () => SubcriptionSheet.show(context),
                       ),
-                    WaSectionHeader(context.l10n.yourProfile),
+                    if (ReleaseFeatures.canUseShopping ||
+                        ReleaseFeatures.canOpenPublicWebsite)
+                      WaToolsListTile(
+                        icon: Icons.campaign_outlined,
+                        title: 'Draws',
+                        subtitle: 'Run a draw or see the ones you joined',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const DrawsMenuScreen(),
+                            ),
+                          );
+                        },
+                      ),
+
+                    if (ReleaseFeatures.canUseShopping ||
+                        ReleaseFeatures.canOpenPublicWebsite) ...[
+                      WaSectionHeader(context.l10n.shoppingRewards),
+                      WaToolsListTile(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'My Orders & Bookings',
+                        subtitle:
+                            'Orders, appointments, and stays in one place',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) =>
+                                  const OrdersListScreen(isBusinessView: false),
+                            ),
+                          );
+                        },
+                      ),
+                      if (ReleaseFeatures.canUseShopping) ...[
+                        WaToolsListTile(
+                          icon: Icons.card_giftcard_outlined,
+                          title: context.l10n.myRewardCards,
+                          subtitle: context.l10n.myRewardCardsSubtitle,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              AppPageRoute(
+                                builder: (_) => CustomerLoyaltyHomeScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        WaToolsListTile(
+                          icon: Icons.payment_outlined,
+                          title: 'Payments',
+                          subtitle: 'Saved cards, payment history, and refunds',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              AppPageRoute(
+                                builder: (_) =>
+                                    const CustomerPaymentCenterScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        if (ReleaseFeatures.canUseShopping)
+                          WaToolsListTile(
+                            icon: Icons.menu_book_outlined,
+                            title: 'Customer guide',
+                            subtitle:
+                                'How to browse, order, track, and claim stamp rewards',
+                            onTap: () => showCustomerAppGuide(context),
+                          ),
+                      ],
+                    ],
+
+                    if (ReleaseFeatures.canUseWorkplace) ...[
+                      WaSectionHeader(context.l10n.workplace),
+                      WaToolsListTile(
+                        icon: Icons.work_outline,
+                        title: context.l10n.workplace,
+                        subtitle:
+                            '${context.l10n.employeeInvitations}, ${context.l10n.workplaceCheckIn}, ${context.l10n.companyEmployeeCard}',
+                        showBadge: _pendingInvitationCount > 0,
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            AppPageRoute(
+                              builder: (_) => const WorkplaceScreen(),
+                            ),
+                          );
+                          _loadPendingInvitations();
+                        },
+                      ),
+                    ],
+
+                    WaSectionHeader('Manage your account'),
                     WaToolsListTile(
                       icon: Icons.person_outline,
                       title: context.l10n.editProfile,
@@ -247,34 +363,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                     WaToolsListTile(
-                      icon: Icons.link_rounded,
-                      title: context.l10n.links,
-                      subtitle: 'Social and website links on your card',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          AppPageRoute(
-                            builder: (_) => const SocialLinksScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    WaToolsListTile(
-                      icon: Icons.person_search_outlined,
-                      title: context.l10n.findUser2,
-                      subtitle: context.l10n.findPeopleOnBarQody,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          AppPageRoute(
-                            builder: (_) => const FindUserScreen(isTab: false),
-                          ),
-                        );
-                      },
-                    ),
-                    WaToolsListTile(
                       icon: Icons.alternate_email,
                       title: context.l10n.username,
                       subtitle:
-                          profile.username != null && profile.username!.isNotEmpty
+                          profile.username != null &&
+                              profile.username!.isNotEmpty
                           ? '@${profile.username}'
                           : context.l10n.setUsernameSubtitle,
                       onTap: () {
@@ -297,7 +390,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               height: 24,
                               child: Padding(
                                 padding: EdgeInsets.all(2),
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                             )
                           : Switch.adaptive(
@@ -306,12 +401,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               activeThumbColor: Colors.white,
                               onChanged: _toggleProfileVisibility,
                             ),
-                    ),
-                    WaToolsListTile(
-                      icon: Icons.qr_code_2_outlined,
-                      title: context.l10n.shareQr,
-                      subtitle: context.l10n.shareQrSubtitle,
-                      onTap: () => SharingProfileSheet.show(context),
                     ),
                     if (CallerIdService.isFeatureEnabled)
                       WaToolsListTile(
@@ -339,130 +428,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                     WaToolsListTile(
-                      icon: Icons.notifications_outlined,
-                      title: context.l10n.notifications,
-                      subtitle: unreadCount > 0
-                          ? context.l10n.unreadCountLabel(unreadCount)
-                          : context.l10n.noNewNotificationsAtThisTime,
-                      showBadge: unreadCount > 0,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          AppPageRoute(
-                            builder: (_) => const NotificationsScreen(),
-                          ),
-                        );
-                      },
-                    ),
-          
-                    // Orders stay visible whenever menu/public ordering is live,
-                    // even if the broader shopping release gate is still off.
-                    if (ReleaseFeatures.canUseShopping ||
-                        ReleaseFeatures.canOpenPublicWebsite) ...[
-                      WaSectionHeader(context.l10n.shoppingRewards),
-                      if (ReleaseFeatures.canUseShopping)
-                        WaToolsListTile(
-                          icon: Icons.menu_book_outlined,
-                          title: 'Customer guide',
-                          subtitle:
-                              'How to browse, order, track, and claim stamp rewards',
-                          onTap: () => showCustomerAppGuide(context),
-                        ),
-                      WaToolsListTile(
-                        icon: Icons.receipt_long_outlined,
-                        title: 'My Orders & Bookings',
-                        subtitle:
-                            'Orders, appointments, and stays in one place',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            AppPageRoute(
-                              builder: (_) =>
-                                  const OrdersListScreen(isBusinessView: false),
-                            ),
-                          );
-                        },
-                      ),
-                      WaToolsListTile(
-                        icon: Icons.celebration_outlined,
-                        title: 'My draws',
-                        subtitle: 'Giveaways you joined or won',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            AppPageRoute(
-                              builder: (_) => const MyDrawsScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                      WaToolsListTile(
-                        icon: Icons.card_membership_outlined,
-                        title: 'Run a draw',
-                        subtitle: 'Create giveaways from your profile',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            AppPageRoute(
-                              builder: (_) => const BusinessDrawsHubScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                      if (ReleaseFeatures.canUseShopping) ...[
-                        WaToolsListTile(
-                          icon: Icons.payment_outlined,
-                          title: 'Payments',
-                          subtitle: 'Saved cards, payment history, and refunds',
-                          onTap: () {
-                            Navigator.of(context).push(
-                              AppPageRoute(
-                                builder: (_) =>
-                                    const CustomerPaymentCenterScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        WaToolsListTile(
-                          icon: Icons.card_giftcard_outlined,
-                          title: context.l10n.myRewardCards,
-                          subtitle: context.l10n.myRewardCardsSubtitle,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              AppPageRoute(
-                                builder: (_) => CustomerLoyaltyHomeScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ],
-
-                    if (ReleaseFeatures.canUseWorkplace) ...[
-                      WaSectionHeader(context.l10n.workplace),
-                      WaToolsListTile(
-                        icon: Icons.work_outline,
-                        title: context.l10n.workplace,
-                        subtitle:
-                            '${context.l10n.employeeInvitations}, ${context.l10n.workplaceCheckIn}, ${context.l10n.companyEmployeeCard}',
-                        showBadge: _pendingInvitationCount > 0,
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            AppPageRoute(
-                              builder: (_) => const WorkplaceScreen(),
-                            ),
-                          );
-                          _loadPendingInvitations();
-                        },
-                      ),
-                    ],
-
-                    WaSectionHeader(context.l10n.accountsAndDevices),
-                    WaToolsListTile(
                       icon: Icons.devices_outlined,
                       title: context.l10n.linkedDevices,
                       subtitle: context.l10n.linkedDevicesSubtitle,
                       onTap: () {
                         Navigator.of(context).push(
-                          AppPageRoute(
-                            builder: (_) => LinkedDevicesScreen(),
-                          ),
+                          AppPageRoute(builder: (_) => LinkedDevicesScreen()),
                         );
                       },
                     ),
@@ -472,13 +443,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       subtitle:
                           Provider.of<AuthProvider>(context).hasMultipleAccounts
                           ? context.l10n.accountsSwitchSubtitle(
-                              Provider.of<AuthProvider>(context).accounts.length,
+                              Provider.of<AuthProvider>(
+                                context,
+                              ).accounts.length,
                             )
                           : context.l10n.accountsSubtitle,
                       onTap: () => AccountSwitcherSheet.show(context),
                     ),
-          
-                    WaSectionHeader(context.l10n.helpAndAccount),
                     WaToolsListTile(
                       icon: Icons.language,
                       title: context.l10n.appLanguage,
@@ -489,6 +460,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
+
+                    const WaToolsDivider(),
                     WaToolsListTile(
                       icon: Icons.help_outline,
                       title: context.l10n.helpFaqs,
@@ -501,19 +474,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
-                    if (kDebugMode)
-                      WaToolsListTile(
-                        icon: Icons.admin_panel_settings_outlined,
-                        title: context.l10n.adminConsoleTitle,
-                        subtitle: context.l10n.adminConsoleSubtitle,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            AppPageRoute(
-                              builder: (_) => const AdminConsoleGateScreen(),
-                            ),
-                          );
-                        },
-                      ),
                     WaToolsListTile(
                       icon: Icons.feedback_outlined,
                       title: context.l10n.sendFeedback,
@@ -523,11 +483,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           context,
                           onSubmitted: () {
                             showAppToast(
-                                  context,
-                                  context.l10n
-                                                                  .thankYouFeedbackSubmissionsAreMockOnly,
-                                  kind: AppToastKind.info,
-                                );
+                              context,
+                              context
+                                  .l10n
+                                  .thankYouFeedbackSubmissionsAreMockOnly,
+                              kind: AppToastKind.info,
+                            );
                           },
                         );
                       },
@@ -539,104 +500,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       titleColor: Colors.redAccent,
                       onTap: () => _handleLogout(context),
                     ),
-          
+
                     SizedBox(height: 24),
                     Center(
-                      child: Text(context.l10n.barqodyV100, style: WaUi.bodyMedium),
+                      child: Text(
+                        context.l10n.barqodyV100,
+                        style: WaUi.bodyMedium,
+                      ),
                     ),
                     SizedBox(height: 70),
                   ],
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BusinessSuiteCard extends StatelessWidget {
-  final bool showBadge;
-  final VoidCallback onTap;
-
-  const _BusinessSuiteCard({
-    required this.showBadge,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.business_center_outlined,
-                    color: Colors.white,
-                    size: 26,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Business Suite',
-                        style: WaUi.listTitle.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 17,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Orders, bookings, team, loyalty, ads & more',
-                        style: WaUi.listSubtitle.copyWith(
-                          color: Colors.white.withValues(alpha: 0.72),
-                          fontSize: 13,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (showBadge)
-                  Container(
-                    width: 10,
-                    height: 10,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF34C759),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 24,
-                  color: Colors.white.withValues(alpha: 0.55),
-                ),
-              ],
-            ),
           ),
         ),
       ),

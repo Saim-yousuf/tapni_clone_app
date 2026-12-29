@@ -10,6 +10,7 @@ import 'package:tapni_app/providers/invitation_provider.dart';
 import 'package:tapni_app/providers/leads_provider.dart';
 import 'package:tapni_app/screens/invitations/invitation_nav.dart';
 import 'package:tapni_app/utils/constant.dart';
+import 'package:tapni_app/utils/contacts_helper.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/utils/phone_utils.dart';
 import 'package:tapni_app/widgets/invitation_card_preview.dart';
@@ -119,14 +120,10 @@ class _InviteContactsScreenState extends State<InviteContactsScreen> {
       // 2) Device contacts + phone match (best-effort, never block forever)
       final phoneToName = <String, String>{};
       try {
-        var status = await Permission.contacts.status
-            .timeout(const Duration(seconds: 3));
-        if (status.isDenied || status.isRestricted) {
-          status = await Permission.contacts
-              .request()
-              .timeout(const Duration(seconds: 10));
-        }
-        if (status.isGranted) {
+        final granted = await ContactsHelper.ensurePermission(
+          openSettings: false,
+        ).timeout(const Duration(seconds: 10));
+        if (granted) {
           final contacts = await FlutterContacts.getContacts(
             withProperties: true,
           ).timeout(const Duration(seconds: 12));

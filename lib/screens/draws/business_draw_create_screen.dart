@@ -10,6 +10,9 @@ import 'package:tapni_app/repository/draw_repo.dart';
 import 'package:tapni_app/screens/draws/draw_condition_editor_sheet.dart';
 import 'package:tapni_app/screens/draws/draw_create_type_fields.dart';
 import 'package:tapni_app/utils/draw_defaults.dart';
+import 'package:tapni_app/utils/photos_helper.dart';
+import 'package:tapni_app/screens/social_links_screen.dart';
+import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/draw_social_links.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:provider/provider.dart';
@@ -70,6 +73,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
       );
   final Map<String, bool> _conditionOn = {};
   String _audience = 'everyone';
+  final Set<String> _anyOneKinds = {};
 
   @override
   void initState() {
@@ -191,8 +195,19 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     return (res.data as Map)['code']?.toString();
   }
 
-  List<DrawCondition> get _activeConditions =>
+  List<DrawCondition> get _enabledConditions =>
       _conditions.where((c) => _conditionOn[c.id] != false).toList();
+
+  List<DrawCondition> get _activeConditions =>
+      mergeAnyOneLinks(_enabledConditions, _anyOneKinds);
+
+  Future<void> _openProfileLinks() async {
+    await Navigator.of(context).push(
+      AppPageRoute(builder: (_) => const SocialLinksScreen()),
+    );
+    if (!mounted) return;
+    setState(() => _mergeProfileSocialIntoConditions());
+  }
 
   void _replaceCondition(DrawCondition edited) {
     final i = _conditions.indexWhere((x) => x.id == edited.id);
@@ -209,6 +224,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
         DrawCreateDefaults.defaultConditions(id),
       );
       _conditionOn.clear();
+      _anyOneKinds.clear();
       for (final c in _conditions) {
         _conditionOn[c.id] = c.required || c.kind != 'order_booking';
       }
@@ -231,15 +247,13 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
     final profile = context.read<ProfileProvider>();
     final opts = drawSocialOptionsFromLinks(profile.profile.socialLinks);
     if (opts.isEmpty) return;
-    final follow = _conditions.where((c) => c.kind == 'follow_barqody').toList();
     final bonuses = _conditions.where((c) => !c.required).toList();
     final social = buildSocialGiveawayConditions(
-      followBarqody: follow.isNotEmpty,
+      followBarqody: false,
       selectedLinks: opts,
       inviteBonus: bonuses.any((c) => c.kind == 'invite_friend'),
     );
     final merged = <DrawCondition>[
-      ...follow,
       ...social.where((c) => c.kind.startsWith('open_')),
       ...bonuses,
     ];
@@ -278,6 +292,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
   }
 
   Future<void> _pickCover() async {
+    if (!await PhotosHelper.ensurePickFromGallery()) return;
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       maxWidth: 1200,
@@ -341,6 +356,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
         return;
       }
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_step < 3) {
       setState(() => _step += 1);
       _page.nextPage(
@@ -399,7 +415,7 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
       {'id': 'opt_1', 'label': _voteOpt1.text.trim(), 'votes': 0},
       {'id': 'opt_2', 'label': _voteOpt2.text.trim(), 'votes': 0},
       {'id': 'opt_3', 'label': _voteOpt3.text.trim(), 'votes': 0},
-    ];
+    ].where((o) => (o['label'] as String).isNotEmpty).toList();
     final body = DrawCreateDefaults.bodyForType(
       type: _type,
       title: _title.text.trim(),
@@ -530,11 +546,11 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
+      child: DrawKeepVisible(child: TextField(
         controller: controller,
         keyboardType: keyboard,
         decoration: drawWizardInputDecoration(label, hint: hint),
-      ),
+      )),
     );
   }
 
@@ -837,6 +853,47 @@ class _BusinessDrawCreateScreenState extends State<BusinessDrawCreateScreen> {
                           }
                         },
                       ),
+                    for (final repeated
+                        in repeatedSocialKinds(_enabledConditions).entries) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'You have ${repeated.value} ${drawPlatformName(repeated.key)} links',
+                        style: DrawRef.caption,
+                      ),
+                      const SizedBox(height: 8),
+                      DrawAudienceSegment(
+                        value: _anyOneKinds.contains(repeated.key)
+                            ? 'any'
+                            : 'all',
+                        onChanged: (v) => setState(() {
+                          if (v == 'any') {
+                            _anyOneKinds.add(repeated.key);
+                          } else {
+                            _anyOneKinds.remove(repeated.key);
+                          }
+                        }),
+                        labels: const [
+                          ('all', 'All required'),
+                          ('any', 'Any one'),
+                        ],
+                      ),
+                    ],
+                    if (_type == 'social_giveaway' &&
+                        _editDrawId == null &&
+                        !_conditions.any((c) => c.kind.startsWith('open_'))) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Add Instagram, Facebook or TikTok links to your profile and they will appear here.',
+                        style: DrawRef.caption,
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: _openProfileLinks,
+                          child: const Text('Add profile links'),
+                        ),
+                      ),
+                    ],
                     if (_conditions
                         .any((c) => !c.required && _showCondition(c))) ...[
                     const SizedBox(height: 12),

@@ -25,6 +25,7 @@ class ApiHandler {
     String? tokenKey,
     String? authToken,
     Map<String, String>? headers,
+    void Function(double progress)? onSendProgress,
   }) async {
     try {
       headers = {
@@ -41,7 +42,9 @@ class ApiHandler {
 
       PrintLog.logMessage("API: $uri");
       PrintLog.logMessage("Headers: $headers");
-      if (jsonBody != null) PrintLog.logMessage("JSON Body: $jsonBody");
+      if (jsonBody != null && onSendProgress == null) {
+        PrintLog.logMessage("JSON Body: $jsonBody");
+      }
       if (body != null) PrintLog.logMessage("Form Body: $body");
 
       http.Response response;
@@ -58,6 +61,15 @@ class ApiHandler {
           break;
 
         case ApiMethod.post:
+          if (onSendProgress != null && encodedBody != null) {
+            response = await _postWithProgress(
+              uri,
+              headers,
+              utf8.encode(encodedBody),
+              onSendProgress,
+            );
+            break;
+          }
           response = await http.post(
             uri,
             headers: headers,
@@ -147,6 +159,22 @@ class ApiHandler {
     }
   }
 
+  static Future<http.Response> _postWithProgress(
+    Uri uri,
+    Map<String, String> headers,
+    List<int> bytes,
+    void Function(double progress) onSendProgress,
+  ) async {
+    final client = http.Client();
+    try {
+      final request = _ProgressRequest(uri, bytes, onSendProgress)
+        ..headers.addAll(headers);
+      return await http.Response.fromStream(await client.send(request));
+    } finally {
+      client.close();
+    }
+  }
+
   static ApiResponse<dynamic> _handleResponse(
     http.Response response, {
     bool activeSession = true,
@@ -181,6 +209,30 @@ class ApiHandler {
     }
 
     return apiResponse;
+  }
+}
+
+class _ProgressRequest extends http.BaseRequest {
+  _ProgressRequest(Uri url, this.bytes, this.onProgress) : super('POST', url) {
+    contentLength = bytes.length;
+  }
+
+  final List<int> bytes;
+  final void Function(double progress) onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_chunks());
+  }
+
+  Stream<List<int>> _chunks() async* {
+    const size = 16 * 1024;
+    for (var start = 0; start < bytes.length; start += size) {
+      final end = start + size < bytes.length ? start + size : bytes.length;
+      yield bytes.sublist(start, end);
+      onProgress(end / bytes.length);
+    }
   }
 }
 

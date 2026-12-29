@@ -3808,6 +3808,21 @@ class AppLocalizationsMl extends AppLocalizations {
       'No quick links available yet. You can skip and add them later from Links.';
 
   @override
+  String get chatCouldNotTranslate => 'Could not translate';
+
+  @override
+  String get voiceTranslateMicDenied =>
+      'Microphone permission is needed to translate voice notes.';
+
+  @override
+  String get voiceTranslateUnsupported =>
+      'Speech recognition isn\'t available on this device.';
+
+  @override
+  String get voiceTranslateNoSpeech =>
+      'Couldn\'t make out any speech. Try again with the volume up.';
+
+  @override
   String get quickAddCatalogError =>
       'We couldn’t load your links. Check your connection and try again.';
 

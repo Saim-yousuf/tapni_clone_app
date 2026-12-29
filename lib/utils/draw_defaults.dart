@@ -95,14 +95,7 @@ class DrawCreateDefaults {
         ];
       case 'social_giveaway':
       default:
-        return const [
-          DrawCondition(
-            id: 'follow',
-            kind: 'follow_barqody',
-            label: 'Follow on BarQody',
-            required: true,
-          ),
-        ];
+        return const [];
     }
   }
 

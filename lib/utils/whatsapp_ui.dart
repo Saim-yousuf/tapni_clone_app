@@ -200,8 +200,8 @@ class WaUi {
 
   static TextStyle get chatDateHighlight => _style(
         size: AppUi.fontLabel,
-        weight: FontWeight.w500,
-        color: accent,
+        weight: FontWeight.w700,
+        color: buttonDark,
         height: AppFonts.isUrdu ? 1.35 : 1.1,
       );
 

@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:tapni_app/utils/camera_helper.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
 import 'package:tapni_app/services/account_storage.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
@@ -22,7 +25,32 @@ class _LinkDeviceScanScreenState extends State<LinkDeviceScanScreen> {
   );
   final AuthRepo _repo = AuthRepo();
   bool _handling = false;
+  bool _cameraGranted = false;
+  bool _permissionChecked = false;
   final _manualController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _requestCamera();
+  }
+
+  Future<void> _requestCamera() async {
+    if (kIsWeb) {
+      if (!mounted) return;
+      setState(() {
+        _cameraGranted = true;
+        _permissionChecked = true;
+      });
+      return;
+    }
+    final granted = await CameraHelper.ensurePermission(openSettings: false);
+    if (!mounted) return;
+    setState(() {
+      _cameraGranted = granted;
+      _permissionChecked = true;
+    });
+  }
 
   @override
   void dispose() {
@@ -216,14 +244,55 @@ class _LinkDeviceScanScreenState extends State<LinkDeviceScanScreen> {
       ),
       body: Stack(
         children: [
-          MobileScanner(
-            controller: _controller,
-            onDetect: (capture) {
-              if (capture.barcodes.isEmpty) return;
-              final raw = capture.barcodes.first.rawValue;
-              if (raw != null) _handleRaw(raw);
-            },
-          ),
+          if (_cameraGranted)
+            MobileScanner(
+              controller: _controller,
+              onDetect: (capture) {
+                if (capture.barcodes.isEmpty) return;
+                final raw = capture.barcodes.first.rawValue;
+                if (raw != null) _handleRaw(raw);
+              },
+            )
+          else if (_permissionChecked)
+            Container(
+              color: Colors.black,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.videocam_off_rounded,
+                    color: Colors.white54,
+                    size: 48,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    context.l10n.cameraPermissionIsRequiredToScan,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _requestCamera,
+                    child: Text(context.l10n.allowCamera),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: openAppSettings,
+                    child: Text(
+                      context.l10n.openSettings,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+          if (_cameraGranted)
           Align(
             alignment: Alignment.center,
             child: Container(

@@ -7201,6 +7201,30 @@ abstract class AppLocalizations {
   /// **'No quick links available yet. You can skip and add them later from Links.'**
   String get quickAddEmptyCatalog;
 
+  /// No description provided for @chatCouldNotTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not translate'**
+  String get chatCouldNotTranslate;
+
+  /// No description provided for @voiceTranslateMicDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone permission is needed to translate voice notes.'**
+  String get voiceTranslateMicDenied;
+
+  /// No description provided for @voiceTranslateUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech recognition isn\'t available on this device.'**
+  String get voiceTranslateUnsupported;
+
+  /// No description provided for @voiceTranslateNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make out any speech. Try again with the volume up.'**
+  String get voiceTranslateNoSpeech;
+
   /// No description provided for @quickAddCatalogError.
   ///
   /// In en, this message translates to:

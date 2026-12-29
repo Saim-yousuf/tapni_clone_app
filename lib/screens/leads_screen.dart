@@ -19,6 +19,9 @@ import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/widgets/sheet_scaffold.dart';
 import 'package:tapni_app/utils/app_motion.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
+import 'package:tapni_app/providers/chat_provider.dart';
+import 'package:tapni_app/screens/chat/chat_privacy_screen.dart';
+import 'package:tapni_app/screens/chat/messages_inbox_panel.dart';
 
 class LeadsScreen extends StatefulWidget {
   const LeadsScreen({super.key, this.showBackButton = false});
@@ -32,6 +35,7 @@ class LeadsScreen extends StatefulWidget {
 class _LeadsScreenState extends State<LeadsScreen> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
+  int _sectionIndex = 0;
 
   @override
   void initState() {
@@ -43,6 +47,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
       final provider = context.read<LeadsProvider>();
       provider.fetchCategories();
       provider.fetchLeads();
+      context.read<ChatProvider>().fetchThreads(silent: true);
     });
   }
 
@@ -109,6 +114,88 @@ class _LeadsScreenState extends State<LeadsScreen> {
     );
   }
 
+  Widget _contactsMessagesSegment(BuildContext context) {
+    final unread = context.watch<ChatProvider>().totalUnread;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: WaUi.searchBg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _segmentChip(
+                label: context.l10n.contacts,
+                selected: _sectionIndex == 0,
+                onTap: () => setState(() => _sectionIndex = 0),
+              ),
+            ),
+            Expanded(
+              child: _segmentChip(
+                label: 'Messages',
+                selected: _sectionIndex == 1,
+                badge: unread > 0 ? unread : null,
+                onTap: () => setState(() => _sectionIndex = 1),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _segmentChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    int? badge,
+  }) {
+    return Material(
+      color: selected ? WaUi.surface : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                style: WaUi.body.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 14,
+                ),
+              ),
+              if (badge != null && badge > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: WaUi.buttonDark,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    badge > 99 ? '99+' : '$badge',
+                    style: WaUi.label.copyWith(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final leadsProvider = Provider.of<LeadsProvider>(context);
@@ -143,9 +230,24 @@ class _LeadsScreenState extends State<LeadsScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(WaUi.radiusMd),
                     ),
-                    onSelected: (value) =>
-                        _onMenuAction(context, value, leadsProvider),
+                    onSelected: (value) {
+                      if (value == 'privacy') {
+                        Navigator.of(context).push(
+                          AppPageRoute(
+                            builder: (_) => const ChatPrivacyScreen(),
+                          ),
+                        );
+                        return;
+                      }
+                      _onMenuAction(context, value, leadsProvider);
+                    },
                     itemBuilder: (_) => [
+                      if (_sectionIndex == 1)
+                        PopupMenuItem(
+                          value: 'privacy',
+                          child: Text('Who can message you', style: WaUi.body),
+                        ),
+                      if (_sectionIndex == 0) ...[
                       PopupMenuItem(
                         value: 'filter',
                         child: Text(
@@ -160,10 +262,14 @@ class _LeadsScreenState extends State<LeadsScreen> {
                           style: WaUi.body,
                         ),
                       ),
+                      ],
                     ],
                   ),
                 ],
               ),
+              _contactsMessagesSegment(context),
+              if (_sectionIndex == 1) const MessagesInboxPanel(),
+              if (_sectionIndex == 0)
               WaChatSearchBar(
                           controller: _searchController,
                           focusNode: _searchFocus,
@@ -199,7 +305,9 @@ class _LeadsScreenState extends State<LeadsScreen> {
                             ),
                           ),
                         ),
-              if (!leadsProvider.isLoading && hasAnyContacts)
+              if (_sectionIndex == 0 &&
+                  !leadsProvider.isLoading &&
+                  hasAnyContacts)
               WaContactFilterChips(
                             key: ValueKey(
                               leadsProvider.categories
@@ -218,6 +326,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
                               leadsProvider,
                             ),
                           ),
+              if (_sectionIndex == 0)
               Expanded(
                 child: RefreshIndicator(
                   color: Colors.black,

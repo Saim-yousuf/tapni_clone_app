@@ -5,6 +5,7 @@ import 'package:tapni_app/models/social_link.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/widgets/cached_app_image.dart';
 import 'package:tapni_app/widgets/document_kind_icon.dart';
+import 'package:tapni_app/widgets/profile_feature_icon.dart';
 
 /// Same catalog brand tiles as Add Link. Falls back to bundled assets.
 ///
@@ -81,6 +82,10 @@ class LinkPlatformIcon extends StatelessWidget {
       catalogType: link.catalogType,
       label: link.platformName,
       size: size,
+      feature: ProfileFeatureIcon.kindForCatalog(
+        catalogType: link.catalogType,
+        label: link.platformName,
+      ),
     );
   }
 
@@ -217,12 +222,14 @@ class BusinessLinkIcon extends StatelessWidget {
     this.label = '',
     this.size = 60,
     this.icon,
+    this.feature,
   });
 
   final IconData? icon;
   final String? catalogType;
   final String label;
   final double size;
+  final ProfileFeatureKind? feature;
 
   static final RegExp _systemLogo = RegExp(
     r'/uploads/link-icons/(menu|products|services|portfolio|catalog|business-website)\.png',
@@ -230,35 +237,20 @@ class BusinessLinkIcon extends StatelessWidget {
 
   static bool isSystemLogo(String url) => _systemLogo.hasMatch(url);
 
-  IconData get _icon {
-    if (label.toLowerCase().contains('room')) return Icons.bed_rounded;
-    return switch ((catalogType ?? '').trim().toLowerCase()) {
-      'menu' => Icons.restaurant_menu_rounded,
-      'products' => Icons.shopping_bag_rounded,
-      'services' => Icons.event_available_rounded,
-      'portfolio' => Icons.photo_library_rounded,
-      'catalog' => Icons.grid_view_rounded,
-      _ => Icons.language_rounded,
-    };
+  ProfileFeatureKind get _resolvedKind {
+    if (feature != null) return feature!;
+    final fromIcon = icon != null
+        ? ProfileFeatureIcon.kindForShortcutIcon(icon!)
+        : null;
+    if (fromIcon != null) return fromIcon;
+    return ProfileFeatureIcon.kindForCatalog(
+      catalogType: catalogType,
+      label: label,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(
-          LinkPlatformIcon.cornerRadius(size),
-        ),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF3A3A3F), Color(0xFF0B0B0C)],
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Icon(icon ?? _icon, size: size * 0.46, color: Colors.white),
-    );
+    return ProfileFeatureIcon(kind: _resolvedKind, size: size);
   }
 }

@@ -53,6 +53,7 @@ class Api {
   static final directory = _DirectoryApi();
   static final follow = _FollowApi();
   static final notifications = _NotificationsApi();
+  static final chat = _ChatApi();
   static final explore = _ExploreApi();
   static final marketplace = _MarketplaceApi();
   static final reviews = _ReviewsApi();
@@ -388,6 +389,19 @@ class _DirectoryApi {
   String get syncStatus => "${Api.baseUrl}/api/user/directory/sync-status";
   String lookup(String phone) =>
       "${Api.baseUrl}/api/user/directory/lookup?phone=${Uri.encodeQueryComponent(phone)}";
+}
+
+class _ChatApi {
+  String get threads => "${Api.baseUrl}/api/user/chat/threads";
+  String get settings => "${Api.baseUrl}/api/user/chat/settings";
+  String get upload => "${Api.baseUrl}/api/user/chat/upload";
+  String block(String userId) => "${Api.baseUrl}/api/user/chat/block/$userId";
+  String messages(String threadId) =>
+      "${Api.baseUrl}/api/user/chat/threads/$threadId/messages";
+  String read(String threadId) =>
+      "${Api.baseUrl}/api/user/chat/threads/$threadId/read";
+  String react(String threadId, String messageId) =>
+      "${Api.baseUrl}/api/user/chat/threads/$threadId/messages/$messageId/react";
 }
 
 class _FollowApi {

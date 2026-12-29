@@ -1,6 +1,7 @@
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:tapni_app/repository/directory_repo.dart';
+import 'package:tapni_app/utils/contacts_helper.dart';
 import 'package:tapni_app/utils/phone_utils.dart';
 import 'package:tapni_app/utils/preference_helper.dart';
 
@@ -38,8 +39,10 @@ class ContactsSyncService {
     await SharedPrefHelper.putBool(_promptKey(userId), true);
   }
 
-  static Future<PermissionStatus> requestPermission() {
-    return Permission.contacts.request();
+  static Future<PermissionStatus> requestPermission() async {
+    final granted = await ContactsHelper.ensurePermission(openSettings: false);
+    if (granted) return PermissionStatus.granted;
+    return Permission.contacts.status;
   }
 
   static Future<List<Map<String, dynamic>>> readDeviceContacts() async {

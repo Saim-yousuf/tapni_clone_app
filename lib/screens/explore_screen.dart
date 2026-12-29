@@ -114,7 +114,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final saved = await ExploreLocation.load();
     var location = saved;
     if (saved == null || saved.isCurrent) {
-      final loc = await LocationHelper.getCurrentLocation(openSettings: false);
+      final allowed = await LocationHelper.ensurePermission(openSettings: true);
+      final loc = allowed
+          ? await LocationHelper.getCurrentLocation(openSettings: false)
+          : null;
       if (loc != null) {
         final city = await ExploreGeocoder.cityAt(loc.latitude, loc.longitude);
         location = ExploreLocation(

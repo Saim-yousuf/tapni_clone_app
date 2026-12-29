@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/location_helper.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
@@ -151,13 +152,25 @@ class _ExploreDeliveryMapPickerScreenState
 
   Future<void> _goToMyLocation() async {
     setState(() => _locating = true);
-    final location = await LocationHelper.getCurrentLocation();
+    final allowed = await LocationHelper.ensurePermission(openSettings: true);
+    if (!mounted) return;
+    if (!allowed) {
+      setState(() => _locating = false);
+      showAppToast(
+        context,
+        context.l10n.couldNotGetLocationPleaseEnableGPSPermission,
+        kind: AppToastKind.warning,
+      );
+      return;
+    }
+    final location =
+        await LocationHelper.getCurrentLocation(openSettings: false);
     if (!mounted) return;
     if (location == null) {
       setState(() => _locating = false);
       showAppToast(
         context,
-        'Location permission required',
+        context.l10n.couldNotGetLocationPleaseEnableGPSPermission,
         kind: AppToastKind.warning,
       );
       return;

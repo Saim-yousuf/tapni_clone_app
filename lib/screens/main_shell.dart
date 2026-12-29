@@ -9,6 +9,7 @@ import 'package:tapni_app/providers/leads_provider.dart';
 import 'package:tapni_app/providers/notification_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/providers/auth_provider.dart';
+import 'package:tapni_app/providers/chat_provider.dart';
 import 'package:tapni_app/providers/connectivity_provider.dart';
 import 'package:tapni_app/screens/analytics_screen.dart';
 import 'package:tapni_app/screens/find_user_screen.dart';
@@ -362,11 +363,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       context,
       listen: false,
     );
+    final chatProvider = Provider.of<ChatProvider>(
+      context,
+      listen: false,
+    );
     await Future.wait([
       profileProvider.fetchProfile(),
       profileProvider.fetchLinkCatalog(),
       leadsProvider.fetchLeads(),
       leadsProvider.fetchCategories(),
+      chatProvider.flushOutbox(),
     ]);
   }
 

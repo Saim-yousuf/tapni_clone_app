@@ -2,6 +2,7 @@ import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:tapni_app/utils/contacts_helper.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
@@ -75,12 +76,12 @@ class _ContactsSearchScreenState extends State<ContactsSearchScreen> {
     });
 
     final invitationProvider = context.read<InvitationProvider>();
-    final status = await Permission.contacts.request();
-    if (!status.isGranted) {
+    final granted = await ContactsHelper.ensurePermission(openSettings: true);
+    if (!granted) {
       if (!mounted) return;
       setState(() {
         _loadingDevice = false;
-        _deviceError = context.l10n.contactsPermissionRequired;
+        _deviceError = context.l10n.contactsPermissionDeniedOpenSettings;
       });
       return;
     }

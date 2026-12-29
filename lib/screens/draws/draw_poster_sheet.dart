@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/utils/draw_deep_link.dart';
+import 'package:tapni_app/utils/photos_helper.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 import 'package:tapni_app/widgets/draw_ui_kit.dart';
 
@@ -89,6 +90,17 @@ Future<void> showDrawPosterSheet(
               label: sheetL10n.drawsDownloadPoster,
             onPressed: () async {
               try {
+                final hasGallery = await PhotosHelper.ensureGallerySave();
+                if (!hasGallery) {
+                  if (ctx.mounted) {
+                    showAppToast(
+                      ctx,
+                      sheetL10n.couldNotSaveCheckGalleryPermission,
+                      kind: AppToastKind.warning,
+                    );
+                  }
+                  return;
+                }
                 final boundary = key.currentContext?.findRenderObject()
                     as RenderRepaintBoundary?;
                 if (boundary == null) return;

@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:tapni_app/utils/camera_helper.dart';
+import 'package:tapni_app/utils/photos_helper.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/models/profile.dart';
 import 'package:tapni_app/repository/auth_repo.dart';
@@ -106,10 +108,10 @@ class _ScanScreenState extends State<ScanScreen> {
       return;
     }
 
-    final status = await Permission.camera.request();
+    final granted = await CameraHelper.ensurePermission(openSettings: false);
     if (!mounted) return;
     setState(() {
-      _cameraGranted = status.isGranted;
+      _cameraGranted = granted;
       _permissionChecked = true;
     });
   }
@@ -401,6 +403,20 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _pickFromGallery() async {
+    if (!kIsWeb) {
+      final allowed =
+          await PhotosHelper.ensurePickFromGallery(openSettings: true);
+      if (!allowed) {
+        if (!mounted) return;
+        showAppToast(
+          context,
+          context.l10n.couldNotSaveCheckGalleryPermission,
+          kind: AppToastKind.warning,
+        );
+        return;
+      }
+    }
+
     // mobile_scanner.analyzeImage() is mobile-only; web throws UnsupportedError.
     if (kIsWeb) {
       if (!mounted) return;
@@ -498,6 +514,7 @@ class _ScanScreenState extends State<ScanScreen> {
             _CameraErrorView(
               message: context.l10n.cameraPermissionIsRequiredToScan,
               onRetry: _requestCameraPermission,
+              onOpenSettings: () => openAppSettings(),
             ),
           ] else
             const Center(
@@ -598,8 +615,13 @@ class _ViewfinderMaskPainter extends CustomPainter {
 class _CameraErrorView extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
+  final VoidCallback? onOpenSettings;
 
-  const _CameraErrorView({required this.message, required this.onRetry});
+  const _CameraErrorView({
+    required this.message,
+    required this.onRetry,
+    this.onOpenSettings,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -622,6 +644,13 @@ class _CameraErrorView extends StatelessWidget {
             onPressed: onRetry,
             child: Text(context.l10n.allowCamera),
           ),
+          if (onOpenSettings != null) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: onOpenSettings,
+              child: Text(context.l10n.openSettings),
+            ),
+          ],
         ],
       ),
     );

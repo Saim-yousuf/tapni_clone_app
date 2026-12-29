@@ -326,6 +326,7 @@ class WaChatListTile extends StatelessWidget {
   final Widget? previewIcon;
   final bool showDivider;
   final bool verified;
+  final bool showChevron;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
@@ -343,6 +344,7 @@ class WaChatListTile extends StatelessWidget {
     this.previewIcon,
     this.showDivider = true,
     this.verified = false,
+    this.showChevron = true,
     required this.onTap,
     this.onLongPress,
   });
@@ -429,7 +431,7 @@ class WaChatListTile extends StatelessWidget {
                                     horizontal: 6,
                                   ),
                                   decoration: const BoxDecoration(
-                                    color: WaUi.accent,
+                                    color: WaUi.buttonDark,
                                     borderRadius: BorderRadius.all(
                                       Radius.circular(10),
                                     ),
@@ -451,12 +453,14 @@ class WaChatListTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 22,
-                    color: Color(0xFFC7C7CC),
-                  ),
+                  if (showChevron) ...const [
+                    SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 22,
+                      color: Color(0xFFC7C7CC),
+                    ),
+                  ],
                 ],
               ),
             ),
