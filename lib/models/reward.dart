@@ -20,12 +20,27 @@ class RewardTheme {
 
   factory RewardTheme.fromJson(Map<String, dynamic> json) {
     return RewardTheme(
-      cardBackgroundColor: _parseColor(json['cardBackgroundColor'], const Color(0xFF000000)),
-      cardTextColor: _parseColor(json['cardTextColor'], const Color(0xFFFFFFFF)),
+      cardBackgroundColor: _parseColor(
+        json['cardBackgroundColor'],
+        const Color(0xFF000000),
+      ),
+      cardTextColor: _parseColor(
+        json['cardTextColor'],
+        const Color(0xFFFFFFFF),
+      ),
       stampColor: _parseColor(json['stampColor'], const Color(0xFF000000)),
-      stampBorderColor: _parseColor(json['stampBorderColor'], const Color(0xFFCCCCCC)),
-      screenBackgroundColor: _parseColor(json['screenBackgroundColor'], const Color(0xFFFFFFFF)),
-      screenTextColor: _parseColor(json['screenTextColor'], const Color(0xFF000000)),
+      stampBorderColor: _parseColor(
+        json['stampBorderColor'],
+        const Color(0xFFCCCCCC),
+      ),
+      screenBackgroundColor: _parseColor(
+        json['screenBackgroundColor'],
+        const Color(0xFFFFFFFF),
+      ),
+      screenTextColor: _parseColor(
+        json['screenTextColor'],
+        const Color(0xFF000000),
+      ),
     );
   }
 
@@ -126,7 +141,9 @@ class RewardProgram {
   String get earnRuleLabel {
     if (hasLinkedItem) {
       final name = eligibleCatalogItemName.trim();
-      return name.isNotEmpty ? 'Buy $name to earn stamps' : 'Buy linked item to earn stamps';
+      return name.isNotEmpty
+          ? 'Buy $name to earn stamps'
+          : 'Buy linked item to earn stamps';
     }
     final text = earnDescription.trim();
     if (text.isNotEmpty) return text;
@@ -157,7 +174,9 @@ class RewardProgram {
     if (designJson is Map<String, dynamic>) {
       design = LoyaltyCardDesign.fromJson(designJson);
     } else if (designJson is Map) {
-      design = LoyaltyCardDesign.fromJson(Map<String, dynamic>.from(designJson));
+      design = LoyaltyCardDesign.fromJson(
+        Map<String, dynamic>.from(designJson),
+      );
     }
 
     final logo = json['logo']?.toString() ?? '';
@@ -200,8 +219,7 @@ class RewardProgram {
       businessUsername: businessUsername,
       businessPhoto: businessPhoto,
       design: design,
-      eligibleCatalogItemId:
-          json['eligibleCatalogItemId']?.toString() ?? '',
+      eligibleCatalogItemId: json['eligibleCatalogItemId']?.toString() ?? '',
       eligibleCatalogItemName:
           json['eligibleCatalogItemName']?.toString() ?? '',
       eligibleCatalogType: json['eligibleCatalogType']?.toString() ?? '',
@@ -226,11 +244,11 @@ class RewardStats {
   });
 
   factory RewardStats.fromJson(Map<String, dynamic> json) => RewardStats(
-        totalEnrollments: (json['totalEnrollments'] as num?)?.toInt() ?? 0,
-        totalStampsGiven: (json['totalStampsGiven'] as num?)?.toInt() ?? 0,
-        rewardsGiven: (json['rewardsGiven'] as num?)?.toInt() ?? 0,
-        visits: (json['visits'] as num?)?.toInt() ?? 0,
-      );
+    totalEnrollments: (json['totalEnrollments'] as num?)?.toInt() ?? 0,
+    totalStampsGiven: (json['totalStampsGiven'] as num?)?.toInt() ?? 0,
+    rewardsGiven: (json['rewardsGiven'] as num?)?.toInt() ?? 0,
+    visits: (json['visits'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class RewardEnrollment {
@@ -239,9 +257,11 @@ class RewardEnrollment {
   final String programId;
   final int stamps;
   final String status;
+  final String? customerId;
   final String? customerName;
   final String? customerUsername;
   final String? customerPhoto;
+
   /// Figma row meta — e.g. "Enrolled By You" / "Enrolled By Order #1001".
   final String? enrolledByLabel;
   final String? claimMethod;
@@ -254,6 +274,7 @@ class RewardEnrollment {
     this.programId = '',
     this.stamps = 0,
     this.status = 'ACTIVE',
+    this.customerId,
     this.customerName,
     this.customerUsername,
     this.customerPhoto,
@@ -264,14 +285,11 @@ class RewardEnrollment {
   });
 
   bool get isCompleted =>
-      status == 'COMPLETED' ||
-      status == 'CLAIM_PENDING' ||
-      status == 'CLAIMED';
+      status == 'COMPLETED' || status == 'CLAIM_PENDING' || status == 'CLAIMED';
   bool get canClaim => status == 'COMPLETED';
   bool get isClaimPending => status == 'CLAIM_PENDING';
   bool get isClaimed => status == 'CLAIMED';
-  bool get canMarkClaimed =>
-      status == 'COMPLETED' || status == 'CLAIM_PENDING';
+  bool get canMarkClaimed => status == 'COMPLETED' || status == 'CLAIM_PENDING';
 
   factory RewardEnrollment.fromJson(Map<String, dynamic> json) {
     RewardProgram? prog;
@@ -283,10 +301,16 @@ class RewardEnrollment {
       progId = json['program']?.toString() ?? '';
     }
 
+    String? customerId;
     String? customerName;
     String? customerUsername;
     String? customerPhoto;
     final userJson = json['user'] ?? json['customer'];
+    if (userJson is Map) {
+      customerId = (userJson['_id'] ?? userJson['id'])?.toString();
+    } else if (userJson != null) {
+      customerId = userJson.toString();
+    }
     if (userJson is Map<String, dynamic>) {
       customerName = userJson['name']?.toString().trim();
       if (customerName != null && customerName.isEmpty) customerName = null;
@@ -309,11 +333,13 @@ class RewardEnrollment {
       programId: progId,
       stamps: (json['stamps'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? 'ACTIVE',
+      customerId: customerId,
       customerName: customerName,
       customerUsername: customerUsername,
       customerPhoto: customerPhoto,
-      enrolledByLabel:
-          (enrolledBy != null && enrolledBy.isNotEmpty) ? enrolledBy : null,
+      enrolledByLabel: (enrolledBy != null && enrolledBy.isNotEmpty)
+          ? enrolledBy
+          : null,
       claimMethod: json['claimMethod']?.toString(),
       claimOrderId: json['claimOrderId']?.toString(),
       claimedAt: claimedAtRaw != null && claimedAtRaw.isNotEmpty
@@ -340,6 +366,7 @@ class RewardEnrollment {
       programId: programId,
       stamps: stamps ?? this.stamps,
       status: status ?? this.status,
+      customerId: customerId,
       customerName: customerName ?? this.customerName,
       customerUsername: customerUsername ?? this.customerUsername,
       customerPhoto: customerPhoto ?? this.customerPhoto,

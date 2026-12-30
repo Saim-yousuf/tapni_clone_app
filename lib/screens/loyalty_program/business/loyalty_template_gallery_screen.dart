@@ -69,15 +69,15 @@ class _LoyaltyTemplateGalleryScreenState
       _loadingCommunity = false;
       if (res.success && res.data != null) {
         final data = res.data;
-        final list = data is Map && data['data'] != null
-            ? data['data']
-            : data;
+        final list = data is Map && data['data'] != null ? data['data'] : data;
         if (list is List) {
           _community = list
               .whereType<Map>()
-              .map((e) => PublishedLoyaltyTemplate.fromJson(
-                    Map<String, dynamic>.from(e),
-                  ))
+              .map(
+                (e) => PublishedLoyaltyTemplate.fromJson(
+                  Map<String, dynamic>.from(e),
+                ),
+              )
               .toList();
         } else {
           _community = [];
@@ -115,8 +115,8 @@ class _LoyaltyTemplateGalleryScreenState
       final raw = res.data is Map && res.data['design'] != null
           ? res.data
           : (res.data is Map && res.data['data'] != null
-              ? res.data['data']
-              : null);
+                ? res.data['data']
+                : null);
       if (raw is Map && raw['design'] is Map) {
         design = LoyaltyCardDesign.fromJson(
           Map<String, dynamic>.from(raw['design'] as Map),
@@ -260,10 +260,7 @@ class _LoyaltyTemplateGalleryScreenState
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: PillButton(
-                label: 'Create Blank',
-                onPressed: _startBlank,
-              ),
+              child: PillButton(label: 'Create Blank', onPressed: _startBlank),
             ),
           ],
         ),
@@ -339,16 +336,9 @@ class _CuratedGrid extends StatelessWidget {
         ),
       );
     }
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 20,
-        crossAxisSpacing: 14,
-        childAspectRatio: 0.68,
-      ),
-      itemCount: templates.length,
-      itemBuilder: (_, i) {
+    return _TwoColumnList(
+      count: templates.length,
+      itemBuilder: (i) {
         final t = templates[i];
         return _NamedPreviewCard(
           name: t.displayName(preferAr),
@@ -398,16 +388,9 @@ class _CommunityGrid extends StatelessWidget {
     return RefreshIndicator(
       color: Colors.black,
       onRefresh: () async => onRefresh(),
-      child: GridView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 20,
-          crossAxisSpacing: 14,
-          childAspectRatio: 0.68,
-        ),
-        itemCount: templates.length,
-        itemBuilder: (_, i) {
+      child: _TwoColumnList(
+        count: templates.length,
+        itemBuilder: (i) {
           final t = templates[i];
           return _NamedPreviewCard(
             name: t.name,
@@ -442,18 +425,24 @@ class _NamedPreviewCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: AspectRatio(
+              aspectRatio: 0.62,
               child: ColoredBox(
                 color: const Color(0xFFF4F4F6),
-                child: child,
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(width: 200, child: child),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             name,
             maxLines: 1,
@@ -469,6 +458,38 @@ class _NamedPreviewCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _TwoColumnList extends StatelessWidget {
+  final int count;
+  final Widget Function(int index) itemBuilder;
+
+  const _TwoColumnList({required this.count, required this.itemBuilder});
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = (count + 1) ~/ 2;
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      itemCount: rows,
+      itemBuilder: (_, r) {
+        final i = r * 2;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: itemBuilder(i)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: i + 1 < count ? itemBuilder(i + 1) : const SizedBox(),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

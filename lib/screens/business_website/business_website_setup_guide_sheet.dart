@@ -208,9 +208,8 @@ const _kBusinessTopics = <_GuideTopic>[
     title: 'Grow',
     blurb: 'Extra tools after your site is running',
     explainer:
-        'These are optional. POS connect pushes orders into kitchen/POS tools you already use. '
-        'Banner ads promote your business inside Barqody. '
-        'You can ignore both until the website and orders are working smoothly.',
+        'These are optional. Banner ads promote your business inside Barqody. '
+        'You can ignore it until the website and orders are working smoothly.',
     icon: Icons.trending_up_rounded,
   ),
 ];
@@ -620,12 +619,6 @@ class _BusinessWebsiteSetupGuideScreenState
       ];
 
   List<_GuideStep> get _growSteps => const [
-        _GuideStep(
-          title: 'POS connect',
-          body:
-              'Use this only if you already run a kitchen/POS system and want Barqody orders to appear there. It does not replace Orders & Bookings inside the app.',
-          where: 'Business Suite → POS',
-        ),
         _GuideStep(
           title: 'Banner ads',
           body:

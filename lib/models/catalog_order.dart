@@ -401,8 +401,16 @@ class CatalogOrder {
     );
   }
 
+  bool get isFreeRewardOrder {
+    final m = paymentMethod.trim().toLowerCase();
+    return m == 'free_reward' || m == 'free';
+  }
+
   String get paymentLabel {
     final method = paymentMethod.trim().toLowerCase();
+    if (method == 'free_reward' || method == 'free') {
+      return 'Free reward · no charge';
+    }
     final pStatus = paymentStatus.trim().toLowerCase();
     if (pStatus == 'not_required') {
       return 'No payment required';

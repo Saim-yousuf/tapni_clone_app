@@ -124,7 +124,7 @@ class _ExploreOfferDetailScreenState extends State<ExploreOfferDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _OfferStampCard(
+                    OfferStampCard(
                       offer: offer,
                       totalStamps: totalStamps,
                       filledStamps: _filledStamps,
@@ -337,13 +337,14 @@ class _EnrollCta extends StatelessWidget {
   }
 }
 
-class _OfferStampCard extends StatelessWidget {
+class OfferStampCard extends StatelessWidget {
   final ExploreOffer offer;
   final int totalStamps;
   final int filledStamps;
   final String? logoUrl;
 
-  const _OfferStampCard({
+  const OfferStampCard({
+    super.key,
     required this.offer,
     required this.totalStamps,
     required this.filledStamps,

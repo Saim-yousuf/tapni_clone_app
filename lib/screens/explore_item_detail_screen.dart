@@ -568,9 +568,7 @@ class _ExploreItemDetailScreenState extends State<ExploreItemDetailScreen> {
                             ),
                           ),
                         ),
-                        if (!_isStay &&
-                            !_isService &&
-                            (widget.profile.id ?? '').isNotEmpty)
+                        if (!_isStay && (widget.profile.id ?? '').isNotEmpty)
                           RewardHint(
                             businessId: widget.profile.id!,
                             businessName: _businessName,

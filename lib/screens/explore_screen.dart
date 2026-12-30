@@ -11,13 +11,11 @@ import 'package:tapni_app/screens/draws/explore_draws_see_all_screen.dart';
 import 'package:tapni_app/screens/draws/user_draw_detail_screen.dart';
 import 'package:tapni_app/widgets/draw_cards.dart';
 import 'package:tapni_app/models/explore_filters.dart';
-import 'package:tapni_app/models/reward.dart';
 import 'package:tapni_app/providers/connectivity_provider.dart';
 import 'package:tapni_app/providers/explore_cart_provider.dart';
 import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/repository/explore_repo.dart';
-import 'package:tapni_app/repository/reward_repo.dart';
-import 'package:tapni_app/screens/loyalty_program/customer/business_rewards_screen.dart';
+import 'package:tapni_app/screens/explore_rewards_screen.dart';
 import 'package:tapni_app/screens/explore_cart_screen.dart';
 import 'package:tapni_app/screens/explore_search_screen.dart';
 import 'package:tapni_app/screens/explore_see_all_screen.dart';
@@ -40,7 +38,6 @@ import 'package:tapni_app/widgets/explore_location_sheet.dart';
 import 'package:tapni_app/widgets/notification_icon_button.dart';
 import 'package:tapni_app/widgets/pro_upgrade_sheet.dart';
 import 'package:tapni_app/widgets/profile_screen_shimmer.dart';
-import 'package:tapni_app/widgets/stamp_card.dart';
 import 'package:tapni_app/widgets/wa_tools_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -62,7 +59,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   List<ExploreBusiness> _businesses = [];
   List<ExploreOffer> _offers = [];
-  Map<String, int> _myStamps = {};
   List<ExploreItem> _items = [];
   List<ExploreItem> _deals = [];
   List<ExploreCoupon> _coupons = [];
@@ -195,7 +191,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     final parsed = _repo.parseNearby(res.data);
-    if (parsed.offers.isNotEmpty) unawaited(_loadMyStamps());
     final nearby = await _drawRepo.fetchNearbyDraws(
       lat: _location?.latitude,
       lng: _location?.longitude,
@@ -222,40 +217,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _categories = _repo.parseCategories(results[2].data);
       }
     });
-  }
-
-  Future<void> _loadMyStamps() async {
-    final res = await RewardRepo().getMyEnrollments();
-    if (!mounted || !res.success) return;
-    final data = res.data;
-    final list = data is List
-        ? data
-        : (data is Map ? data['data'] as List? ?? const [] : const []);
-    setState(() {
-      _myStamps = {
-        for (final raw in list.whereType<Map<String, dynamic>>())
-          RewardEnrollment.fromJson(raw).programId:
-              RewardEnrollment.fromJson(raw).stamps,
-      };
-    });
-  }
-
-  Future<void> _openStampCard(ExploreOffer offer) async {
-    final rewards = await RewardRepo().getBusinessRewards(offer.businessId);
-    if (!mounted) return;
-    if (rewards.isEmpty) {
-      await ExploreActions.openOffer(context, offer);
-    } else {
-      await Navigator.of(context).push(
-        AppPageRoute(
-          builder: (_) => BusinessRewardsScreen(
-            businessId: offer.businessId,
-            businessName: offer.businessName,
-          ),
-        ),
-      );
-    }
-    if (mounted) await _loadMyStamps();
   }
 
   double _bottomSpace(BuildContext context) {
@@ -677,6 +638,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 icon,
                 () => _openSearch(section: section),
               ),
+            ExploreShortcut(
+              'Rewards',
+              Icons.card_giftcard_outlined,
+              () => Navigator.of(context).push(
+                AppPageRoute(
+                  builder: (_) => ExploreRewardsScreen(offers: _offers),
+                ),
+              ),
+            ),
           ],
         ),
         if (slides.isNotEmpty) ...[
@@ -755,23 +725,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   },
                 ),
             ]),
-          if (_offers.isNotEmpty) ...[
-            _sectionHeader(palette, 'Stamp cards', onSeeAll: _openOffers),
-            _rail([
-              for (final offer in _offers.take(8))
-                StampCard(
-                  width: 280,
-                  title: offer.title,
-                  businessName: offer.businessName,
-                  photo: offer.businessPhoto,
-                  rule: offer.earnRule,
-                  reward: offer.rewardName,
-                  total: offer.stamps,
-                  done: _myStamps[offer.id] ?? 0,
-                  onTap: () => _openStampCard(offer),
-                ),
-            ]),
-          ],
           ..._itemSection(
             palette,
             'Deals for you',

@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/models/reward.dart';
 import 'package:tapni_app/repository/reward_repo.dart';
+import 'package:tapni_app/screens/loyalty_program/customer/claim_reward_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/customer/stamp_history_screen.dart';
-import 'package:tapni_app/screens/scan_screen.dart';
 import 'package:tapni_app/screens/scanned_profile_screen.dart';
+import 'package:tapni_app/utils/api_handler.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/loyalty_card_design_renderer.dart';
@@ -28,54 +29,48 @@ class _CustomerProgramDetailsScreenState
   static const _howToBg = Color(0xFFF5F5F5);
 
   late RewardEnrollment _enrollment;
-  bool _claiming = false;
+  final bool _claiming = false;
 
   @override
   void initState() {
     super.initState();
     _enrollment = widget.enrollment;
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final res = await RewardRepo().getMyEnrollments();
+    if (!mounted || !res.success) return;
+    final data = res.data;
+    final rows = data is List
+        ? data
+        : (data is Map ? (data['data'] as List? ?? const []) : const []);
+    for (final raw in rows.whereType<Map>()) {
+      final e = RewardEnrollment.fromJson(Map<String, dynamic>.from(raw));
+      if (e.id == _enrollment.id) {
+        setState(() {
+          _enrollment = e.copyWith(program: _enrollment.program ?? e.program);
+        });
+        return;
+      }
+    }
   }
 
   Future<void> _claimReward() async {
     if (_claiming) return;
-    setState(() => _claiming = true);
-    final res = await RewardRepo().claimReward(_enrollment.id);
-    if (!mounted) return;
-    setState(() => _claiming = false);
-    if (res.success) {
-      final data = res.data;
-      Map<String, dynamic>? enrollmentJson;
-      if (data is Map) {
-        final map = Map<String, dynamic>.from(data);
-        final nested = map['enrollment'] ?? map['data']?['enrollment'] ?? map;
-        if (nested is Map) {
-          enrollmentJson = Map<String, dynamic>.from(nested);
-        }
-      }
-      if (enrollmentJson != null) {
-        final updated = RewardEnrollment.fromJson(enrollmentJson);
-        setState(() {
-          _enrollment = updated.copyWith(
-            program: updated.program ?? _enrollment.program,
-          );
-        });
-      } else {
-        setState(() {
-          _enrollment = _enrollment.copyWith(status: 'CLAIM_PENDING');
-        });
-      }
-      showAppToast(
-            context,
-            'Claim sent — no charge. Show this to staff or wait for confirmation.',
-            kind: AppToastKind.success,
-          );
-    } else {
-      showAppToast(
-            context,
-            res.message ?? 'Could not claim reward',
-            kind: AppToastKind.error,
-          );
-    }
+    final res = await Navigator.of(context).push<ApiResponse>(
+      AppPageRoute(builder: (_) => ClaimRewardScreen(enrollment: _enrollment)),
+    );
+    if (!mounted || res == null) return;
+    setState(() {
+      _enrollment = _enrollment.copyWith(status: 'CLAIM_PENDING');
+    });
+    showAppToast(
+      context,
+      'Claim sent — no charge. The business will confirm soon.',
+      kind: AppToastKind.success,
+    );
+    _refresh();
   }
 
   @override
@@ -105,18 +100,7 @@ class _CustomerProgramDetailsScreenState
       body: SafeArea(
         child: Column(
           children: [
-            BarqodyTitleBar(
-              title: 'Reward',
-              trailing: CircleAssetButton(
-                asset: 'assets/images/png/scan-icon-1.png',
-                iconSize: 18,
-                onTap: () {
-                  Navigator.of(context).push(
-                    AppPageRoute(builder: (_) => const ScanScreen()),
-                  );
-                },
-              ),
-            ),
+            const BarqodyTitleBar(title: 'Reward'),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -136,6 +120,12 @@ class _CustomerProgramDetailsScreenState
                       avatarUrl: avatarUrl,
                       currentStamps: currentStamps,
                       totalStamps: totalStamps,
+                    ),
+                    const SizedBox(height: 12),
+                    _ProgressPanel(
+                      enrollment: enrollment,
+                      totalStamps: totalStamps,
+                      rewardName: rewardName,
                     ),
                     const SizedBox(height: 16),
                     _HowToEarnCard(
@@ -169,7 +159,8 @@ class _CustomerProgramDetailsScreenState
                           ),
                         );
                       },
-                      enabled: program?.businessId != null &&
+                      enabled:
+                          program?.businessId != null &&
                           program!.businessId!.isNotEmpty,
                     ),
                     const SizedBox(height: 16),
@@ -195,42 +186,6 @@ class _CustomerProgramDetailsScreenState
                         ),
                       ),
                       const SizedBox(height: 16),
-                    ] else if (enrollment.isClaimPending) ...[
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF8E8),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          'Claim pending — waiting for the business to confirm your reward.',
-                          style: WaUi.body.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ] else if (enrollment.isClaimed) ...[
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8F8EF),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          'Reward claimed. Enjoy!',
-                          style: WaUi.body.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
                     ],
                     PillButton(
                       label: 'View History',
@@ -238,9 +193,8 @@ class _CustomerProgramDetailsScreenState
                       onPressed: () {
                         Navigator.of(context).push(
                           AppPageRoute(
-                            builder: (_) => StampHistoryScreen(
-                              enrollment: enrollment,
-                            ),
+                            builder: (_) =>
+                                StampHistoryScreen(enrollment: enrollment),
                           ),
                         );
                       },
@@ -335,10 +289,8 @@ class _StampHeroCard extends StatelessWidget {
                       width: 56,
                       height: 56,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _LogoFallback(
-                        name: businessName,
-                        theme: theme,
-                      ),
+                      errorBuilder: (_, _, _) =>
+                          _LogoFallback(name: businessName, theme: theme),
                     ),
                   )
                 else
@@ -369,8 +321,8 @@ class _StampHeroCard extends StatelessWidget {
                     final cols = totalStamps <= 6
                         ? 3
                         : totalStamps <= 9
-                            ? 3
-                            : 4;
+                        ? 3
+                        : 4;
                     final gap = 12.0;
                     final size =
                         ((constraints.maxWidth - gap * (cols - 1)) / cols)
@@ -577,10 +529,7 @@ class _VisitBusinessRow extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: WaUi.caption.copyWith(
-                        fontSize: 12,
-                        color: muted,
-                      ),
+                      style: WaUi.caption.copyWith(fontSize: 12, color: muted),
                     ),
                   ],
                 ),
@@ -593,6 +542,166 @@ class _VisitBusinessRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ProgressPanel extends StatelessWidget {
+  final RewardEnrollment enrollment;
+  final int totalStamps;
+  final String rewardName;
+
+  const _ProgressPanel({
+    required this.enrollment,
+    required this.totalStamps,
+    required this.rewardName,
+  });
+
+  static String _date(DateTime d) {
+    const m = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final l = d.toLocal();
+    return '${l.day} ${m[l.month - 1]} ${l.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = enrollment;
+    final total = totalStamps <= 0 ? 1 : totalStamps;
+    final have = e.stamps.clamp(0, total);
+    final left = total - have;
+    final done = e.isCompleted;
+
+    late final IconData icon;
+    late final String title;
+    late final String subtitle;
+    if (e.isClaimed) {
+      icon = Icons.verified_rounded;
+      title = 'Reward claimed';
+      subtitle = e.claimedAt != null
+          ? 'You got your $rewardName on ${_date(e.claimedAt!)}'
+          : 'You got your $rewardName. Enjoy!';
+    } else if (e.isClaimPending) {
+      icon = Icons.hourglass_top_rounded;
+      title = 'Claim sent';
+      subtitle = 'Waiting for the business to confirm your $rewardName';
+    } else if (e.canClaim) {
+      icon = Icons.emoji_events_rounded;
+      title = 'You won!';
+      subtitle = 'Card complete. Your $rewardName is ready to claim';
+    } else {
+      icon = Icons.local_activity_outlined;
+      title = '$left more ${left == 1 ? 'stamp' : 'stamps'} to go';
+      subtitle = 'Collect $total stamps to get $rewardName';
+    }
+
+    final solid = done;
+    final fg = solid ? Colors.white : Colors.black;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: solid ? Colors.black : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: solid ? Colors.black : const Color(0xFFE6E6E6),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: solid
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : const Color(0xFFF2F2F2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: fg, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: WaUi.body.copyWith(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: fg,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: WaUi.body.copyWith(
+                        fontSize: 13,
+                        height: 1.3,
+                        color: solid
+                            ? Colors.white.withValues(alpha: 0.75)
+                            : const Color(0xFF6B6B6B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '$have/$total',
+                    style: WaUi.body.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: fg,
+                    ),
+                  ),
+                  Text(
+                    'stamps',
+                    style: WaUi.body.copyWith(
+                      fontSize: 11,
+                      color: solid
+                          ? Colors.white.withValues(alpha: 0.7)
+                          : const Color(0xFF6B6B6B),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: have / total,
+              minHeight: 8,
+              backgroundColor: solid
+                  ? Colors.white.withValues(alpha: 0.2)
+                  : const Color(0xFFEDEDED),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                solid ? Colors.white : Colors.black,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

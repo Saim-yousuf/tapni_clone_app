@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:tapni_app/models/catalog_item.dart';
 import 'package:tapni_app/models/catalog_order.dart';
@@ -52,6 +54,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   bool _isLoading = true;
   bool _loadFailed = false;
   bool _isUpdating = false;
+  bool _reviewed = false;
   bool _billExpanded = false;
   bool _timelineExpanded = true;
 
@@ -77,6 +80,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       _isLoading = false;
     });
     final loaded = result.order;
+    if (!widget.isBusinessView && loaded != null) {
+      unawaited(_checkReviewed(loaded));
+    }
     if (widget.isBusinessView &&
         loaded != null &&
         !loaded.isRead &&
@@ -118,9 +124,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 const SizedBox(height: 8),
                 Text(
                   body,
-                  style: WaUi.body.copyWith(
-                    color: BarqodyChrome.secondaryText,
-                  ),
+                  style: WaUi.body.copyWith(color: BarqodyChrome.secondaryText),
                 ),
                 const SizedBox(height: 18),
                 PillButton(
@@ -233,8 +237,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (!mounted) return;
     await _loadOrder();
     if (!mounted) return;
-    if (result != null &&
-        result.outcome == StripeCheckoutOutcome.success) {
+    if (result != null && result.outcome == StripeCheckoutOutcome.success) {
       showAppToast(
         context,
         'Payment received — business notified',
@@ -298,9 +301,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
               Text(
                 'Enter the tracking code from your receipt or SMS.',
-                style: WaUi.body.copyWith(
-                  color: BarqodyChrome.secondaryText,
-                ),
+                style: WaUi.body.copyWith(color: BarqodyChrome.secondaryText),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -346,8 +347,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final ref = order.hasToken
         ? '#${order.tokenNumber}'
         : (order.publicPaymentRef.isNotEmpty
-            ? order.publicPaymentRef
-            : order.id);
+              ? order.publicPaymentRef
+              : order.id);
     await Clipboard.setData(ClipboardData(text: ref));
     if (!mounted) return;
     showAppToast(context, 'Copied $ref', kind: AppToastKind.success);
@@ -421,9 +422,32 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _openHelp() async {
-    await Navigator.of(context).push(
-      AppPageRoute(builder: (_) => const HelpCenterScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push(AppPageRoute(builder: (_) => const HelpCenterScreen()));
+  }
+
+  String _reviewKey(String orderId) {
+    final me = context.read<ProfileProvider>().profile.id ?? '';
+    return 'reviewed_${me}_order_$orderId';
+  }
+
+  Future<void> _checkReviewed(CatalogOrder order) async {
+    if (order.id.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    if (prefs.getBool(_reviewKey(order.id)) == true) {
+      setState(() => _reviewed = true);
+      return;
+    }
+    final res = await ReviewRepo().orderReviewStatus(order.id);
+    if (!mounted || !res.success) return;
+    final data = res.data;
+    final root = data is Map ? (data['data'] ?? data) : null;
+    if (root is Map && root['reviewed'] == true) {
+      await prefs.setBool(_reviewKey(order.id), true);
+      if (mounted) setState(() => _reviewed = true);
+    }
   }
 
   Future<void> _leaveReview(CatalogOrder order) async {
@@ -440,8 +464,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       rating: result.rating,
       text: result.text,
       targetLabel: order.businessName,
+      orderId: order.id,
     );
     if (!mounted) return;
+    if (res.success) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_reviewKey(order.id), true);
+      if (!mounted) return;
+      setState(() => _reviewed = true);
+    }
     showAppToast(
       context,
       res.success ? 'Review saved' : (res.message ?? 'Could not save review'),
@@ -491,9 +522,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       '${catalogItems.length} item${catalogItems.length == 1 ? '' : 's'} added to cart',
       kind: AppToastKind.success,
     );
-    await Navigator.of(context).push(
-      AppPageRoute(builder: (_) => const ExploreCartScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push(AppPageRoute(builder: (_) => const ExploreCartScreen()));
   }
 
   void _viewProfile({required String? userId, required String? username}) {
@@ -501,30 +532,30 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     Navigator.push(
       context,
       AppPageRoute(
-        builder: (_) => ScannedProfileScreen(
-          user: userId,
-          username: username,
-        ),
+        builder: (_) => ScannedProfileScreen(user: userId, username: username),
       ),
     );
   }
 
   Future<void> _openMore(CatalogOrder order) async {
     final isBiz = widget.isBusinessView;
-    final showPayment = order.paymentMethod.toLowerCase() == 'online' &&
-        order.id.isNotEmpty;
+    final showPayment =
+        order.paymentMethod.toLowerCase() == 'online' && order.id.isNotEmpty;
     // Primary CTAs live in the bottom bar — don't duplicate them here.
-    final bottomShowsReorder = !isBiz &&
+    final bottomShowsReorder =
+        !isBiz &&
         order.status == OrderStatus.completed &&
         (order.kind == 'order' || order.kind == 'table');
-    final showReorder = !isBiz &&
+    final showReorder =
+        !isBiz &&
         !bottomShowsReorder &&
         (order.kind == 'order' || order.kind == 'table') &&
         order.items.isNotEmpty &&
         (order.status == OrderStatus.completed ||
             order.status == OrderStatus.cancelled ||
             order.status == OrderStatus.noShow);
-    final bottomShowsRefund = isBiz &&
+    final bottomShowsRefund =
+        isBiz &&
         order.canBusinessRefund &&
         order.status != OrderStatus.held &&
         order.status != OrderStatus.pending &&
@@ -551,10 +582,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SheetHeader(
-                  title: 'Options',
-                  onBack: () => Navigator.pop(ctx),
-                ),
+                SheetHeader(title: 'Options', onBack: () => Navigator.pop(ctx)),
                 _MoreTile(
                   icon: Icons.copy_rounded,
                   label: 'Copy reference',
@@ -624,9 +652,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         break;
       case 'payment':
         await Navigator.of(context).push(
-          AppPageRoute(
-            builder: (_) => PaymentDetailScreen(orderId: order.id),
-          ),
+          AppPageRoute(builder: (_) => PaymentDetailScreen(orderId: order.id)),
         );
         break;
       case 'reorder':
@@ -660,32 +686,32 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       discountedPrice: item.offerDiscount ? item.price : 0,
     );
     context.read<ExploreCartProvider>().addItem(
-          businessId: order.businessId,
-          businessLinkId: order.businessLinkId,
-          businessName: order.businessName,
-          businessUsername: order.businessUsername,
-          catalogType:
-              order.catalogType.isNotEmpty ? order.catalogType : 'menu',
-          currency: order.currency,
-          catalogItems: [catalogItem],
-          line: ExploreCartLine(
-            item: catalogItem,
-            quantity: item.quantity,
-            notes: item.notes,
-            bookingKind: order.kind == 'order' ? 'order' : order.kind,
-          ),
-        );
+      businessId: order.businessId,
+      businessLinkId: order.businessLinkId,
+      businessName: order.businessName,
+      businessUsername: order.businessUsername,
+      catalogType: order.catalogType.isNotEmpty ? order.catalogType : 'menu',
+      currency: order.currency,
+      catalogItems: [catalogItem],
+      line: ExploreCartLine(
+        item: catalogItem,
+        quantity: item.quantity,
+        notes: item.notes,
+        bookingKind: order.kind == 'order' ? 'order' : order.kind,
+      ),
+    );
     if (!mounted) return;
     showAppToast(context, 'Added to cart', kind: AppToastKind.success);
-    await Navigator.of(context).push(
-      AppPageRoute(builder: (_) => const ExploreCartScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push(AppPageRoute(builder: (_) => const ExploreCartScreen()));
   }
 
   void _showItemSheet(CatalogOrderLineItem item, String currency) {
     final order = _order;
     final note = item.notes.trim();
-    final canOrderAgain = order != null &&
+    final canOrderAgain =
+        order != null &&
         !widget.isBusinessView &&
         order.status == OrderStatus.completed &&
         (order.kind == 'order' || order.kind == 'table');
@@ -707,10 +733,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SheetHeader(
-                  title: 'Item',
-                  onBack: () => Navigator.pop(ctx),
-                ),
+                SheetHeader(title: 'Item', onBack: () => Navigator.pop(ctx)),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -786,7 +809,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
                 if (note.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Divider(height: 1, thickness: 1, color: Color(0xFFE8E8ED)),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Color(0xFFE8E8ED),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     widget.isBusinessView ? 'Customer note' : 'Your note',
@@ -840,8 +867,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   String _titleFor(CatalogOrder order) {
     final kind = order.kind;
-    final noun =
-        (kind == 'appointment' || kind == 'stay') ? 'Booking' : 'Order';
+    final noun = (kind == 'appointment' || kind == 'stay')
+        ? 'Booking'
+        : 'Order';
     if (order.hasToken) return '$noun #${order.tokenNumber}';
     return noun;
   }
@@ -912,16 +940,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   /// Customer 4-step rail — only real OrderStatus, no rider / live map steps.
   List<_CustomerProgressStep> _customerProgressSteps(CatalogOrder order) {
     final status = order.status;
-    final pending =
-        status == OrderStatus.held || status == OrderStatus.pending;
+    final pending = status == OrderStatus.held || status == OrderStatus.pending;
     final confirmed = status == OrderStatus.confirmed;
     final completed = status == OrderStatus.completed;
-    final bad =
-        status == OrderStatus.cancelled || status == OrderStatus.noShow;
+    final bad = status == OrderStatus.cancelled || status == OrderStatus.noShow;
 
     final thirdTitle = order.isDelivery ? 'On the way' : 'Ready';
-    final thirdIcon =
-        order.isDelivery ? Icons.delivery_dining_rounded : Icons.storefront_rounded;
+    final thirdIcon = order.isDelivery
+        ? Icons.delivery_dining_rounded
+        : Icons.storefront_rounded;
     final doneTitle = order.isDelivery ? 'Delivered' : 'Completed';
 
     if (bad) {
@@ -932,7 +959,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           done: true,
         ),
         _CustomerProgressStep(
-          title: status == OrderStatus.cancelled ? 'Cancelled' : _noShowLabel(order),
+          title: status == OrderStatus.cancelled
+              ? 'Cancelled'
+              : _noShowLabel(order),
           icon: Icons.close_rounded,
           done: true,
           bad: true,
@@ -975,17 +1004,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final status = order.status;
     final biz = widget.isBusinessView;
     final created = order.createdAt;
-    final confirmedAt = _historyAt(order, {'confirmed'}) ??
+    final confirmedAt =
+        _historyAt(order, {'confirmed'}) ??
         (status == OrderStatus.confirmed ||
                 status == OrderStatus.completed ||
                 status == OrderStatus.noShow
             ? order.updatedAt
             : null);
-    final completedAt = _historyAt(order, {'completed'}) ??
+    final completedAt =
+        _historyAt(order, {'completed'}) ??
         (status == OrderStatus.completed ? order.updatedAt : null);
-    final cancelledAt = _historyAt(order, {'cancelled'}) ??
+    final cancelledAt =
+        _historyAt(order, {'cancelled'}) ??
         (status == OrderStatus.cancelled ? order.updatedAt : null);
-    final noShowAt = _historyAt(order, {'no_show'}) ??
+    final noShowAt =
+        _historyAt(order, {'no_show'}) ??
         (status == OrderStatus.noShow ? order.updatedAt : null);
 
     final receivedSub = biz
@@ -1000,21 +1033,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final preparingSub = order.isAppointment || order.isStay
         ? (biz ? 'Preparing for your guest' : 'Being prepared for your visit')
         : (order.isDelivery
-            ? (biz ? 'Kitchen is preparing' : 'Food is being prepared')
-            : (biz ? 'Kitchen is preparing' : 'Being prepared for pickup'));
+              ? (biz ? 'Kitchen is preparing' : 'Food is being prepared')
+              : (biz ? 'Kitchen is preparing' : 'Being prepared for pickup'));
     final readySub = order.isDelivery
         ? (biz ? 'Packed — ready for rider' : 'Packed and ready for pickup')
         : (biz ? 'Ready for customer pickup' : 'Ready for you to collect');
-    final onDeliverySub =
-        biz ? 'Out for delivery' : 'Heading to your door';
+    final onDeliverySub = biz ? 'Out for delivery' : 'Heading to your door';
     final completedSub = order.isDelivery
         ? (biz ? 'Delivered to customer' : 'Enjoy your meal')
         : (biz ? 'Collected by customer' : 'Enjoy your meal');
 
     // Terminal bad: short rail ending in cancel / no-show.
     if (status == OrderStatus.cancelled) {
-      final reachedConfirm = order.statusHistory
-          .any((e) => e.to.trim().toLowerCase() == 'confirmed');
+      final reachedConfirm = order.statusHistory.any(
+        (e) => e.to.trim().toLowerCase() == 'confirmed',
+      );
       return [
         _TimelineEntry(
           title: 'Order received',
@@ -1094,11 +1127,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         subtitle: preparingSub,
         done: isCompleted,
       ),
-      _TimelineEntry(
-        title: 'Ready',
-        subtitle: readySub,
-        done: isCompleted,
-      ),
+      _TimelineEntry(title: 'Ready', subtitle: readySub, done: isCompleted),
     ];
     if (order.isDelivery) {
       steps.add(
@@ -1167,9 +1196,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String _noShowActionLabel(CatalogOrder order) =>
       order.isDelivery ? 'Couldn’t deliver' : _noShowLabel(order);
 
-  String _noShowConfirmTitle(CatalogOrder order) => order.isDelivery
-      ? 'Mark as not delivered?'
-      : 'Mark as not collected?';
+  String _noShowConfirmTitle(CatalogOrder order) =>
+      order.isDelivery ? 'Mark as not delivered?' : 'Mark as not collected?';
 
   String _completeActionLabel(CatalogOrder order) =>
       order.isDelivery ? 'Mark as Delivered' : 'Mark as Complete';
@@ -1198,23 +1226,24 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         OrderStatus.completed => 'This $noun is complete',
         OrderStatus.cancelled => 'This $noun was cancelled',
         OrderStatus.noShow => _noShowHeroFallback(order),
-        OrderStatus.outForDelivery => order.isDelivery
-            ? 'Out for delivery'
-            : 'Ready for customer pickup',
+        OrderStatus.outForDelivery =>
+          order.isDelivery ? 'Out for delivery' : 'Ready for customer pickup',
         OrderStatus.confirmed => 'This $noun is confirmed',
-        OrderStatus.held || OrderStatus.pending =>
-          'Waiting for your confirmation',
+        OrderStatus.held ||
+        OrderStatus.pending => 'Waiting for your confirmation',
       };
     }
     return switch (order.status) {
       OrderStatus.completed => 'Your $noun has been completed successfully',
       OrderStatus.cancelled => 'Your $noun has been cancelled',
       OrderStatus.noShow => _noShowHeroFallback(order),
-      OrderStatus.outForDelivery => order.isDelivery
-          ? 'Your $noun is on the way'
-          : 'Your $noun is ready for pickup',
+      OrderStatus.outForDelivery =>
+        order.isDelivery
+            ? 'Your $noun is on the way'
+            : 'Your $noun is ready for pickup',
       OrderStatus.confirmed => 'Your $noun has been confirmed',
-      OrderStatus.held || OrderStatus.pending => 'Your $noun is being processed',
+      OrderStatus.held ||
+      OrderStatus.pending => 'Your $noun is being processed',
     };
   }
 
@@ -1229,9 +1258,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (order.isAppointment) {
       final date = _prettyDate(order.bookingDate ?? '');
       final label = order.bookingTimeLabel.trim();
-      final time = label.isNotEmpty
-          ? label
-          : (order.bookingTime ?? '').trim();
+      final time = label.isNotEmpty ? label : (order.bookingTime ?? '').trim();
       if (date.isEmpty && time.isEmpty) return '';
       return [if (date.isNotEmpty) date, if (time.isNotEmpty) time].join(' · ');
     }
@@ -1261,12 +1288,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             : 'Confirmed — we’ll notify when ready';
       case OrderStatus.outForDelivery:
         return order.isDelivery
-            ? (widget.isBusinessView
-                ? 'Out for delivery'
-                : 'On the way to you')
+            ? (widget.isBusinessView ? 'Out for delivery' : 'On the way to you')
             : (widget.isBusinessView
-                ? 'Ready for pickup'
-                : 'Ready for you to collect');
+                  ? 'Ready for pickup'
+                  : 'Ready for you to collect');
       case OrderStatus.completed:
         return 'All done';
       case OrderStatus.cancelled:
@@ -1278,12 +1303,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   String _metaLine(CatalogOrder order) {
     final created = order.createdAt?.toLocal();
-    final date = created == null
-        ? ''
-        : DateFormat('dd MMM').format(created);
-    final time = created == null
-        ? ''
-        : DateFormat('h:mm a').format(created);
+    final date = created == null ? '' : DateFormat('dd MMM').format(created);
+    final time = created == null ? '' : DateFormat('h:mm a').format(created);
     return [
       if (order.hasToken) '#${order.tokenNumber}',
       if (date.isNotEmpty) date,
@@ -1353,10 +1374,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SheetHeader(
-                  title: title,
-                  onBack: () => Navigator.pop(ctx),
-                ),
+                SheetHeader(title: title, onBack: () => Navigator.pop(ctx)),
                 if ((caption ?? '').trim().isNotEmpty) ...[
                   Text(
                     caption!.trim(),
@@ -1409,7 +1427,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   List<(String, String)> _paymentBillRows(CatalogOrder order) {
     final rows = <(String, String)>[];
-    final showBreakdown = order.tipAmount > 0 ||
+    final showBreakdown =
+        order.tipAmount > 0 ||
         order.deliveryFee > 0 ||
         order.couponDiscountAmount > 0 ||
         order.pointsDiscountAmount > 0;
@@ -1426,16 +1445,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       ));
     }
     if (order.tipAmount > 0) {
-      rows.add((
-        'Tip',
-        formatMoney(order.tipAmount, currency: order.currency),
-      ));
+      rows.add(('Tip', formatMoney(order.tipAmount, currency: order.currency)));
     }
     if (order.couponDiscountAmount > 0) {
       rows.add((
-        order.couponCode.isNotEmpty
-            ? 'Coupon (${order.couponCode})'
-            : 'Coupon',
+        order.couponCode.isNotEmpty ? 'Coupon (${order.couponCode})' : 'Coupon',
         '−${formatMoney(order.couponDiscountAmount, currency: order.currency)}',
       ));
     }
@@ -1452,10 +1466,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Future<void> _openReceiptSheet(CatalogOrder order) async {
     final billRows = _paymentBillRows(order);
-    final totalText = formatMoney(
-      order.totalAmount,
-      currency: order.currency,
-    );
+    final totalText = formatMoney(order.totalAmount, currency: order.currency);
     final ref = order.listReference.isNotEmpty
         ? order.listReference
         : (order.hasToken ? '#${order.tokenNumber}' : order.id);
@@ -1466,8 +1477,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         : (widget.isBusinessView ? 'Your business' : 'Business');
     final counterparty = widget.isBusinessView
         ? (order.displayCustomerName.isNotEmpty
-            ? order.displayCustomerName
-            : (order.isGuest ? 'Guest' : 'Customer'))
+              ? order.displayCustomerName
+              : (order.isGuest ? 'Guest' : 'Customer'))
         : '';
 
     await showModalBottomSheet<void>(
@@ -1592,8 +1603,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               const SizedBox(height: 10),
                               for (final row in billRows)
                                 Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 3,
+                                  ),
                                   child: _ReceiptKv(
                                     label: row.$1,
                                     value: row.$2,
@@ -1695,9 +1707,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Future<void> _openDetailsSheet(CatalogOrder order) async {
     final whenRows = _whenRows(order);
-    final fulfillRows = _fulfillmentRows(order)
-        .where((r) => r.$1 != 'Notes')
-        .toList();
+    final fulfillRows = _fulfillmentRows(
+      order,
+    ).where((r) => r.$1 != 'Notes').toList();
     final paymentMeta = _paymentMetaRows(order);
     final phone = _contactPhone(order);
     final eta = _etaLabel(order);
@@ -1765,10 +1777,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ),
                     const SizedBox(height: 18),
                   ],
+                  if (order.isFreeRewardOrder) ...[
+                    _FreeRewardBanner(isBusiness: widget.isBusinessView),
+                    const SizedBox(height: 18),
+                  ],
                   if (whenRows.isNotEmpty) ...[
-                    _OdSectionHeader(
-                      label: order.isStay ? 'Stay' : 'Schedule',
-                    ),
+                    _OdSectionHeader(label: order.isStay ? 'Stay' : 'Schedule'),
                     const SizedBox(height: 10),
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -1845,9 +1859,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final a = DateTime.tryParse(order.checkInDate.trim());
     final b = DateTime.tryParse(order.checkOutDate.trim());
     if (a == null || b == null) return 0;
-    return DateTime.utc(b.year, b.month, b.day)
-        .difference(DateTime.utc(a.year, a.month, a.day))
-        .inDays;
+    return DateTime.utc(
+      b.year,
+      b.month,
+      b.day,
+    ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
   }
 
   List<Widget> _bookingPanel(CatalogOrder order) {
@@ -1972,8 +1988,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             BarqodyTitleBar(
-              title:
-                  order != null ? _titleFor(order) : context.l10n.orderDetails,
+              title: order != null
+                  ? _titleFor(order)
+                  : context.l10n.orderDetails,
               trailing: order == null
                   ? null
                   : _CircleIconButton(
@@ -1985,24 +2002,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : order == null
-                      ? _ErrorBody(
-                          failed: _loadFailed,
-                          onRetry: _loadOrder,
-                        )
-                      : RefreshIndicator(
-                          color: Colors.black,
-                          onRefresh: _loadOrder,
-                          child: SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(
-                              20,
-                              0,
-                              20,
-                              hasActions ? 20 : 32,
-                            ),
-                            child: _buildBusinessBody(order),
-                          ),
+                  ? _ErrorBody(failed: _loadFailed, onRetry: _loadOrder)
+                  : RefreshIndicator(
+                      color: Colors.black,
+                      onRefresh: _loadOrder,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          0,
+                          20,
+                          hasActions ? 20 : 32,
                         ),
+                        child: _buildBusinessBody(order),
+                      ),
+                    ),
             ),
             if (order != null && hasActions) _buildActions(order),
           ],
@@ -2023,8 +2037,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final address = order.displayFulfillmentAddress.isNotEmpty
         ? order.displayFulfillmentAddress
         : (order.deliveryArea.isNotEmpty
-            ? order.deliveryArea
-            : (order.isPickup ? 'Customer collects at store' : ''));
+              ? order.deliveryArea
+              : (order.isPickup ? 'Customer collects at store' : ''));
     final typeLabel = order.isDelivery
         ? 'Delivery'
         : (order.isPickup ? 'Pickup' : order.orderTypeLabel);
@@ -2068,6 +2082,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
           ],
         ),
+        if (order.isFreeRewardOrder) ...[
+          const SizedBox(height: 14),
+          const _FreeRewardBanner(isBusiness: true),
+        ],
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
@@ -2121,8 +2139,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         order.isDelivery
                             ? 'This order was delivered to the customer.'
                             : order.isAppointment || order.isStay
-                                ? 'This booking is complete.'
-                                : 'This order was collected.',
+                            ? 'This booking is complete.'
+                            : 'This order was collected.',
                         style: WaUi.caption.copyWith(
                           color: BarqodyChrome.bodyText,
                           height: 1.35,
@@ -2210,8 +2228,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ? () => _openDeliveryMap(order)
                   : null,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -2264,12 +2284,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           order.isStay
               ? 'Room'
               : order.isAppointment
-                  ? 'Service'
-                  : 'Order items',
-          style: WaUi.body.copyWith(
-            fontWeight: FontWeight.w800,
-            fontSize: 16,
-          ),
+              ? 'Service'
+              : 'Order items',
+          style: WaUi.body.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
         ),
         const SizedBox(height: 10),
         Container(
@@ -2369,8 +2386,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             BarqodyTitleBar(
-              title:
-                  order != null ? _titleFor(order) : context.l10n.orderDetails,
+              title: order != null
+                  ? _titleFor(order)
+                  : context.l10n.orderDetails,
               trailing: order == null
                   ? null
                   : _CircleIconButton(
@@ -2384,24 +2402,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       child: CircularProgressIndicator(color: Colors.black),
                     )
                   : order == null
-                      ? _ErrorBody(
-                          failed: _loadFailed,
-                          onRetry: _loadOrder,
-                        )
-                      : RefreshIndicator(
-                          color: Colors.black,
-                          onRefresh: _loadOrder,
-                          child: SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(
-                              20,
-                              0,
-                              20,
-                              hasActions ? 20 : 28,
-                            ),
-                            child: _buildCustomerBody(order),
-                          ),
+                  ? _ErrorBody(failed: _loadFailed, onRetry: _loadOrder)
+                  : RefreshIndicator(
+                      color: Colors.black,
+                      onRefresh: _loadOrder,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          0,
+                          20,
+                          hasActions ? 20 : 28,
                         ),
+                        child: _buildCustomerBody(order),
+                      ),
+                    ),
             ),
             if (order != null && hasActions) _buildActions(order),
           ],
@@ -2413,8 +2428,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _buildCustomerBody(CatalogOrder order) {
     final totalText = formatMoney(order.totalAmount, currency: order.currency);
     final completed = order.status == OrderStatus.completed;
-    final businessName =
-        order.businessName.isNotEmpty ? order.businessName : 'Business';
+    final businessName = order.businessName.isNotEmpty
+        ? order.businessName
+        : 'Business';
     final photo = order.businessPhoto;
     final hasPhoto = photo != null && photo.isNotEmpty;
     final catalog = order.catalogTypeLabel.isNotEmpty
@@ -2423,12 +2439,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final address = order.displayFulfillmentAddress.isNotEmpty
         ? order.displayFulfillmentAddress
         : (order.deliveryArea.isNotEmpty
-            ? order.deliveryArea
-            : (order.isPickup ? 'Collect at store' : ''));
+              ? order.deliveryArea
+              : (order.isPickup ? 'Collect at store' : ''));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (order.isFreeRewardOrder) ...[
+          const _FreeRewardBanner(isBusiness: false),
+          const SizedBox(height: 14),
+        ],
         Container(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
           decoration: BoxDecoration(
@@ -2566,8 +2586,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               borderRadius: BorderRadius.circular(14),
               onTap: () => _openDeliveryMap(order),
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -2625,8 +2647,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           order.isStay
               ? 'Room'
               : order.isAppointment
-                  ? 'Service'
-                  : 'Order items',
+              ? 'Service'
+              : 'Order items',
           style: WaUi.body.copyWith(
             color: Cx.text,
             fontWeight: FontWeight.w800,
@@ -2739,10 +2761,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final placeholder = order.isStay
         ? Icons.hotel_rounded
         : order.isAppointment
-            ? Icons.event_rounded
-            : order.catalogType == 'menu'
-                ? Icons.fastfood_rounded
-                : Icons.shopping_bag_outlined;
+        ? Icons.event_rounded
+        : order.catalogType == 'menu'
+        ? Icons.fastfood_rounded
+        : Icons.shopping_bag_outlined;
     final sub = [
       if (nights > 0)
         '$nights night${nights == 1 ? '' : 's'} × '
@@ -2790,10 +2812,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
                 if (sub.isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  Text(
-                    sub,
-                    style: WaUi.caption.copyWith(color: Cx.muted),
-                  ),
+                  Text(sub, style: WaUi.caption.copyWith(color: Cx.muted)),
                 ],
                 const SizedBox(height: 4),
                 Text(
@@ -2824,30 +2843,31 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       OrderStatus.cancelled => ('bad', 'Cancelled'),
       OrderStatus.noShow => ('bad', _noShowLabel(order)),
       OrderStatus.outForDelivery => (
-          'live',
-          order.isDelivery ? 'On the way' : 'Ready',
-        ),
+        'live',
+        order.isDelivery ? 'On the way' : 'Ready',
+      ),
       OrderStatus.confirmed => ('live', 'In progress'),
       OrderStatus.held || OrderStatus.pending => (
-          'warn',
-          widget.isBusinessView ? 'Needs action' : 'Waiting',
-        ),
+        'warn',
+        widget.isBusinessView ? 'Needs action' : 'Waiting',
+      ),
     };
   }
 
   Widget _buildBody(CatalogOrder order, bool _) {
     final personName = widget.isBusinessView
         ? (order.displayCustomerName.isNotEmpty
-            ? order.displayCustomerName
-            : (order.isGuest ? 'Guest' : '—'))
+              ? order.displayCustomerName
+              : (order.isGuest ? 'Guest' : '—'))
         : order.businessName;
     final contactPhone = _contactPhone(order);
     final showFulfillment =
         (order.kind == 'order' || order.kind == 'table') &&
-            (order.isDelivery || order.isPickup || order.orderTypeLabel.isNotEmpty);
+        (order.isDelivery || order.isPickup || order.orderTypeLabel.isNotEmpty);
 
-    final profileId =
-        widget.isBusinessView ? order.customerId : order.businessId;
+    final profileId = widget.isBusinessView
+        ? order.customerId
+        : order.businessId;
     final profileUsername = widget.isBusinessView
         ? order.customerUsername
         : order.businessUsername;
@@ -2856,10 +2876,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     final eta = _etaLabel(order);
     final billRows = _paymentBillRows(order);
-    final totalText = formatMoney(
-      order.totalAmount,
-      currency: order.currency,
-    );
+    final totalText = formatMoney(order.totalAmount, currency: order.currency);
     final meta = _metaLine(order);
     final terminal = _isTerminalStatus(order);
     final showTimeline = !terminal || _timelineExpanded;
@@ -2951,15 +2968,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 : (order.isPickup ? 'Pickup' : order.orderTypeLabel),
             subtitle: order.isDelivery
                 ? (order.displayFulfillmentAddress.isNotEmpty
-                    ? order.displayFulfillmentAddress
-                    : (order.deliveryArea.isNotEmpty
-                        ? order.deliveryArea
-                        : (widget.isBusinessView
-                            ? 'Deliver to customer'
-                            : 'Delivery address pending')))
+                      ? order.displayFulfillmentAddress
+                      : (order.deliveryArea.isNotEmpty
+                            ? order.deliveryArea
+                            : (widget.isBusinessView
+                                  ? 'Deliver to customer'
+                                  : 'Delivery address pending')))
                 : (order.scheduledFor.trim().isNotEmpty
-                    ? 'Collect · ${_prettyDateTime(order.scheduledFor)}'
-                    : 'Collect at store'),
+                      ? 'Collect · ${_prettyDateTime(order.scheduledFor)}'
+                      : 'Collect at store'),
             onMap: order.canOpenDeliveryMap
                 ? () => _openDeliveryMap(order)
                 : null,
@@ -2970,8 +2987,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             _OdNavTile(
               icon: Icons.info_outline_rounded,
               title: 'Fulfillment details',
-              subtitle:
-                  fulfillExtras.map((e) => '${e.$1}: ${e.$2}').join(' · '),
+              subtitle: fulfillExtras
+                  .map((e) => '${e.$1}: ${e.$2}')
+                  .join(' · '),
               onTap: () => _openInfoSheet(
                 title: 'Fulfillment details',
                 rows: fulfillExtras,
@@ -3127,7 +3145,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   onTap: () => _openInfoSheet(
                     title: 'Payment details',
                     rows: paymentMeta,
-                    caption: 'Method, reference, and refund info for this order',
+                    caption:
+                        'Method, reference, and refund info for this order',
                   ),
                 ),
               ],
@@ -3153,20 +3172,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   subtitle: widget.isBusinessView && contactPhone.isNotEmpty
                       ? contactPhone
                       : '',
-                  badge:
-                      widget.isBusinessView && order.isGuest ? 'Guest' : null,
+                  badge: widget.isBusinessView && order.isGuest
+                      ? 'Guest'
+                      : null,
                   photoUrl: widget.isBusinessView
                       ? order.customerPhoto
                       : order.businessPhoto,
                   avatarColor: _avatarColor(personName),
-                  showChevron: canOpenProfile &&
+                  showChevron:
+                      canOpenProfile &&
                       !(widget.isBusinessView && contactPhone.isNotEmpty),
                   onTap: canOpenProfile
                       ? () => _viewProfile(
-                            userId:
-                                profileId.trim().isEmpty ? null : profileId,
-                            username: profileUsername,
-                          )
+                          userId: profileId.trim().isEmpty ? null : profileId,
+                          username: profileUsername,
+                        )
                       : null,
                 ),
               ),
@@ -3198,7 +3218,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         widget.isBusinessView && order.status == OrderStatus.confirmed;
     final onTheWay =
         widget.isBusinessView && order.status == OrderStatus.outForDelivery;
-    final refundOnly = widget.isBusinessView &&
+    final refundOnly =
+        widget.isBusinessView &&
         order.canBusinessRefund &&
         !held &&
         !pending &&
@@ -3207,7 +3228,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final pay = !widget.isBusinessView && order.canCustomerPayNow;
     final claim = !widget.isBusinessView && order.claimEligible && !pay;
     final cancel = !widget.isBusinessView && order.canCustomerCancel;
-    final doneComplete = !widget.isBusinessView &&
+    final doneComplete =
+        !widget.isBusinessView &&
         _showDoneActions(order) &&
         order.status == OrderStatus.completed;
 
@@ -3217,9 +3239,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Colors.white,
-          border: const Border(
-            top: BorderSide(color: _Od.hairline, width: 1),
-          ),
+          border: const Border(top: BorderSide(color: _Od.hairline, width: 1)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
@@ -3235,219 +3255,242 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-            if (held) ...[
-              PillButton(
-                label: 'Accept',
-                enabled: !_isUpdating,
-                loading: _isUpdating,
-                onPressed: () => _confirmThen(
-                  OrderStatus.pending,
-                  title: order.isAppointment || order.isStay
-                      ? 'Accept this booking?'
-                      : 'Accept this order?',
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OutlineActionButton(
-                      label: 'Confirm now',
-                      enabled: !_isUpdating,
-                      onPressed: () => _confirmThen(
-                        OrderStatus.confirmed,
-                        title: order.isAppointment || order.isStay
-                            ? 'Confirm this booking?'
-                            : 'Confirm this order?',
-                      ),
+                if (held) ...[
+                  PillButton(
+                    label: 'Accept',
+                    enabled: !_isUpdating,
+                    loading: _isUpdating,
+                    onPressed: () => _confirmThen(
+                      OrderStatus.pending,
+                      title: order.isAppointment || order.isStay
+                          ? 'Accept this booking?'
+                          : 'Accept this order?',
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _OutlineActionButton(
-                      label: 'Cancel',
-                      destructive: true,
-                      enabled: !_isUpdating,
-                      onPressed: () => _confirmThen(
-                        OrderStatus.cancelled,
-                        title: order.isAppointment || order.isStay
-                            ? 'Cancel this booking?'
-                            : 'Cancel this order?',
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _OutlineActionButton(
+                          label: 'Confirm now',
+                          enabled: !_isUpdating,
+                          onPressed: () => _confirmThen(
+                            OrderStatus.confirmed,
+                            title: order.isAppointment || order.isStay
+                                ? 'Confirm this booking?'
+                                : 'Confirm this order?',
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _OutlineActionButton(
+                          label: 'Cancel',
+                          destructive: true,
+                          enabled: !_isUpdating,
+                          onPressed: () => _confirmThen(
+                            OrderStatus.cancelled,
+                            title: order.isAppointment || order.isStay
+                                ? 'Cancel this booking?'
+                                : 'Cancel this order?',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ] else if (pending) ...[
-              PillButton(
-                label: order.isAppointment || order.isStay
-                    ? 'Confirm booking'
-                    : 'Confirm order',
-                enabled: !_isUpdating,
-                loading: _isUpdating,
-                onPressed: () => _confirmThen(
-                  OrderStatus.confirmed,
-                  title: order.isAppointment || order.isStay
-                      ? 'Confirm this booking?'
-                      : order.catalogType == 'products'
+                ] else if (pending) ...[
+                  PillButton(
+                    label: order.isAppointment || order.isStay
+                        ? 'Confirm booking'
+                        : 'Confirm order',
+                    enabled: !_isUpdating,
+                    loading: _isUpdating,
+                    onPressed: () => _confirmThen(
+                      OrderStatus.confirmed,
+                      title: order.isAppointment || order.isStay
+                          ? 'Confirm this booking?'
+                          : order.catalogType == 'products'
                           ? 'Confirm this order and start packing?'
                           : 'Confirm this order and start preparing?',
-                ),
-              ),
-              const SizedBox(height: 10),
-              _OutlineActionButton(
-                label: 'Cancel',
-                destructive: true,
-                enabled: !_isUpdating,
-                onPressed: () => _confirmThen(
-                  OrderStatus.cancelled,
-                  title: order.isAppointment || order.isStay
-                      ? 'Cancel this booking?'
-                      : 'Cancel this order?',
-                ),
-              ),
-            ] else if (confirmed) ...[
-              PillButton(
-                label: order.isAppointment || order.isStay
-                    ? 'Mark as completed'
-                    : (order.isDelivery
-                        ? 'Out for delivery'
-                        : 'Mark as ready'),
-                enabled: !_isUpdating,
-                loading: _isUpdating,
-                onPressed: () => _confirmThen(
-                  order.isAppointment || order.isStay
-                      ? OrderStatus.completed
-                      : OrderStatus.outForDelivery,
-                  title: order.isAppointment || order.isStay
-                      ? 'Mark this booking completed?'
-                      : (order.isDelivery
-                          ? 'Mark this order out for delivery?'
-                          : 'Mark this order ready for pickup?'),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OutlineActionButton(
-                      label: _noShowActionLabel(order),
-                      enabled: !_isUpdating,
-                      onPressed: () => _confirmThen(
-                        OrderStatus.noShow,
-                        title: _noShowConfirmTitle(order),
-                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _OutlineActionButton(
-                      label: 'Cancel',
-                      destructive: true,
-                      enabled: !_isUpdating,
-                      onPressed: () => _confirmThen(
-                        OrderStatus.cancelled,
-                        title: order.isAppointment || order.isStay
-                            ? 'Cancel this booking?'
-                            : 'Cancel this order?',
-                      ),
+                  const SizedBox(height: 10),
+                  _OutlineActionButton(
+                    label: 'Cancel',
+                    destructive: true,
+                    enabled: !_isUpdating,
+                    onPressed: () => _confirmThen(
+                      OrderStatus.cancelled,
+                      title: order.isAppointment || order.isStay
+                          ? 'Cancel this booking?'
+                          : 'Cancel this order?',
                     ),
                   ),
-                ],
-              ),
-            ] else if (onTheWay) ...[
-              PillButton(
-                label: _completeActionLabel(order),
-                enabled: !_isUpdating,
-                loading: _isUpdating,
-                onPressed: () => _confirmThen(
-                  OrderStatus.completed,
-                  title: _completeConfirmTitle(order),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OutlineActionButton(
-                      label: _noShowActionLabel(order),
-                      enabled: !_isUpdating,
-                      onPressed: () => _confirmThen(
-                        OrderStatus.noShow,
-                        title: _noShowConfirmTitle(order),
-                      ),
+                ] else if (confirmed) ...[
+                  PillButton(
+                    label: order.isAppointment || order.isStay
+                        ? 'Mark as completed'
+                        : (order.isDelivery
+                              ? 'Out for delivery'
+                              : 'Mark as ready'),
+                    enabled: !_isUpdating,
+                    loading: _isUpdating,
+                    onPressed: () => _confirmThen(
+                      order.isAppointment || order.isStay
+                          ? OrderStatus.completed
+                          : OrderStatus.outForDelivery,
+                      title: order.isAppointment || order.isStay
+                          ? 'Mark this booking completed?'
+                          : (order.isDelivery
+                                ? 'Mark this order out for delivery?'
+                                : 'Mark this order ready for pickup?'),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _OutlineActionButton(
-                      label: 'Cancel',
-                      destructive: true,
-                      enabled: !_isUpdating,
-                      onPressed: () => _confirmThen(
-                        OrderStatus.cancelled,
-                        title: 'Cancel this order?',
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _OutlineActionButton(
+                          label: _noShowActionLabel(order),
+                          enabled: !_isUpdating,
+                          onPressed: () => _confirmThen(
+                            OrderStatus.noShow,
+                            title: _noShowConfirmTitle(order),
+                          ),
+                        ),
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _OutlineActionButton(
+                          label: 'Cancel',
+                          destructive: true,
+                          enabled: !_isUpdating,
+                          onPressed: () => _confirmThen(
+                            OrderStatus.cancelled,
+                            title: order.isAppointment || order.isStay
+                                ? 'Cancel this booking?'
+                                : 'Cancel this order?',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else if (onTheWay) ...[
+                  PillButton(
+                    label: _completeActionLabel(order),
+                    enabled: !_isUpdating,
+                    loading: _isUpdating,
+                    onPressed: () => _confirmThen(
+                      OrderStatus.completed,
+                      title: _completeConfirmTitle(order),
                     ),
                   ),
-                ],
-              ),
-            ] else if (refundOnly) ...[
-              PillButton(
-                label: 'Issue full refund',
-                filled: false,
-                enabled: !_isUpdating,
-                onPressed: _refundPaidOrder,
-              ),
-            ] else if (doneComplete) ...[
-              Row(
-                children: [
-                  if (order.kind == 'order' || order.kind == 'table') ...[
-                    Expanded(
-                      child: _OutlineActionButton(
-                        label: 'Reorder',
-                        enabled: !_isUpdating,
-                        onPressed: () => _reorder(order),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _OutlineActionButton(
+                          label: _noShowActionLabel(order),
+                          enabled: !_isUpdating,
+                          onPressed: () => _confirmThen(
+                            OrderStatus.noShow,
+                            title: _noShowConfirmTitle(order),
+                          ),
+                        ),
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _OutlineActionButton(
+                          label: 'Cancel',
+                          destructive: true,
+                          enabled: !_isUpdating,
+                          onPressed: () => _confirmThen(
+                            OrderStatus.cancelled,
+                            title: 'Cancel this order?',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else if (refundOnly) ...[
+                  PillButton(
+                    label: 'Issue full refund',
+                    filled: false,
+                    enabled: !_isUpdating,
+                    onPressed: _refundPaidOrder,
+                  ),
+                ] else if (doneComplete) ...[
+                  Row(
+                    children: [
+                      if (order.kind == 'order' || order.kind == 'table') ...[
+                        Expanded(
+                          child: _OutlineActionButton(
+                            label: 'Reorder',
+                            enabled: !_isUpdating,
+                            onPressed: () => _reorder(order),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: _reviewed
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'You reviewed this',
+                                      style: WaUi.body.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.black,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : PillButton(
+                                label: 'Leave a review',
+                                enabled: !_isUpdating,
+                                onPressed: () => _leaveReview(order),
+                              ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  // Customer: Pay now primary, Cancel secondary.
+                  if (pay) ...[
+                    PillButton(
+                      label: 'Pay now',
+                      enabled: !_isUpdating,
+                      onPressed: () => _payNow(order),
                     ),
-                    const SizedBox(width: 10),
                   ],
-                  Expanded(
-                    child: PillButton(
-                      label: 'Leave a review',
+                  if (claim) ...[
+                    if (pay) const SizedBox(height: 10),
+                    PillButton(
+                      label: 'Claim order',
                       enabled: !_isUpdating,
-                      onPressed: () => _leaveReview(order),
+                      onPressed: _claimGuestOrder,
                     ),
-                  ),
+                  ],
+                  if (cancel) ...[
+                    if (pay || claim) const SizedBox(height: 10),
+                    _OutlineActionButton(
+                      label: pay ? 'Cancel' : 'Cancel order',
+                      destructive: true,
+                      enabled: !_isUpdating,
+                      onPressed: _cancelAsCustomer,
+                    ),
+                  ],
                 ],
-              ),
-            ] else ...[
-              // Customer: Pay now primary, Cancel secondary.
-              if (pay) ...[
-                PillButton(
-                  label: 'Pay now',
-                  enabled: !_isUpdating,
-                  onPressed: () => _payNow(order),
-                ),
-              ],
-              if (claim) ...[
-                if (pay) const SizedBox(height: 10),
-                PillButton(
-                  label: 'Claim order',
-                  enabled: !_isUpdating,
-                  onPressed: _claimGuestOrder,
-                ),
-              ],
-              if (cancel) ...[
-                if (pay || claim) const SizedBox(height: 10),
-                _OutlineActionButton(
-                  label: pay ? 'Cancel' : 'Cancel order',
-                  destructive: true,
-                  enabled: !_isUpdating,
-                  onPressed: _cancelAsCustomer,
-                ),
-              ],
-            ],
               ],
             ),
           ),
@@ -3505,10 +3548,7 @@ class _IconActionButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
 
-  const _IconActionButton({
-    required this.icon,
-    required this.onTap,
-  });
+  const _IconActionButton({required this.icon, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -4088,8 +4128,7 @@ class _PersonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final displayName = name.isNotEmpty ? name : '—';
-    final initial =
-        displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
+    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
     final hasPhoto = photoUrl != null && photoUrl!.trim().isNotEmpty;
     final canOpen = onTap != null;
 
@@ -4103,11 +4142,8 @@ class _PersonRow extends StatelessWidget {
             CircleAvatar(
               radius: 22,
               backgroundColor: avatarColor,
-              backgroundImage:
-                  hasPhoto ? NetworkImage(photoUrl!.trim()) : null,
-              child: hasPhoto
-                  ? null
-                  : Text(initial, style: WaUi.avatarInitial),
+              backgroundImage: hasPhoto ? NetworkImage(photoUrl!.trim()) : null,
+              child: hasPhoto ? null : Text(initial, style: WaUi.avatarInitial),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -4298,8 +4334,7 @@ class _TimelineRowState extends State<_TimelineRow>
     with SingleTickerProviderStateMixin {
   AnimationController? _pulseCtrl;
 
-  bool get _shouldPulse =>
-      widget.entry.active && !widget.entry.isTerminalBad;
+  bool get _shouldPulse => widget.entry.active && !widget.entry.isTerminalBad;
 
   @override
   void initState() {
@@ -4415,9 +4450,7 @@ class _TimelineRowState extends State<_TimelineRow>
     final titleColor = entry.isTerminalBad
         ? bad
         : (isHot ? Colors.black : muted);
-    final subColor = isHot
-        ? const Color(0xFF6B6B70)
-        : const Color(0xFFC5C5CA);
+    final subColor = isHot ? const Color(0xFF6B6B70) : const Color(0xFFC5C5CA);
 
     Widget marker;
     if (entry.isTerminalBad && entry.done) {
@@ -4435,10 +4468,7 @@ class _TimelineRowState extends State<_TimelineRow>
       marker = Container(
         width: 22,
         height: 22,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          color: accent,
-        ),
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: accent),
         child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
       );
     } else if (entry.active) {
@@ -4447,16 +4477,12 @@ class _TimelineRowState extends State<_TimelineRow>
       marker = Container(
         width: 10,
         height: 10,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          color: muted,
-        ),
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: muted),
       );
     }
 
     // Line under done steps stays accent; under active/upcoming stays muted.
-    final lineColor =
-        isDone ? accent : _OrderTimeline.lineMuted;
+    final lineColor = isDone ? accent : _OrderTimeline.lineMuted;
 
     return IntrinsicHeight(
       child: Row(
@@ -4466,10 +4492,7 @@ class _TimelineRowState extends State<_TimelineRow>
             width: 32,
             child: Column(
               children: [
-                SizedBox(
-                  height: 32,
-                  child: Center(child: marker),
-                ),
+                SizedBox(height: 32, child: Center(child: marker)),
                 if (!isLast)
                   Expanded(
                     child: Container(
@@ -4484,10 +4507,7 @@ class _TimelineRowState extends State<_TimelineRow>
           const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(
-                top: 4,
-                bottom: isLast ? 2 : 16,
-              ),
+              padding: EdgeInsets.only(top: 4, bottom: isLast ? 2 : 16),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -4562,8 +4582,9 @@ class _FulfillmentBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = isDelivery ? _Od.delivery : _Od.pickup;
-    final icon =
-        isDelivery ? Icons.delivery_dining_rounded : Icons.storefront_rounded;
+    final icon = isDelivery
+        ? Icons.delivery_dining_rounded
+        : Icons.storefront_rounded;
     return Material(
       color: bg,
       borderRadius: BorderRadius.circular(18),
@@ -4670,10 +4691,7 @@ class _CustomerProgressBar extends StatelessWidget {
   final List<_CustomerProgressStep> steps;
   final String caption;
 
-  const _CustomerProgressBar({
-    required this.steps,
-    this.caption = '',
-  });
+  const _CustomerProgressBar({required this.steps, this.caption = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -4693,8 +4711,8 @@ class _CustomerProgressBar extends StatelessWidget {
                       height: 2,
                       color: steps[i - 1].done || steps[i - 1].active
                           ? (steps[i - 1].bad
-                              ? const Color(0xFFE53935)
-                              : Colors.black)
+                                ? const Color(0xFFE53935)
+                                : Colors.black)
                           : const Color(0xFFE0E0E5),
                     ),
                   ),
@@ -4874,10 +4892,7 @@ class _PaymentStatusChip extends StatelessWidget {
   final String label;
   final String tone;
 
-  const _PaymentStatusChip({
-    required this.label,
-    this.tone = 'neutral',
-  });
+  const _PaymentStatusChip({required this.label, this.tone = 'neutral'});
 
   @override
   Widget build(BuildContext context) {
@@ -4925,9 +4940,7 @@ class _ReceiptDash extends StatelessWidget {
     return SizedBox(
       height: 1.5,
       width: double.infinity,
-      child: CustomPaint(
-        painter: _ReceiptDashPainter(heavy: heavy),
-      ),
+      child: CustomPaint(painter: _ReceiptDashPainter(heavy: heavy)),
     );
   }
 }
@@ -5096,6 +5109,70 @@ class _ReceiptItemLine extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+
+class _FreeRewardBanner extends StatelessWidget {
+  final bool isBusiness;
+
+  const _FreeRewardBanner({required this.isBusiness});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F7F7),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEAEAEA)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: Colors.black,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.card_giftcard_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Free reward order',
+                  style: WaUi.body.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: Colors.black,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  isBusiness
+                      ? 'Customer claimed this with a completed stamp card. No payment to collect.'
+                      : 'You claimed this with your completed stamp card. No payment needed.',
+                  style: WaUi.body.copyWith(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: const Color(0xFF6B6B6B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -59,17 +59,23 @@ class _LoyaltyProgramListScreenState extends State<LoyaltyProgramListScreen>
     });
   }
 
+  bool _isDraft(RewardProgram p) => p.design?.isDraft == true;
+
   List<RewardProgram> _filtered(int tab) {
     switch (tab) {
       case 0:
         // Active: Go Live — customers can earn stamps.
         return _programs.where((p) => p.isActive).toList();
       case 1:
-        // Inactive: designed but not live (includes Save Draft).
-        return _programs.where((p) => !p.isActive && p.hasDesign).toList();
+        // Inactive: was live or designed, now switched off (not a draft).
+        return _programs
+            .where((p) => !p.isActive && p.hasDesign && !_isDraft(p))
+            .toList();
       case 2:
-        // Draft: incomplete — no card design yet.
-        return _programs.where((p) => !p.hasDesign).toList();
+        // Draft: saved with Save Draft, or no card design yet.
+        return _programs
+            .where((p) => !p.isActive && (!p.hasDesign || _isDraft(p)))
+            .toList();
       default:
         return _programs;
     }

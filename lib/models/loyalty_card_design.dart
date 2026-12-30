@@ -23,6 +23,7 @@ class LoyaltyCardDesign {
   String stampColor;
   String stampBorderColor;
   String rewardIcon;
+  bool isDraft;
 
   LoyaltyCardDesign({
     this.templateId = '',
@@ -41,6 +42,7 @@ class LoyaltyCardDesign {
     this.stampColor = '#FFFFFF',
     this.stampBorderColor = '#FFFFFF',
     this.rewardIcon = '',
+    this.isDraft = false,
   }) : layers = layers ?? [];
 
   LoyaltyCardDesign copy() {
@@ -61,6 +63,7 @@ class LoyaltyCardDesign {
       stampColor: stampColor,
       stampBorderColor: stampBorderColor,
       rewardIcon: rewardIcon,
+      isDraft: isDraft,
     );
   }
 
@@ -128,6 +131,7 @@ class LoyaltyCardDesign {
         'stampColor': stampColor,
         'stampBorderColor': stampBorderColor,
         'rewardIcon': rewardIcon,
+        'isDraft': isDraft,
       };
 
   factory LoyaltyCardDesign.fromJson(Map<String, dynamic>? json) {
@@ -155,6 +159,7 @@ class LoyaltyCardDesign {
       stampColor: json['stampColor'] as String? ?? '#FFFFFF',
       stampBorderColor: json['stampBorderColor'] as String? ?? '#FFFFFF',
       rewardIcon: json['rewardIcon'] as String? ?? '',
+      isDraft: json['isDraft'] == true,
     );
   }
 

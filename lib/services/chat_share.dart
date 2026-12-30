@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tapni_app/models/loyalty_card_design.dart';
 import 'package:provider/provider.dart';
 import 'package:tapni_app/models/chat_thread_summary.dart';
 import 'package:tapni_app/models/draw_models.dart';
@@ -46,6 +47,19 @@ class ChatShare {
     };
   }
 
+  static dynamic _stripData(dynamic v) {
+    if (v is String) return v.startsWith('data:') ? '' : v;
+    if (v is List) return [for (final e in v) _stripData(e)];
+    if (v is Map)
+      return {for (final e in v.entries) e.key: _stripData(e.value)};
+    return v;
+  }
+
+  static Map<String, dynamic>? _designSnapshot(LoyaltyCardDesign? design) {
+    if (design == null || !design.hasLayers) return null;
+    return Map<String, dynamic>.from(_stripData(design.toJson()) as Map);
+  }
+
   static Map<String, dynamic> rewardOfferSnapshot(ExploreOffer offer) {
     final image = (offer.logo ?? offer.businessPhoto ?? '').trim();
     return {
@@ -53,6 +67,9 @@ class ChatShare {
       'subtitle': offer.businessName,
       'imageUrl': image,
       'businessUsername': offer.businessUsername,
+      'businessId': offer.businessId,
+      'businessName': offer.businessName,
+      'design': _designSnapshot(offer.design),
     };
   }
 
@@ -71,6 +88,10 @@ class ChatShare {
           : '${enrollment.stamps} stamps',
       'imageUrl': image,
       'programId': program?.id ?? enrollment.programId,
+      'businessId': program?.businessId ?? '',
+      'businessName': program?.businessName ?? '',
+      'businessUsername': program?.businessUsername ?? '',
+      'design': _designSnapshot(program?.design),
     };
   }
 

@@ -89,8 +89,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
   String get _customerLabel {
     final name = (widget.customerName ?? '').trim();
     if (name.isNotEmpty) return name;
-    final uname =
-        (widget.customerUsername ?? '').trim().replaceFirst('@', '');
+    final uname = (widget.customerUsername ?? '').trim().replaceFirst('@', '');
     if (uname.isNotEmpty) return '@$uname';
     return '—';
   }
@@ -98,8 +97,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
   String get _businessLabel {
     final name = (widget.businessName ?? '').trim();
     if (name.isNotEmpty) return name;
-    final uname =
-        (widget.businessUsername ?? '').trim().replaceFirst('@', '');
+    final uname = (widget.businessUsername ?? '').trim().replaceFirst('@', '');
     if (uname.isNotEmpty) return '@$uname';
     return '—';
   }
@@ -185,15 +183,13 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
       parent: _ctrl,
       curve: const Interval(0.0, 0.4, curve: Curves.easeOut),
     );
-    _bodySlide = Tween<Offset>(
-      begin: const Offset(0, 0.06),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _ctrl,
-        curve: const Interval(0.28, 1.0, curve: Curves.easeOutCubic),
-      ),
-    );
+    _bodySlide = Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _ctrl,
+            curve: const Interval(0.28, 1.0, curve: Curves.easeOutCubic),
+          ),
+        );
     _bodyFade = CurvedAnimation(
       parent: _ctrl,
       curve: const Interval(0.28, 1.0, curve: Curves.easeOut),
@@ -350,16 +346,13 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
                               RewardHint(
                                 businessId: widget.businessId!,
                                 businessName: business,
+                                orderPlaced: true,
+                                padding: const EdgeInsets.only(top: 18),
                               ),
                             const SizedBox(height: 28),
                             Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.fromLTRB(
-                                18,
-                                8,
-                                18,
-                                8,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(20),
@@ -368,8 +361,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color:
-                                        Colors.black.withValues(alpha: 0.04),
+                                    color: Colors.black.withValues(alpha: 0.04),
                                     blurRadius: 18,
                                     offset: const Offset(0, 8),
                                   ),
@@ -455,8 +447,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen>
                     if ((widget.orderId ?? '').trim().isNotEmpty) ...[
                       const SizedBox(height: 12),
                       PillButton(
-                        label:
-                            _kind == 'order' ? 'View order' : 'View booking',
+                        label: _kind == 'order' ? 'View order' : 'View booking',
                         filled: false,
                         onPressed: () {
                           Navigator.of(context).pushReplacement(
@@ -514,20 +505,12 @@ class _DetailRow extends StatelessWidget {
         children: [
           Expanded(
             flex: 5,
-            child: Text(
-              label,
-              textAlign: TextAlign.left,
-              style: labelStyle,
-            ),
+            child: Text(label, textAlign: TextAlign.left, style: labelStyle),
           ),
           const SizedBox(width: 12),
           Expanded(
             flex: 6,
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: valueStyle,
-            ),
+            child: Text(value, textAlign: TextAlign.right, style: valueStyle),
           ),
         ],
       ),

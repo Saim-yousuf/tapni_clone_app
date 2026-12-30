@@ -192,6 +192,8 @@ class _EnrollmentApi {
       "${Api.baseUrl}/api/loyalty/enrollments/customer/$customerId";
   String addStamp(String enrollmentId) =>
       "${Api.baseUrl}/api/loyalty/enrollments/$enrollmentId/stamp";
+  String claimOptions(String enrollmentId) =>
+      "${Api.baseUrl}/api/loyalty/enrollments/$enrollmentId/claim-options";
   String claimReward(String enrollmentId) =>
       "${Api.baseUrl}/api/loyalty/enrollments/$enrollmentId/claim";
   String markClaimed(String enrollmentId) =>
@@ -435,6 +437,8 @@ class _MarketplaceApi {
 
 class _ReviewsApi {
   String get create => "${Api.baseUrl}/api/reviews";
+  String forOrder(String orderId) =>
+      "${Api.baseUrl}/api/reviews/order/$orderId";
   String forBusiness(String businessId) =>
       "${Api.baseUrl}/api/reviews/business/$businessId";
   String report(String reviewId) =>

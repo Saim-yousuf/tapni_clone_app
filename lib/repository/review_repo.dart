@@ -10,6 +10,7 @@ class ReviewRepo {
     required int rating,
     String text = '',
     String targetLabel = '',
+    String? orderId,
   }) {
     return ApiHandler.request(
       api: Api.reviews.create,
@@ -22,7 +23,16 @@ class ReviewRepo {
         'rating': rating,
         'text': text,
         'targetLabel': targetLabel,
+        if (orderId != null && orderId.isNotEmpty) 'orderId': orderId,
       },
+    );
+  }
+
+  Future<ApiResponse> orderReviewStatus(String orderId) {
+    return ApiHandler.request(
+      api: Api.reviews.forOrder(orderId),
+      method: ApiMethod.get,
+      authorization: true,
     );
   }
 

@@ -1,3 +1,7 @@
+import 'package:provider/provider.dart';
+import 'package:tapni_app/widgets/cached_app_image.dart';
+import 'package:tapni_app/utils/money_format.dart';
+import 'package:tapni_app/providers/profile_provider.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,9 +11,7 @@ import 'package:tapni_app/models/catalog_item.dart';
 import 'package:tapni_app/models/invitation_design.dart';
 import 'package:tapni_app/models/loyalty_card_design.dart';
 import 'package:tapni_app/models/reward.dart';
-import 'package:tapni_app/models/social_link.dart';
 import 'package:tapni_app/repository/reward_repo.dart';
-import 'package:tapni_app/utils/api_endpoint.dart';
 import 'package:tapni_app/utils/api_handler.dart';
 import 'package:tapni_app/utils/business_card_export_helper.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
@@ -18,7 +20,6 @@ import 'package:tapni_app/screens/loyalty_program/business/loyalty_program_succe
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/design_color_picker_sheet.dart';
 import 'package:tapni_app/widgets/loyalty_card_design_renderer.dart';
-import 'package:tapni_app/widgets/sheet_scaffold.dart';
 import 'package:tapni_app/widgets/app_toast.dart';
 
 /// Full Canva-style loyalty stamp-card editor (same tools as invitations).
@@ -39,22 +40,141 @@ class LoyaltyDesignEditorScreen extends StatefulWidget {
       _LoyaltyDesignEditorScreenState();
 }
 
+enum _DockPanel { none, add, background, style, arrange, more }
+
+String _defaultStyleKey(DesignLayer layer) {
+  switch (layer.type) {
+    case DesignLayerType.text:
+    case DesignLayerType.iconField:
+      return 'font';
+    case DesignLayerType.stampGrid:
+      return 'stamps';
+    case DesignLayerType.qr:
+      return 'qrColor';
+    default:
+      return 'opacity';
+  }
+}
+
+const _styleDirectActionKeys = {'stampIcon', 'emptyIcon', 'lock'};
+
+List<({String key, IconData icon, String label})> _styleTabsForLayer(
+  DesignLayer layer,
+  BuildContext context,
+) {
+  final tabs = <({String key, IconData icon, String label})>[];
+
+  if (layer.type == DesignLayerType.text ||
+      layer.type == DesignLayerType.iconField) {
+    tabs.add((key: 'font', icon: Icons.font_download_outlined, label: 'Font'));
+    tabs.add((key: 'size', icon: Icons.format_size_rounded, label: 'Size'));
+    tabs.add((
+      key: 'textStyle',
+      icon: Icons.format_bold_rounded,
+      label: 'Style',
+    ));
+    tabs.add((
+      key: 'align',
+      icon: Icons.format_align_center_rounded,
+      label: 'Align',
+    ));
+  }
+  if (layer.type == DesignLayerType.iconField) {
+    tabs.add((
+      key: 'icon',
+      icon: Icons.emoji_symbols_outlined,
+      label: context.l10n.icon,
+    ));
+  }
+  if (layer.type == DesignLayerType.stampGrid) {
+    tabs.add((
+      key: 'stamps',
+      icon: Icons.grid_on_rounded,
+      label: context.l10n.stamps,
+    ));
+    tabs.add((
+      key: 'shape',
+      icon: Icons.category_outlined,
+      label: context.l10n.stampShape,
+    ));
+    tabs.add((
+      key: 'stampIcon',
+      icon: Icons.verified_outlined,
+      label: context.l10n.stampIcon,
+    ));
+    tabs.add((
+      key: 'emptyIcon',
+      icon: Icons.circle_outlined,
+      label: context.l10n.emptyStampIcon,
+    ));
+  }
+  if (layer.type == DesignLayerType.qr) {
+    tabs.add((
+      key: 'qrColor',
+      icon: Icons.palette_outlined,
+      label: context.l10n.qrColor,
+    ));
+  } else {
+    tabs.add((
+      key: 'color',
+      icon: Icons.palette_outlined,
+      label: layer.type == DesignLayerType.stampGrid
+          ? 'Stamp color'
+          : context.l10n.color,
+    ));
+    if (layer.type == DesignLayerType.stampGrid) {
+      tabs.add((
+        key: 'border',
+        icon: Icons.border_color_outlined,
+        label: 'Border',
+      ));
+    }
+  }
+
+  tabs.add((key: 'opacity', icon: Icons.opacity_rounded, label: 'Opacity'));
+  tabs.add((key: 'rotate', icon: Icons.rotate_right_rounded, label: 'Rotate'));
+  tabs.add((
+    key: 'lock',
+    icon: layer.locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+    label: layer.locked ? 'Locked' : 'Lock',
+  ));
+  tabs.add((key: 'position', icon: Icons.open_with_rounded, label: 'Position'));
+
+  return tabs;
+}
+
+String? _styleTabLabel(DesignLayer? layer, String? key, BuildContext context) {
+  if (layer == null || key == null) return null;
+  for (final tab in _styleTabsForLayer(layer, context)) {
+    if (tab.key == key) return tab.label.toUpperCase();
+  }
+  return null;
+}
+
 class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
   late LoyaltyCardDesign _design;
   String? _selectedId;
+  _DockPanel _panel = _DockPanel.none;
+  String? _styleSubKey;
+  double _menuCenterX = 0;
   final GlobalKey _cardKey = GlobalKey();
   final List<LoyaltyCardDesign> _undo = [];
   final List<LoyaltyCardDesign> _redo = [];
   bool _saving = false;
   bool _publishing = false;
   bool _downloading = false;
+  bool _snapGuideX = false;
+  bool _snapGuideY = false;
   final _labelCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _stampsCtrl = TextEditingController();
   final _earnDescCtrl = TextEditingController();
+  final _rewardCtrl = TextEditingController();
   String _eligibleItemId = '';
   String _eligibleItemName = '';
   String _eligibleCatalogType = '';
+  String _rewardItemId = '';
+  String _rewardItemName = '';
 
   DesignLayer? get _selected {
     if (_selectedId == null) return null;
@@ -83,6 +203,17 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     _eligibleItemId = existing?.eligibleCatalogItemId ?? '';
     _eligibleItemName = existing?.eligibleCatalogItemName ?? '';
     _eligibleCatalogType = existing?.eligibleCatalogType ?? '';
+    final rewardId = existing?.rewardCatalogItemId ?? '';
+    if (rewardId.isNotEmpty && rewardId != _eligibleItemId) {
+      _rewardItemId = rewardId;
+      _rewardItemName = existing?.rewardTitle ?? '';
+    } else if (rewardId.isNotEmpty &&
+        existing?.rewardTitle == _eligibleItemName) {
+      _rewardItemId = rewardId;
+      _rewardItemName = _eligibleItemName;
+    } else {
+      _rewardCtrl.text = existing?.rewardTitle ?? '';
+    }
   }
 
   @override
@@ -91,6 +222,7 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     _descCtrl.dispose();
     _stampsCtrl.dispose();
     _earnDescCtrl.dispose();
+    _rewardCtrl.dispose();
     super.dispose();
   }
 
@@ -112,7 +244,11 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     setState(() => _design = _redo.removeLast());
   }
 
-  void _updateLayer(String id, DesignLayer Function(DesignLayer) fn, {bool recordUndo = true}) {
+  void _updateLayer(
+    String id,
+    DesignLayer Function(DesignLayer) fn, {
+    bool recordUndo = true,
+  }) {
     if (recordUndo) _pushUndo();
     setState(() {
       final i = _design.layers.indexWhere((l) => l.id == id);
@@ -145,7 +281,60 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
       _editSelectedContent();
       return;
     }
-    setState(() => _selectedId = id);
+    setState(() {
+      _selectedId = id;
+      _panel = _DockPanel.none;
+      _styleSubKey = null;
+    });
+  }
+
+  void _togglePanel(_DockPanel p) {
+    setState(() {
+      _panel = _panel == p ? _DockPanel.none : p;
+      // Style always opens on its tabs row, never auto-drilled into a
+      // control, so the first tap shows the full set of options.
+      if (p == _DockPanel.style) _styleSubKey = null;
+    });
+  }
+
+  void _selectStyleTab(String key) {
+    setState(() => _styleSubKey = key);
+  }
+
+  Future<void> _pickStampIconDirect(bool filled) async {
+    final picked = await pickSingleFile();
+    if (picked == null || !picked.hasData) return;
+    final b64 = await pickedToBase64(picked);
+    final mime = picked.mimeType.startsWith('image/')
+        ? picked.mimeType
+        : 'image/jpeg';
+    final uri = 'data:$mime;base64,$b64';
+    _pushUndo();
+    setState(() {
+      if (filled) {
+        _design.stampIcon = uri;
+      } else {
+        _design.unstampIcon = uri;
+      }
+    });
+  }
+
+  void _captureAnchor(BuildContext c) {
+    final box = c.findRenderObject();
+    if (box is! RenderBox) return;
+    final o = box.localToGlobal(Offset.zero);
+    _menuCenterX = o.dx + box.size.width / 2;
+  }
+
+  String _panelTitle(_DockPanel p) {
+    return switch (p) {
+      _DockPanel.add => 'ADD TO CARD',
+      _DockPanel.background => 'BACKGROUND',
+      _DockPanel.style => 'LAYER STYLE',
+      _DockPanel.arrange => 'ARRANGE',
+      _DockPanel.more => 'MORE',
+      _DockPanel.none => '',
+    };
   }
 
   void _editSelectedContent() {
@@ -163,20 +352,69 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
       case DesignLayerType.stampGrid:
       case DesignLayerType.shape:
       case DesignLayerType.ornament:
-        _showLayerStyleSheet();
+        _togglePanel(_DockPanel.style);
     }
   }
+
+  static const _snapThreshold = 0.015;
 
   void _onLayerDrag(String id, Offset delta) {
     final i = _design.layers.indexWhere((l) => l.id == id);
     if (i < 0 || _design.layers[i].locked) return;
     setState(() {
       final l = _design.layers[i];
+      var x = (l.x + delta.dx).clamp(-0.2, 0.95);
+      var y = (l.y + delta.dy).clamp(-0.2, 0.95);
+      final centerX = x + l.width / 2;
+      final centerY = y + l.height / 2;
+      final snapX = (centerX - 0.5).abs() < _snapThreshold;
+      final snapY = (centerY - 0.5).abs() < _snapThreshold;
+      if (snapX) x = 0.5 - l.width / 2;
+      if (snapY) y = 0.5 - l.height / 2;
+      _snapGuideX = snapX;
+      _snapGuideY = snapY;
+      _design.layers[i] = l.copyWith(x: x, y: y);
+    });
+  }
+
+  void _onLayerResize(String id, Offset delta) {
+    final i = _design.layers.indexWhere((l) => l.id == id);
+    if (i < 0 || _design.layers[i].locked) return;
+    setState(() {
+      final l = _design.layers[i];
+      _snapGuideX = false;
+      _snapGuideY = false;
       _design.layers[i] = l.copyWith(
-        x: (l.x + delta.dx).clamp(-0.2, 0.95),
-        y: (l.y + delta.dy).clamp(-0.2, 0.95),
+        width: (l.width + delta.dx).clamp(0.05, 1.0),
+        height: (l.height + delta.dy).clamp(0.03, 1.0),
       );
     });
+  }
+
+  void _clearSnapGuides() {
+    if (!_snapGuideX && !_snapGuideY) return;
+    setState(() {
+      _snapGuideX = false;
+      _snapGuideY = false;
+    });
+  }
+
+  IconData _editIconForSelected(DesignLayer? layer) {
+    if (layer != null &&
+        (layer.type == DesignLayerType.logo ||
+            layer.type == DesignLayerType.image)) {
+      return Icons.swap_horiz_rounded;
+    }
+    return Icons.edit_outlined;
+  }
+
+  String _editLabelForSelected(DesignLayer? layer) {
+    if (layer != null &&
+        (layer.type == DesignLayerType.logo ||
+            layer.type == DesignLayerType.image)) {
+      return 'Replace';
+    }
+    return 'Edit';
   }
 
   Future<void> _editText(DesignLayer layer) async {
@@ -222,8 +460,9 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
                     controller: controller,
                     maxLines: 4,
                     autofocus: true,
-                    textDirection:
-                        _design.rtl ? TextDirection.rtl : TextDirection.ltr,
+                    textDirection: _design.rtl
+                        ? TextDirection.rtl
+                        : TextDirection.ltr,
                     style: WaUi.body.copyWith(
                       fontSize: 16,
                       color: Colors.black,
@@ -294,15 +533,12 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
                       fontSize: 15,
                       color: Colors.black,
                     ),
-                    decoration: WaUi.fieldDecoration(
-                      hintText: 'https://…',
-                    ),
+                    decoration: WaUi.fieldDecoration(hintText: 'https://…'),
                   ),
                   const SizedBox(height: 20),
                   PillButton(
                     label: ctx.l10n.done,
-                    onPressed: () =>
-                        Navigator.pop(ctx, controller.text.trim()),
+                    onPressed: () => Navigator.pop(ctx, controller.text.trim()),
                   ),
                 ],
               ),
@@ -346,7 +582,7 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     final z = _design.layers.isEmpty
         ? 1
         : _design.layers.map((e) => e.zIndex).reduce((a, b) => a > b ? a : b) +
-            1;
+              1;
     final copy = layer.copyWith(
       id: LoyaltyCardDesign.newId(),
       x: (layer.x + 0.03).clamp(-0.2, 0.9),
@@ -388,171 +624,95 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     setState(() => _design.backgroundImage = '');
   }
 
-  void _showBackgroundMenu() {
-    showAppModalBottomSheet(
-      context: context,
-      backgroundColor: BarqodyChrome.scaffold,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BarqodyChrome.sheetRadius),
+  Widget _buildBackgroundPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _AddSheetTile(
+          icon: Icons.palette_outlined,
+          label: 'Solid color',
+          onTap: () {
+            setState(() => _panel = _DockPanel.none);
+            _pickBackgroundColor();
+          },
         ),
-      ),
-      builder: (ctx) => SafeArea(
-        child: SheetHandleThen(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  'Background',
-                  style: WaUi.toolsTitleOf(
-                    size: 18,
-                    weight: FontWeight.w700,
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-              _AddSheetTile(
-                icon: Icons.palette_outlined,
-                label: 'Solid color',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickBackgroundColor();
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.image_outlined,
-                label: 'Photo background',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickBackgroundImage();
-                },
-              ),
-              if (_design.backgroundImage.isNotEmpty)
-                _AddSheetTile(
-                  icon: Icons.hide_image_outlined,
-                  label: 'Remove photo',
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _clearBackgroundImage();
-                  },
-                ),
-              const SizedBox(height: 12),
-            ],
+        _AddSheetTile(
+          icon: Icons.image_outlined,
+          label: 'Photo',
+          onTap: () {
+            setState(() => _panel = _DockPanel.none);
+            _pickBackgroundImage();
+          },
+        ),
+        if (_design.backgroundImage.isNotEmpty)
+          _AddSheetTile(
+            icon: Icons.hide_image_outlined,
+            label: 'Remove',
+            onTap: () {
+              setState(() => _panel = _DockPanel.none);
+              _clearBackgroundImage();
+            },
           ),
-        ),
-      ),
+      ],
     );
   }
 
-  void _showMoreMenu() {
-    showAppModalBottomSheet(
-      context: context,
-      backgroundColor: BarqodyChrome.scaffold,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BarqodyChrome.sheetRadius),
+  Widget _buildMorePanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _AddSheetTile(
+          icon: Icons.translate_rounded,
+          label: _design.rtl ? 'LTR' : 'RTL',
+          onTap: () {
+            _pushUndo();
+            setState(() {
+              _design.rtl = !_design.rtl;
+              _panel = _DockPanel.none;
+            });
+          },
         ),
-      ),
-      builder: (ctx) => SafeArea(
-        child: SheetHandleThen(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  'More',
-                  style: WaUi.toolsTitleOf(
-                    size: 18,
-                    weight: FontWeight.w700,
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-              _AddSheetTile(
-                icon: Icons.translate_rounded,
-                label: _design.rtl ? 'Switch to LTR' : 'Switch to RTL',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pushUndo();
-                  setState(() => _design.rtl = !_design.rtl);
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.download_rounded,
-                label: context.l10n.download,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _download();
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.public_outlined,
-                label: 'Share to Community',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _publishTemplate();
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
+        _AddSheetTile(
+          icon: Icons.download_rounded,
+          label: context.l10n.download,
+          onTap: () {
+            setState(() => _panel = _DockPanel.none);
+            _download();
+          },
         ),
-      ),
+        _AddSheetTile(
+          icon: Icons.public_outlined,
+          label: 'Share',
+          onTap: () {
+            setState(() => _panel = _DockPanel.none);
+            _publishTemplate();
+          },
+        ),
+      ],
     );
   }
 
-  void _showArrangeMenu() {
-    showAppModalBottomSheet(
-      context: context,
-      backgroundColor: BarqodyChrome.scaffold,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BarqodyChrome.sheetRadius),
+  Widget _buildArrangePanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _AddSheetTile(
+          icon: Icons.flip_to_front_rounded,
+          label: 'Forward',
+          onTap: () {
+            _moveSelectedZ(forward: true);
+            setState(() => _panel = _DockPanel.none);
+          },
         ),
-      ),
-      builder: (ctx) => SafeArea(
-        child: SheetHandleThen(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  'Arrange',
-                  style: WaUi.toolsTitleOf(
-                    size: 18,
-                    weight: FontWeight.w700,
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-              _AddSheetTile(
-                icon: Icons.flip_to_front_rounded,
-                label: 'Bring forward',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _moveSelectedZ(forward: true);
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.flip_to_back_rounded,
-                label: 'Send backward',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _moveSelectedZ(forward: false);
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
+        _AddSheetTile(
+          icon: Icons.flip_to_back_rounded,
+          label: 'Backward',
+          onTap: () {
+            _moveSelectedZ(forward: false);
+            setState(() => _panel = _DockPanel.none);
+          },
         ),
-      ),
+      ],
     );
   }
 
@@ -561,7 +721,7 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     final z = _design.layers.isEmpty
         ? 1
         : _design.layers.map((e) => e.zIndex).reduce((a, b) => a > b ? a : b) +
-            1;
+              1;
     late DesignLayer layer;
     final dark = _isDarkBg;
     switch (type) {
@@ -687,8 +847,10 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
   }
 
   bool get _isDarkBg {
-    final c =
-        designColorFromHex(_design.backgroundColor, fallback: Colors.black);
+    final c = designColorFromHex(
+      _design.backgroundColor,
+      fallback: Colors.black,
+    );
     return c.computeLuminance() < 0.45;
   }
 
@@ -719,100 +881,295 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     setState(() => _design.backgroundImage = 'data:$mime;base64,$b64');
   }
 
-  void _showAddMenu() {
-    showAppModalBottomSheet(
-      context: context,
-      backgroundColor: BarqodyChrome.scaffold,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BarqodyChrome.sheetRadius),
+  Widget _buildAddPanel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _AddSheetTile(
+          icon: Icons.text_fields_rounded,
+          label: context.l10n.textLabel,
+          onTap: () {
+            _addLayer(DesignLayerType.text);
+            setState(() => _panel = _DockPanel.none);
+          },
         ),
-      ),
-      builder: (ctx) => SafeArea(
-        child: SheetHandleThen(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  'Add to card',
-                  style: WaUi.toolsTitleOf(
-                    size: 18,
-                    weight: FontWeight.w700,
-                    color: Colors.black,
-                  ),
-                ),
+        _AddSheetTile(
+          icon: Icons.calendar_today_outlined,
+          label: context.l10n.infoFieldIconText,
+          onTap: () {
+            _addLayer(DesignLayerType.iconField);
+            setState(() => _panel = _DockPanel.none);
+          },
+        ),
+        _AddSheetTile(
+          icon: Icons.image_outlined,
+          label: context.l10n.logo,
+          onTap: () {
+            _addLayer(DesignLayerType.logo);
+            setState(() => _panel = _DockPanel.none);
+          },
+        ),
+        _AddSheetTile(
+          icon: Icons.photo_outlined,
+          label: context.l10n.photo,
+          onTap: () {
+            _addLayer(DesignLayerType.image);
+            setState(() => _panel = _DockPanel.none);
+          },
+        ),
+        _AddSheetTile(
+          icon: Icons.grid_view_rounded,
+          label: context.l10n.stampCard,
+          onTap: () {
+            _addLayer(DesignLayerType.stampGrid);
+            setState(() => _panel = _DockPanel.none);
+          },
+        ),
+        _AddSheetTile(
+          icon: Icons.qr_code_2,
+          label: context.l10n.qrCode,
+          onTap: () {
+            _addLayer(DesignLayerType.qr);
+            setState(() => _panel = _DockPanel.none);
+          },
+        ),
+        _AddSheetTile(
+          icon: Icons.horizontal_rule,
+          label: context.l10n.divider,
+          onTap: () {
+            _addLayer(DesignLayerType.shape);
+            setState(() => _panel = _DockPanel.none);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget? _buildStylePanel() {
+    final layer = _selected;
+    if (layer == null) return null;
+    return _LoyaltyLayerStyleSheet(
+      key: ValueKey('style_${layer.id}'),
+      layer: layer,
+      stamps: _design.stamps,
+      stampIcon: _design.stampIcon,
+      unstampIcon: _design.unstampIcon,
+      activeKey: _styleSubKey ?? _defaultStyleKey(layer),
+      onChanged: (updated) {
+        // Style sheet already holds local UI state; avoid undo-spam on sliders.
+        _updateLayer(layer.id, (_) => updated, recordUndo: false);
+      },
+      onStampsChanged: (n) {
+        // Don't push undo every slider tick — canvas updates live.
+        setState(() {
+          _design.syncStampCount(n);
+          _stampsCtrl.text = n.toString();
+        });
+      },
+      onPickStampIcon: _pickStampIconDirect,
+    );
+  }
+
+  Widget _buildToolbarRow(
+    DesignLayer? selected,
+    _DockPanel effectivePanel,
+    bool busy,
+  ) {
+    if (selected == null) {
+      return SizedBox(
+        height: 100,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          children: [
+            Builder(
+              builder: (bc) => _ToolChip(
+                icon: Icons.add_rounded,
+                label: 'Add',
+                selected: effectivePanel == _DockPanel.add,
+                onTap: busy
+                    ? null
+                    : () {
+                        _captureAnchor(bc);
+                        _togglePanel(_DockPanel.add);
+                      },
               ),
-              _AddSheetTile(
-                icon: Icons.text_fields_rounded,
-                label: ctx.l10n.textLabel,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addLayer(DesignLayerType.text);
-                },
+            ),
+            Builder(
+              builder: (bc) => _ToolChip(
+                icon: Icons.wallpaper_outlined,
+                label: 'Background',
+                selected: effectivePanel == _DockPanel.background,
+                onTap: busy
+                    ? null
+                    : () {
+                        _captureAnchor(bc);
+                        _togglePanel(_DockPanel.background);
+                      },
               ),
-              _AddSheetTile(
-                icon: Icons.calendar_today_outlined,
-                label: ctx.l10n.infoFieldIconText,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addLayer(DesignLayerType.iconField);
-                },
+            ),
+            _ToolChip(
+              icon: Icons.card_giftcard_outlined,
+              label: 'Program',
+              onTap: busy ? null : _showProgramMeta,
+            ),
+            Builder(
+              builder: (bc) => _ToolChip(
+                icon: Icons.more_horiz_rounded,
+                label: 'More',
+                selected: effectivePanel == _DockPanel.more,
+                onTap: busy
+                    ? null
+                    : () {
+                        _captureAnchor(bc);
+                        _togglePanel(_DockPanel.more);
+                      },
               ),
-              _AddSheetTile(
-                icon: Icons.image_outlined,
-                label: ctx.l10n.logo,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addLayer(DesignLayerType.logo);
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.photo_outlined,
-                label: ctx.l10n.photo,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addLayer(DesignLayerType.image);
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.grid_view_rounded,
-                label: ctx.l10n.stampCard,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addLayer(DesignLayerType.stampGrid);
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.qr_code_2,
-                label: ctx.l10n.qrCode,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addLayer(DesignLayerType.qr);
-                },
-              ),
-              _AddSheetTile(
-                icon: Icons.horizontal_rule,
-                label: ctx.l10n.divider,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addLayer(DesignLayerType.shape);
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (effectivePanel == _DockPanel.style) {
+      return SizedBox(
+        height: 100,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          children: [
+            _ToolChip(
+              icon: Icons.arrow_back_rounded,
+              label: 'Back',
+              onTap: busy ? null : () => _togglePanel(_DockPanel.style),
+            ),
+            ..._styleTabsForLayer(selected, context).map((tab) {
+              final isDirect = _styleDirectActionKeys.contains(tab.key);
+              return _ToolChip(
+                icon: tab.icon,
+                label: tab.label,
+                selected: _styleSubKey == tab.key,
+                onTap: busy
+                    ? null
+                    : () {
+                        switch (tab.key) {
+                          case 'stampIcon':
+                            _pickStampIconDirect(true);
+                          case 'emptyIcon':
+                            _pickStampIconDirect(false);
+                          case 'lock':
+                            _updateLayer(
+                              selected.id,
+                              (l) => l.copyWith(locked: !l.locked),
+                            );
+                          default:
+                            if (!isDirect) _selectStyleTab(tab.key);
+                        }
+                      },
+              );
+            }),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 100,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        children: [
+          _ToolChip(
+            icon: _editIconForSelected(selected),
+            label: _editLabelForSelected(selected),
+            onTap: busy ? null : _editSelectedContent,
+            emphasized: true,
           ),
-        ),
+          _ToolChip(
+            icon: Icons.palette_outlined,
+            label: 'Style',
+            selected: effectivePanel == _DockPanel.style,
+            onTap: busy ? null : () => _togglePanel(_DockPanel.style),
+          ),
+          _ToolChip(
+            icon: Icons.copy_rounded,
+            label: 'Duplicate',
+            onTap: busy ? null : _duplicateSelected,
+          ),
+          Builder(
+            builder: (bc) => _ToolChip(
+              icon: Icons.layers_outlined,
+              label: 'Arrange',
+              selected: effectivePanel == _DockPanel.arrange,
+              onTap: busy
+                  ? null
+                  : () {
+                      _captureAnchor(bc);
+                      _togglePanel(_DockPanel.arrange);
+                    },
+            ),
+          ),
+          _ToolChip(
+            icon: Icons.delete_outline_rounded,
+            label: 'Delete',
+            onTap: busy ? null : _deleteSelected,
+            danger: true,
+          ),
+        ],
       ),
     );
   }
 
-  void _showLayerStyleSheet() {
-    final layer = _selected;
-    if (layer == null) return;
-    showAppModalBottomSheet(
+  List<_CatOpt>? _catalogOptions;
+
+  Future<List<_CatOpt>?> _fetchCatalogOptions() async {
+    final profile = Provider.of<ProfileProvider>(
+      context,
+      listen: false,
+    ).profile;
+    final links = profile.socialLinks;
+    final options = <_CatOpt>[];
+    final seen = <String>{};
+    for (final link in links) {
+      if (!link.isCatalogLink) continue;
+      var type = (link.catalogType ?? '').trim().toLowerCase();
+      if (type.isEmpty) type = 'menu';
+      for (final item in link.catalogItems ?? const <CatalogItem>[]) {
+        if (item.id.isEmpty || item.name.trim().isEmpty) continue;
+        if (!item.isActive || !seen.add(item.id)) continue;
+        options.add((
+          id: item.id,
+          name: item.name,
+          type: type,
+          image: item.imageUrl,
+          price: item.hasConfiguration
+              ? 'From ${formatMoney(item.startingPrice, currency: profile.currency)}'
+              : formatMoney(
+                  item.displayPrice,
+                  currency: profile.currency,
+                  freeLabel: 'Free',
+                ),
+          category: item.category,
+        ));
+      }
+    }
+    return options;
+  }
+
+  Future<void> _pickEligibleCatalogItem({bool forReward = false}) async {
+    final options = _catalogOptions ?? await _fetchCatalogOptions();
+    if (!mounted) return;
+    if (options == null) {
+      showAppToast(
+        context,
+        'Could not load your catalog items.',
+        kind: AppToastKind.error,
+      );
+      return;
+    }
+    _catalogOptions = options;
+    if (options.isEmpty) return;
+    final picked = await showModalBottomSheet<_CatOpt>(
       context: context,
       isScrollControlled: true,
       backgroundColor: BarqodyChrome.scaffold,
@@ -821,351 +1178,260 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
           top: Radius.circular(BarqodyChrome.sheetRadius),
         ),
       ),
-      builder: (ctx) {
-        return _LoyaltyLayerStyleSheet(
-          layer: layer,
-          stamps: _design.stamps,
-          stampIcon: _design.stampIcon,
-          unstampIcon: _design.unstampIcon,
-          onChanged: (updated) {
-            // Style sheet already holds local UI state; avoid undo-spam on sliders.
-            _updateLayer(layer.id, (_) => updated, recordUndo: false);
-          },
-          onStampsChanged: (n) {
-            // Don't push undo every slider tick — canvas updates live.
-            setState(() {
-              _design.syncStampCount(n);
-              _stampsCtrl.text = n.toString();
-            });
-          },
-          onPickStampIcon: (filled) async {
-            final picked = await pickSingleFile();
-            if (picked == null || !picked.hasData) return;
-            final b64 = await pickedToBase64(picked);
-            final mime = picked.mimeType.startsWith('image/')
-                ? picked.mimeType
-                : 'image/jpeg';
-            final uri = 'data:$mime;base64,$b64';
-            _pushUndo();
-            setState(() {
-              if (filled) {
-                _design.stampIcon = uri;
-              } else {
-                _design.unstampIcon = uri;
-              }
-            });
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _pickEligibleCatalogItem() async {
-    final res = await ApiHandler.request(
-      api: Api.auth.profile,
-      method: ApiMethod.get,
-      authorization: true,
-    );
-    if (!mounted) return;
-    if (!res.success || res.data is! Map) {
-      showAppToast(
-            context,
-            'Could not load your catalog items.',
-            kind: AppToastKind.error,
-          );
-      return;
-    }
-    final map = Map<String, dynamic>.from(res.data as Map);
-    final linksRaw = map['links'] ?? map['data']?['links'];
-    final options = <({String id, String name, String type})>[];
-    if (linksRaw is List) {
-      for (final raw in linksRaw) {
-        if (raw is! Map) continue;
-        final link = SocialLink.fromApiJson(Map<String, dynamic>.from(raw));
-        final type = (link.catalogType ?? '').trim().toLowerCase();
-        if (type != 'menu' && type != 'products' && type != 'services') {
-          continue;
-        }
-        for (final item in link.catalogItems ?? const <CatalogItem>[]) {
-          if (item.id.isEmpty || item.name.trim().isEmpty) continue;
-          if (!item.isActive) continue;
-          options.add((id: item.id, name: item.name, type: type));
-        }
-      }
-    }
-    if (!mounted) return;
-    if (options.isEmpty) {
-      showAppToast(
-            context,
-            'No catalog items yet. Add menu/products/services first, or describe how to earn.',
-            kind: AppToastKind.warning,
-          );
-      return;
-    }
-    final picked = await showModalBottomSheet<({String id, String name, String type})>(
-      context: context,
-      backgroundColor: BarqodyChrome.scaffold,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BarqodyChrome.sheetRadius),
-        ),
+      builder: (ctx) => _CatalogPickerSheet(
+        options: options,
+        selectedId: forReward ? _rewardItemId : _eligibleItemId,
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-                child: Text(
-                  'Select item',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              for (final o in options)
-                ListTile(
-                  title: Text(o.name),
-                  subtitle: Text(o.type),
-                  onTap: () => Navigator.pop(ctx, o),
-                ),
-            ],
-          ),
-        );
-      },
     );
     if (picked == null || !mounted) return;
     setState(() {
+      if (forReward) {
+        _rewardItemId = picked.id;
+        _rewardItemName = picked.name;
+        return;
+      }
       _eligibleItemId = picked.id;
       _eligibleItemName = picked.name;
       _eligibleCatalogType = picked.type;
     });
   }
 
-  Future<void> _showProgramMeta() async {
+  bool get _rewardMissing =>
+      _rewardItemId.trim().isEmpty && _rewardCtrl.text.trim().isEmpty;
+
+  Future<bool> _showProgramMeta({bool goLive = false}) async {
+    var confirmed = false;
     _stampsCtrl.text = _design.stamps.toString();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: BarqodyChrome.scaffold,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BarqodyChrome.sheetRadius),
-        ),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: SheetHandleThen(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+    var showErrors = false;
+    var closed = false;
+    StateSetter? sheetSet;
+    var rewardByItem =
+        _rewardItemId.isNotEmpty || _rewardCtrl.text.trim().isEmpty;
+    _fetchCatalogOptions().then((o) {
+      if (o == null) return;
+      _catalogOptions = o;
+      if (o.isEmpty && _rewardItemId.isEmpty) rewardByItem = false;
+      if (!closed) sheetSet?.call(() {});
+    });
+    await Navigator.of(context).push<void>(
+      AppPageRoute(
+        builder: (ctx) {
+          return StatefulBuilder(
+            builder: (ctx, setSheet) {
+              sheetSet = setSheet;
+              final noCatalog =
+                  _catalogOptions != null && _catalogOptions!.isEmpty;
+              Widget label(String text) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  text,
+                  style: WaUi.caption.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: BarqodyChrome.secondaryText,
+                  ),
+                ),
+              );
+              Widget error(String text) => Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  text,
+                  style: WaUi.body.copyWith(
+                    fontSize: 12,
+                    color: const Color(0xFFB42318),
+                  ),
+                ),
+              );
+              final textStyle = WaUi.body.copyWith(
+                fontSize: 15,
+                color: Colors.black,
+              );
+              return Scaffold(
+                backgroundColor: BarqodyChrome.scaffold,
+                body: SafeArea(
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Program details',
-                          style: WaUi.toolsTitleOf(
-                            size: 18,
-                            weight: FontWeight.w700,
-                            color: Colors.black,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          16,
+                          6,
+                          16,
+                          BarqodyChrome.titleContentGap,
+                        ),
+                        child: SizedBox(
+                          height: 44,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Text(
+                                'Program details',
+                                style: WaUi.toolsTitleOf(
+                                  size: 20,
+                                  weight: FontWeight.w700,
+                                  color: Colors.black,
+                                  height: 1.1,
+                                ),
+                              ),
+                              Row(children: [const CircleBackButton()]),
+                            ],
                           ),
                         ),
                       ),
-                      CircleCloseButton(onTap: () => Navigator.pop(ctx)),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              label('PROGRAM NAME'),
+                              TextField(
+                                controller: _labelCtrl,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                style: textStyle,
+                                decoration: WaUi.fieldDecoration(
+                                  hintText: ctx.l10n.egCoffeeClub,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              label('REWARD CUSTOMERS GET'),
+                              Row(
+                                children: [
+                                  _ModeChip(
+                                    label: 'Catalog item',
+                                    selected: rewardByItem && !noCatalog,
+                                    enabled: !noCatalog,
+                                    onTap: () => setSheet(() {
+                                      rewardByItem = true;
+                                      _rewardCtrl.clear();
+                                    }),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _ModeChip(
+                                    label: 'Write it',
+                                    selected: !rewardByItem || noCatalog,
+                                    enabled: true,
+                                    onTap: () => setSheet(() {
+                                      rewardByItem = false;
+                                      _rewardItemId = '';
+                                      _rewardItemName = '';
+                                    }),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              if (rewardByItem && !noCatalog)
+                                _CatalogPickerRow(
+                                  text: _rewardItemId.isNotEmpty
+                                      ? _rewardItemName
+                                      : 'Choose the reward item',
+                                  filled: _rewardItemId.isNotEmpty,
+                                  enabled: !noCatalog,
+                                  onTap: () async {
+                                    await _pickEligibleCatalogItem(
+                                      forReward: true,
+                                    );
+                                    setSheet(() {});
+                                  },
+                                  onClear: () {
+                                    setState(() {
+                                      _rewardItemId = '';
+                                      _rewardItemName = '';
+                                    });
+                                    setSheet(() {});
+                                  },
+                                )
+                              else
+                                TextField(
+                                  controller: _rewardCtrl,
+                                  maxLines: 2,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  style: textStyle,
+                                  decoration: WaUi.fieldDecoration(
+                                    hintText: 'e.g. Free coffee + cake',
+                                  ),
+                                  onChanged: (_) => setSheet(() {}),
+                                ),
+                              if (showErrors && _rewardMissing)
+                                error(
+                                  rewardByItem && !noCatalog
+                                      ? 'Choose the reward item.'
+                                      : 'Write what the customer gets.',
+                                ),
+                              const SizedBox(height: 16),
+                              label('AUTO STAMP ON BUYING (OPTIONAL)'),
+                              _CatalogPickerRow(
+                                text: _eligibleItemId.isNotEmpty
+                                    ? _eligibleItemName
+                                    : 'Choose a catalog item',
+                                filled: _eligibleItemId.isNotEmpty,
+                                enabled: !noCatalog,
+                                onTap: () async {
+                                  await _pickEligibleCatalogItem();
+                                  setSheet(() {});
+                                },
+                                onClear: () {
+                                  setState(() {
+                                    _eligibleItemId = '';
+                                    _eligibleItemName = '';
+                                    _eligibleCatalogType = '';
+                                  });
+                                  setSheet(() {});
+                                },
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  noCatalog
+                                      ? 'No catalog items yet. Add items in your menu, products or services to use this.'
+                                      : 'Customers who buy this item join the card and get a stamp automatically.',
+                                  style: WaUi.body.copyWith(
+                                    fontSize: 12,
+                                    color: BarqodyChrome.secondaryText,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                        decoration: const BoxDecoration(
+                          color: BarqodyChrome.scaffold,
+                          border: Border(
+                            top: BorderSide(color: BarqodyChrome.divider),
+                          ),
+                        ),
+                        child: PillButton(
+                          label: goLive ? 'Go Live' : ctx.l10n.done,
+                          onPressed: () {
+                            if (_rewardMissing) {
+                              setSheet(() => showErrors = true);
+                              return;
+                            }
+                            confirmed = true;
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Name, description, and how many stamps unlock the reward.',
-                    style: WaUi.body.copyWith(
-                      fontSize: 13,
-                      color: BarqodyChrome.secondaryText,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'REWARD PROGRAM NAME',
-                    style: WaUi.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                      color: BarqodyChrome.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _labelCtrl,
-                    style: WaUi.body.copyWith(
-                      fontSize: 15,
-                      color: Colors.black,
-                    ),
-                    decoration: WaUi.fieldDecoration(
-                      hintText: ctx.l10n.egCoffeeClub,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'DESCRIPTION',
-                    style: WaUi.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                      color: BarqodyChrome.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _descCtrl,
-                    maxLines: 2,
-                    style: WaUi.body.copyWith(
-                      fontSize: 15,
-                      color: Colors.black,
-                    ),
-                    decoration: WaUi.fieldDecoration(
-                      hintText: ctx.l10n.descriptionOptional,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'STAMPS REQUIRED',
-                    style: WaUi.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                      color: BarqodyChrome.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _stampsCtrl,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: WaUi.body.copyWith(
-                      fontSize: 15,
-                      color: Colors.black,
-                    ),
-                    decoration: WaUi.fieldDecoration(
-                      hintText: '10',
-                    ),
-                    onChanged: (v) {
-                      final n = int.tryParse(v);
-                      if (n != null && n >= 1) {
-                        setState(() => _design.syncStampCount(n));
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'EARN WITH ITEM (OPTIONAL)',
-                    style: WaUi.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                      color: BarqodyChrome.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: () async {
-                      Navigator.pop(ctx);
-                      await _pickEligibleCatalogItem();
-                      if (mounted) _showProgramMeta();
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE8E8E8)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _eligibleItemName.isNotEmpty
-                                  ? _eligibleItemName
-                                  : 'Select catalog item',
-                              style: WaUi.body.copyWith(
-                                fontSize: 15,
-                                color: _eligibleItemName.isNotEmpty
-                                    ? Colors.black
-                                    : BarqodyChrome.secondaryText,
-                              ),
-                            ),
-                          ),
-                          if (_eligibleItemId.isNotEmpty)
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                setState(() {
-                                  _eligibleItemId = '';
-                                  _eligibleItemName = '';
-                                  _eligibleCatalogType = '';
-                                });
-                                Navigator.pop(ctx);
-                                _showProgramMeta();
-                              },
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                            )
-                          else
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              color: Colors.black45,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'OR DESCRIBE HOW TO EARN',
-                    style: WaUi.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                      color: BarqodyChrome.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _earnDescCtrl,
-                    maxLines: 2,
-                    style: WaUi.body.copyWith(
-                      fontSize: 15,
-                      color: Colors.black,
-                    ),
-                    decoration: WaUi.fieldDecoration(
-                      hintText: 'e.g. Any burger, or any coffee',
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  PillButton(
-                    label: ctx.l10n.done,
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          ),
-        );
-      },
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
+    closed = true;
     setState(() {});
+    return confirmed;
   }
 
   Future<void> _download() async {
@@ -1180,10 +1446,10 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
       );
       if (!mounted) return;
       showAppToastMessenger(
-            messenger,
-            ok ? context.l10n.savedToGallery : context.l10n.couldNotSave,
-            kind: ok ? AppToastKind.success : AppToastKind.error,
-          );
+        messenger,
+        ok ? context.l10n.savedToGallery : context.l10n.couldNotSave,
+        kind: ok ? AppToastKind.success : AppToastKind.error,
+      );
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -1193,8 +1459,8 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     final title = _design.titleText.isNotEmpty
         ? _design.titleText
         : (_labelCtrl.text.trim().isNotEmpty
-            ? _labelCtrl.text.trim()
-            : 'Loyalty Rewards');
+              ? _labelCtrl.text.trim()
+              : 'Loyalty Rewards');
     final theme = RewardTheme(
       cardBackgroundColor: designColorFromHex(_design.backgroundColor),
       cardTextColor: Colors.white,
@@ -1218,13 +1484,17 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
       'eligibleCatalogItemId': _eligibleItemId,
       'eligibleCatalogItemName': _eligibleItemName,
       'eligibleCatalogType': _eligibleCatalogType,
-      'earnDescription': _earnDescCtrl.text.trim(),
-      'rewardCatalogItemId': _eligibleItemId,
-      'rewardTitle': _eligibleItemName.isNotEmpty
-          ? _eligibleItemName
+      'earnDescription': _eligibleItemId.isNotEmpty
+          ? _earnDescCtrl.text.trim()
           : (_earnDescCtrl.text.trim().isNotEmpty
-              ? _earnDescCtrl.text.trim()
-              : title),
+                ? _earnDescCtrl.text.trim()
+                : 'Earn a stamp with every purchase'),
+      'rewardCatalogItemId': _rewardItemId,
+      'rewardTitle': _rewardItemId.isNotEmpty
+          ? _rewardItemName
+          : (_rewardCtrl.text.trim().isNotEmpty
+                ? _rewardCtrl.text.trim()
+                : title),
     };
   }
 
@@ -1235,22 +1505,18 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     if (_saving || _publishing) return;
     if (_design.stamps < 1) {
       showAppToast(
-            context,
-            context.l10n.pleaseEnterAValidNumberOfStamps,
-            kind: AppToastKind.info,
-          );
+        context,
+        context.l10n.pleaseEnterAValidNumberOfStamps,
+        kind: AppToastKind.info,
+      );
       return;
     }
-    if (_eligibleItemId.trim().isEmpty &&
-        _earnDescCtrl.text.trim().isEmpty) {
-      showAppToast(
-            context,
-            'Select a catalog item or describe how customers earn stamps.',
-            kind: AppToastKind.info,
-          );
-      return;
+    if (!asDraft) {
+      final ok = await _showProgramMeta(goLive: true);
+      if (!mounted || !ok) return;
     }
     setState(() => _saving = true);
+    _design.isDraft = asDraft;
     final body = _programBody();
     body['isActive'] = !asDraft;
     final repo = RewardRepo();
@@ -1268,29 +1534,27 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
           widget.existingProgramId == null || widget.existingProgramId!.isEmpty;
       if (isNewProgram && !asDraft) {
         final share = await Navigator.of(context).push<bool>(
-          AppPageRoute(
-            builder: (_) => const LoyaltyProgramSuccessScreen(),
-          ),
+          AppPageRoute(builder: (_) => const LoyaltyProgramSuccessScreen()),
         );
         if (share == true && mounted) {
           await _publishTemplate();
         }
       } else {
         showAppToast(
-              context,
-              asDraft
-                          ? 'Saved as draft. Find it under Inactive.'
-                          : 'Program is live for your customers.',
-              kind: AppToastKind.success,
-            );
+          context,
+          asDraft
+              ? 'Saved as draft. Find it under Inactive.'
+              : 'Program is live for your customers.',
+          kind: AppToastKind.success,
+        );
       }
       if (mounted) Navigator.of(context).pop(true);
     } else {
       showAppToast(
-            context,
-            res.message ?? context.l10n.failedToSave,
-            kind: AppToastKind.error,
-          );
+        context,
+        res.message ?? context.l10n.failedToSave,
+        kind: AppToastKind.error,
+      );
     }
   }
 
@@ -1391,10 +1655,10 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     final name = nameCtrl.text.trim();
     if (name.isEmpty) {
       showAppToast(
-            context,
-            context.l10n.nameIsRequired,
-            kind: AppToastKind.warning,
-          );
+        context,
+        context.l10n.nameIsRequired,
+        kind: AppToastKind.warning,
+      );
       return;
     }
     setState(() => _publishing = true);
@@ -1411,255 +1675,346 @@ class _LoyaltyDesignEditorScreenState extends State<LoyaltyDesignEditorScreen> {
     if (!mounted) return;
     setState(() => _publishing = false);
     showAppToast(
-          context,
-          res.success
-                  ? context.l10n.templatePublishedOthersCanUse
-                  : (res.message ?? context.l10n.failedToSave),
-          kind: res.success ? AppToastKind.success : AppToastKind.error,
-        );
+      context,
+      res.success
+          ? context.l10n.templatePublishedOthersCanUse
+          : (res.message ?? context.l10n.failedToSave),
+      kind: res.success ? AppToastKind.success : AppToastKind.error,
+    );
+  }
+
+  Future<void> _confirmExit() async {
+    if (_saving || _publishing) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave this card?'),
+        content: const Text(
+          'Save your work as a draft, or discard the changes.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('edit'),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('discard'),
+            child: const Text('Discard'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('draft'),
+            child: const Text('Save draft'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'discard') {
+      Navigator.of(context).pop();
+    } else if (choice == 'draft') {
+      await _saveProgram(asDraft: true);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final selected = _selected;
     final busy = _saving || _publishing;
+    // Style/Arrange only make sense with a layer selected; Add/Background/
+    // More only without one — drop a stale panel if the selection changed.
+    final needsSelection =
+        _panel == _DockPanel.style || _panel == _DockPanel.arrange;
+    final needsNoSelection =
+        _panel == _DockPanel.add ||
+        _panel == _DockPanel.background ||
+        _panel == _DockPanel.more;
+    final effectivePanel =
+        (needsSelection && selected == null) ||
+            (needsNoSelection && selected != null)
+        ? _DockPanel.none
+        : _panel;
 
-    return Scaffold(
-      backgroundColor: BarqodyChrome.scaffold,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                6,
-                16,
-                BarqodyChrome.titleContentGap,
-              ),
-              child: SizedBox(
-                height: 44,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Text(
-                      'Customize Card',
-                      textAlign: TextAlign.center,
-                      style: WaUi.toolsTitleOf(
-                        size: 20,
-                        weight: FontWeight.w700,
-                        color: Colors.black,
-                        height: 1.1,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        const CircleBackButton(),
-                        const Spacer(),
-                        _CircleIconBtn(
-                          tooltip: context.l10n.undo,
-                          icon: Icons.undo_rounded,
-                          onTap: _undo.isEmpty || busy ? null : _doUndo,
-                        ),
-                        const SizedBox(width: 6),
-                        _CircleIconBtn(
-                          tooltip: context.l10n.redo,
-                          icon: Icons.redo_rounded,
-                          onTap: _redo.isEmpty || busy ? null : _doRedo,
-                        ),
-                      ],
-                    ),
-                  ],
+    final showPanel =
+        (effectivePanel != _DockPanel.none &&
+            effectivePanel != _DockPanel.style) ||
+        (effectivePanel == _DockPanel.style && _styleSubKey != null);
+    final panelTitle = effectivePanel == _DockPanel.style
+        ? (_styleTabLabel(selected, _styleSubKey, context) ?? 'Style')
+              .toUpperCase()
+        : _panelTitle(effectivePanel);
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmExit();
+      },
+      child: Scaffold(
+        backgroundColor: BarqodyChrome.scaffold,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  6,
+                  16,
+                  BarqodyChrome.titleContentGap,
                 ),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                color: const Color(0xFFF5F5F5),
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 360),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _selectedId = null),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: RepaintBoundary(
-                              key: _cardKey,
-                              child: LoyaltyCardDesignRenderer(
-                                design: _design,
-                                interactive: true,
-                                selectedLayerId: _selectedId,
-                                onLayerTap: _onLayerTap,
-                                onLayerDrag: _onLayerDrag,
-                              ),
-                            ),
-                          ),
+                child: SizedBox(
+                  height: 44,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Text(
+                        'Customize Card',
+                        textAlign: TextAlign.center,
+                        style: WaUi.toolsTitleOf(
+                          size: 20,
+                          weight: FontWeight.w700,
+                          color: Colors.black,
+                          height: 1.1,
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // CapCut / Canva style dock: canvas tools OR layer tools.
-            Container(
-              decoration: const BoxDecoration(
-                color: BarqodyChrome.scaffold,
-                border: Border(
-                  top: BorderSide(color: BarqodyChrome.divider),
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selected != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                      child: Row(
+                      Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              'Layer selected · tap again to edit',
-                              style: WaUi.body.copyWith(
-                                fontSize: 12,
-                                color: BarqodyChrome.secondaryText,
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () => setState(() => _selectedId = null),
-                            child: Text(
-                              'Done',
-                              style: WaUi.body.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.black,
-                              ),
-                            ),
+                          CircleBackButton(onTap: _confirmExit),
+                          const Spacer(),
+                          _GoLiveChip(
+                            label: _saving && !_publishing
+                                ? 'Going live…'
+                                : 'Go Live',
+                            enabled: !busy,
+                            onTap: () => _saveProgram(asDraft: false),
                           ),
                         ],
                       ),
-                    ),
-                  SizedBox(
-                    height: 88,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                      children: selected == null
-                          ? [
-                              _ToolChip(
-                                icon: Icons.add_rounded,
-                                label: 'Add',
-                                onTap: busy ? null : _showAddMenu,
-                              ),
-                              _ToolChip(
-                                icon: Icons.wallpaper_outlined,
-                                label: 'Background',
-                                onTap: busy ? null : _showBackgroundMenu,
-                              ),
-                              _ToolChip(
-                                icon: Icons.card_giftcard_outlined,
-                                label: 'Program',
-                                onTap: busy ? null : _showProgramMeta,
-                              ),
-                              _ToolChip(
-                                icon: Icons.more_horiz_rounded,
-                                label: 'More',
-                                onTap: busy ? null : _showMoreMenu,
-                              ),
-                            ]
-                          : [
-                              _ToolChip(
-                                icon: Icons.edit_outlined,
-                                label: 'Edit',
-                                onTap: busy ? null : _editSelectedContent,
-                                emphasized: true,
-                              ),
-                              _ToolChip(
-                                icon: Icons.palette_outlined,
-                                label: 'Style',
-                                onTap: busy ? null : _showLayerStyleSheet,
-                              ),
-                              _ToolChip(
-                                icon: Icons.copy_rounded,
-                                label: 'Duplicate',
-                                onTap: busy ? null : _duplicateSelected,
-                              ),
-                              _ToolChip(
-                                icon: Icons.layers_outlined,
-                                label: 'Arrange',
-                                onTap: busy ? null : _showArrangeMenu,
-                              ),
-                              _ToolChip(
-                                icon: Icons.delete_outline_rounded,
-                                label: 'Delete',
-                                onTap: busy ? null : _deleteSelected,
-                                danger: true,
-                              ),
-                            ],
-                    ),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Draft = inactive · Go Live = customers can earn stamps',
-                          textAlign: TextAlign.center,
-                          style: WaUi.body.copyWith(
-                            fontSize: 11,
-                            color: BarqodyChrome.secondaryText,
-                            height: 1.3,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
+                ),
+              ),
+              Expanded(
+                child: Container(
+                  color: const Color(0xFFF5F5F5),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Row(
                           children: [
-                            Expanded(
-                              child: PillButton(
-                                label: _saving && !_publishing
-                                    ? 'Saving…'
-                                    : 'Save Draft',
-                                filled: false,
-                                enabled: !busy,
-                                onPressed: () =>
-                                    _saveProgram(asDraft: true),
-                              ),
+                            _CircleIconBtn(
+                              tooltip: context.l10n.undo,
+                              icon: Icons.undo_rounded,
+                              onTap: _undo.isEmpty || busy ? null : _doUndo,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: PillButton(
-                                label: _saving && !_publishing
-                                    ? 'Going live…'
-                                    : 'Go Live',
-                                enabled: !busy,
-                                onPressed: () =>
-                                    _saveProgram(asDraft: false),
-                              ),
+                            const SizedBox(width: 6),
+                            _CircleIconBtn(
+                              tooltip: context.l10n.redo,
+                              icon: Icons.redo_rounded,
+                              onTap: _redo.isEmpty || busy ? null : _doRedo,
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 360),
+                            child: GestureDetector(
+                              onTap: () => setState(() {
+                                _selectedId = null;
+                                _panel = _DockPanel.none;
+                              }),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: RepaintBoundary(
+                                    key: _cardKey,
+                                    child: LoyaltyCardDesignRenderer(
+                                      design: _design,
+                                      interactive: true,
+                                      selectedLayerId: _selectedId,
+                                      onLayerTap: _onLayerTap,
+                                      onLayerDrag: _onLayerDrag,
+                                      onLayerDragEnd: _clearSnapGuides,
+                                      onLayerResize: _onLayerResize,
+                                      snapGuideX: _snapGuideX,
+                                      snapGuideY: _snapGuideY,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // CapCut-style: the picked tool's controls dock here, right
+                      // above the toolbar, so the card canvas stays visible —
+                      // never a full sheet hiding it.
+                      if (showPanel)
+                        Positioned(
+                          left: effectivePanel == _DockPanel.style
+                              ? 12
+                              : (_menuCenterX - 120).clamp(
+                                  8.0,
+                                  MediaQuery.of(context).size.width - 248,
+                                ),
+                          right: effectivePanel == _DockPanel.style ? 12 : null,
+                          bottom: 10,
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: 272,
+                                maxWidth: effectivePanel == _DockPanel.style
+                                    ? double.infinity
+                                    : 240,
+                              ),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFBFBFB),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: BarqodyChrome.divider,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      blurRadius: 18,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (effectivePanel == _DockPanel.style)
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          18,
+                                          10,
+                                          10,
+                                          2,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                panelTitle,
+                                                style: WaUi.body.copyWith(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 0.4,
+                                                  color: BarqodyChrome
+                                                      .secondaryText,
+                                                ),
+                                              ),
+                                            ),
+                                            _DoneCheck(
+                                              size: 32,
+                                              onTap: () => setState(() {
+                                                _panel = _DockPanel.none;
+                                                _styleSubKey = null;
+                                              }),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    Flexible(
+                                      child: SingleChildScrollView(
+                                        padding:
+                                            effectivePanel == _DockPanel.style
+                                            ? const EdgeInsets.fromLTRB(
+                                                8,
+                                                4,
+                                                8,
+                                                16,
+                                              )
+                                            : const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 6,
+                                              ),
+                                        child: switch (effectivePanel) {
+                                          _DockPanel.add => _buildAddPanel(),
+                                          _DockPanel.background =>
+                                            _buildBackgroundPanel(),
+                                          _DockPanel.style =>
+                                            _buildStylePanel() ??
+                                                const SizedBox(),
+                                          _DockPanel.more => _buildMorePanel(),
+                                          _DockPanel.arrange =>
+                                            _buildArrangePanel(),
+                                          _ => const SizedBox(),
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+              // CapCut / Canva style dock: canvas tools OR layer tools.
+              Container(
+                decoration: const BoxDecoration(
+                  color: BarqodyChrome.scaffold,
+                  border: Border(top: BorderSide(color: BarqodyChrome.divider)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected != null && !showPanel)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Editing layer',
+                                style: WaUi.body.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: BarqodyChrome.secondaryText,
+                                ),
+                              ),
+                            ),
+                            _DoneCheck(
+                              size: 36,
+                              onTap: () => setState(() {
+                                _selectedId = null;
+                                _panel = _DockPanel.none;
+                                _styleSubKey = null;
+                              }),
+                            ),
+                          ],
+                        ),
+                      ),
+                    _buildToolbarRow(selected, effectivePanel, busy),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1671,11 +2026,7 @@ class _CircleIconBtn extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
 
-  const _CircleIconBtn({
-    required this.icon,
-    required this.tooltip,
-    this.onTap,
-  });
+  const _CircleIconBtn({required this.icon, required this.tooltip, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1712,6 +2063,7 @@ class _ToolChip extends StatelessWidget {
   final VoidCallback? onTap;
   final bool emphasized;
   final bool danger;
+  final bool selected;
 
   const _ToolChip({
     required this.icon,
@@ -1719,51 +2071,70 @@ class _ToolChip extends StatelessWidget {
     this.onTap,
     this.emphasized = false,
     this.danger = false,
+    this.selected = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fg = danger
+    // A soft resting circle gives the icon a clear tap target and silhouette
+    // (a bare icon on white reads as unfinished); it fills solid black only
+    // once the tool is active, matching CapCut's dock feel in our own
+    // black/white palette.
+    final iconColor = danger
         ? const Color(0xFFB42318)
+        : selected
+        ? Colors.white
         : emphasized
-            ? Colors.black
-            : Colors.black;
-    final bg = danger
-        ? const Color(0xFFFEE4E2)
-        : emphasized
-            ? const Color(0xFFE8E8E8)
-            : BarqodyChrome.fieldFill;
+        ? Colors.black
+        : const Color(0xFF3A3A3A);
+    final circleColor = danger
+        ? const Color(0xFFFCE8E6)
+        : selected
+        ? Colors.black
+        : const Color(0xFFF3F3F4);
+    final labelColor = danger
+        ? const Color(0xFFB42318)
+        : selected || emphasized
+        ? Colors.black
+        : const Color(0xFF8E8E8E);
 
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            width: 72,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 20, color: fg),
-                  const SizedBox(height: 6),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: WaUi.body.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: fg,
-                      height: 1.1,
-                    ),
+      padding: const EdgeInsets.only(right: 6),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(26),
+        child: SizedBox(
+          width: 72,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: circleColor,
+                    shape: BoxShape.circle,
                   ),
-                ],
-              ),
+                  child: Icon(icon, size: 21, color: iconColor),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WaUi.body.copyWith(
+                    fontSize: 10.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: labelColor,
+                    height: 1.1,
+                    letterSpacing: 0.1,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1805,6 +2176,84 @@ class _AlignChip extends StatelessWidget {
   }
 }
 
+/// Numeric percentage input (0-100%) mirroring a layer's normalized
+/// x/y/width/height, so users can type an exact value instead of only
+/// dragging a slider or the canvas handle.
+class _PercentField extends StatefulWidget {
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  const _PercentField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  State<_PercentField> createState() => _PercentFieldState();
+}
+
+class _PercentFieldState extends State<_PercentField> {
+  late final TextEditingController _ctrl;
+  final _focus = FocusNode();
+
+  String _fmt(double v) => (v * 100).round().toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: _fmt(widget.value));
+    _focus.addListener(() {
+      if (_focus.hasFocus) {
+        // Select the whole value on focus, so typing replaces it instead
+        // of appending — tapping a number field to retype is the norm.
+        _ctrl.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _ctrl.text.length,
+        );
+      } else {
+        _ctrl.text = _fmt(widget.value);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _PercentField old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && old.value != widget.value) {
+      _ctrl.text = _fmt(widget.value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _ctrl,
+      focusNode: _focus,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      style: WaUi.body.copyWith(fontSize: 14, color: Colors.black),
+      decoration: WaUi.fieldDecoration(hintText: widget.label).copyWith(
+        prefixText: '${widget.label}  ',
+        suffixText: '%',
+        isDense: true,
+      ),
+      onChanged: (v) {
+        final n = int.tryParse(v);
+        if (n != null) widget.onChanged((n / 100).clamp(-0.2, 1.0));
+      },
+    );
+  }
+}
+
 class _AddSheetTile extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -1818,30 +2267,30 @@ class _AddSheetTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: const BoxDecoration(
-          color: BarqodyChrome.fieldFill,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, size: 20, color: Colors.black),
-      ),
-      title: Text(
-        label,
-        style: WaUi.body.copyWith(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: Colors.black,
-        ),
-      ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: BarqodyChrome.secondaryText,
-      ),
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 21, color: const Color(0xFF2A2A2A)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WaUi.body.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF222222),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1854,8 +2303,10 @@ class _LoyaltyLayerStyleSheet extends StatefulWidget {
   final ValueChanged<DesignLayer> onChanged;
   final ValueChanged<int> onStampsChanged;
   final Future<void> Function(bool filled) onPickStampIcon;
+  final String activeKey;
 
   const _LoyaltyLayerStyleSheet({
+    super.key,
     required this.layer,
     required this.stamps,
     required this.stampIcon,
@@ -1863,6 +2314,7 @@ class _LoyaltyLayerStyleSheet extends StatefulWidget {
     required this.onChanged,
     required this.onStampsChanged,
     required this.onPickStampIcon,
+    required this.activeKey,
   });
 
   @override
@@ -1905,107 +2357,84 @@ class _LoyaltyLayerStyleSheetState extends State<_LoyaltyLayerStyleSheet> {
     widget.onStampsChanged(count);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // DraggableScrollableSheet needs the scrollable as a direct child.
-    // Wrapping ListView in SheetHandleThen (Column) collapses the sheet to
-    // ~0 height — grey barrier with no content.
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.65,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      builder: (ctx, scroll) {
-        return Material(
-          color: BarqodyChrome.scaffold,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(BarqodyChrome.sheetRadius),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: ListView(
-            controller: scroll,
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+  List<_StyleEntry> _entries(BuildContext context) {
+    final entries = <_StyleEntry>[];
+
+    if (_layer.type == DesignLayerType.text ||
+        _layer.type == DesignLayerType.iconField) {
+      entries.add(
+        _StyleEntry(
+          key: 'font',
+          icon: Icons.font_download_outlined,
+          label: 'Font',
+          builder: () => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SheetDragHandle(),
-              const SizedBox(height: 14),
-              Text(
-                context.l10n.layerStyle,
-                style: WaUi.toolsTitleOf(
-                  size: 18,
-                  weight: FontWeight.w700,
-                  color: Colors.black,
-                ),
-              ),
-              const SizedBox(height: 16),
-            if (_layer.type == DesignLayerType.text ||
-                _layer.type == DesignLayerType.iconField) ...[
-              Text('FONT FAMILY', style: WaUi.label),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                key: ValueKey(
-                  'font_${designFontKnown(_layer.fontFamily) ? _layer.fontFamily : 'cairo'}',
-                ),
-                initialValue: designFontKnown(_layer.fontFamily)
-                    ? _layer.fontFamily
-                    : 'cairo',
-                isExpanded: true,
-                menuMaxHeight: 360,
-                decoration: WaUi.fieldDecoration(
-                  hintText: 'Select font',
-                ),
-                selectedItemBuilder: (ctx) => kDesignFonts
-                    .map(
-                      (f) => Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          f.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: designFontStyle(
-                            family: f.id,
-                            fontSize: 16,
-                            color: Colors.black,
-                            bold: true,
-                          ),
+              SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: kDesignFonts.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (ctx, i) {
+                    final f = kDesignFonts[i];
+                    final current = designFontKnown(_layer.fontFamily)
+                        ? _layer.fontFamily
+                        : 'cairo';
+                    final selected = f.id == current;
+                    return ChoiceChip(
+                      label: Text(
+                        f.label,
+                        style: designFontStyle(
+                          family: f.id,
+                          fontSize: 15,
+                          color: selected ? Colors.white : Colors.black,
                         ),
                       ),
-                    )
-                    .toList(),
-                items: kDesignFonts.map((f) {
-                  return DropdownMenuItem<String>(
-                    value: f.id,
-                    child: Text(
-                      f.label,
-                      style: designFontStyle(
-                        family: f.id,
-                        fontSize: 17,
-                        color: Colors.black,
+                      selected: selected,
+                      showCheckmark: false,
+                      selectedColor: Colors.black,
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: selected
+                            ? Colors.black
+                            : const Color(0xFFE2E2E2),
                       ),
-                    ),
-                  );
-                }).toList(),
-                onChanged: (v) {
-                  if (v != null) {
-                    _apply(_layer.copyWith(fontFamily: v));
-                  }
-                },
+                      shape: const StadiumBorder(),
+                      onSelected: (_) =>
+                          _apply(_layer.copyWith(fontFamily: f.id)),
+                    );
+                  },
+                ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 'Preview: The quick brown fox',
                 style: designFontStyle(
                   family: designFontKnown(_layer.fontFamily)
                       ? _layer.fontFamily
                       : 'cairo',
-                  fontSize: 18,
+                  fontSize: 17,
                   color: Colors.black,
                   bold: _layer.bold,
                   italic: _layer.italic,
                 ),
               ),
-              const SizedBox(height: 14),
+            ],
+          ),
+        ),
+      );
+
+      entries.add(
+        _StyleEntry(
+          key: 'size',
+          icon: Icons.format_size_rounded,
+          label: 'Size',
+          builder: () => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                'Size  ${(_layer.fontSize * 100).toStringAsFixed(0)}%',
+                '${(_layer.fontSize * 100).toStringAsFixed(0)}%',
                 style: WaUi.label,
               ),
               Slider(
@@ -2014,73 +2443,99 @@ class _LoyaltyLayerStyleSheetState extends State<_LoyaltyLayerStyleSheet> {
                 max: 0.12,
                 onChanged: (v) => _apply(_layer.copyWith(fontSize: v)),
               ),
-              Row(
-                children: [
-                  FilterChip(
-                    label: Text(context.l10n.bold),
-                    selected: _layer.bold,
-                    onSelected: (v) => _apply(_layer.copyWith(bold: v)),
-                  ),
-                  const SizedBox(width: 8),
-                  FilterChip(
-                    label: Text(context.l10n.italic),
-                    selected: _layer.italic,
-                    onSelected: (v) => _apply(_layer.copyWith(italic: v)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text('Align', style: WaUi.label),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _AlignChip(
-                    icon: Icons.format_align_left_rounded,
-                    selected: _layer.align == DesignTextAlign.left,
-                    onTap: () =>
-                        _apply(_layer.copyWith(align: DesignTextAlign.left)),
-                  ),
-                  const SizedBox(width: 8),
-                  _AlignChip(
-                    icon: Icons.format_align_center_rounded,
-                    selected: _layer.align == DesignTextAlign.center,
-                    onTap: () => _apply(
-                      _layer.copyWith(align: DesignTextAlign.center),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _AlignChip(
-                    icon: Icons.format_align_right_rounded,
-                    selected: _layer.align == DesignTextAlign.right,
-                    onTap: () =>
-                        _apply(_layer.copyWith(align: DesignTextAlign.right)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
             ],
-            if (_layer.type == DesignLayerType.iconField) ...[
-              Text(context.l10n.icon, style: WaUi.label),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: _icons.map((name) {
-                  return ChoiceChip(
-                    avatar: Icon(designIconData(name), size: 16),
-                    label: Text(name),
-                    selected: _layer.iconName == name,
-                    onSelected: (_) =>
-                        _apply(_layer.copyWith(iconName: name)),
-                  );
-                }).toList(),
+          ),
+        ),
+      );
+
+      entries.add(
+        _StyleEntry(
+          key: 'textStyle',
+          icon: Icons.format_bold_rounded,
+          label: 'Style',
+          builder: () => Row(
+            children: [
+              FilterChip(
+                label: Text(context.l10n.bold),
+                selected: _layer.bold,
+                onSelected: (v) => _apply(_layer.copyWith(bold: v)),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(width: 8),
+              FilterChip(
+                label: Text(context.l10n.italic),
+                selected: _layer.italic,
+                onSelected: (v) => _apply(_layer.copyWith(italic: v)),
+              ),
             ],
-            if (_layer.type == DesignLayerType.stampGrid) ...[
-              Text(
-                '${context.l10n.stamps}: $_stamps',
-                style: WaUi.label,
+          ),
+        ),
+      );
+
+      entries.add(
+        _StyleEntry(
+          key: 'align',
+          icon: Icons.format_align_center_rounded,
+          label: 'Align',
+          builder: () => Row(
+            children: [
+              _AlignChip(
+                icon: Icons.format_align_left_rounded,
+                selected: _layer.align == DesignTextAlign.left,
+                onTap: () =>
+                    _apply(_layer.copyWith(align: DesignTextAlign.left)),
               ),
+              const SizedBox(width: 8),
+              _AlignChip(
+                icon: Icons.format_align_center_rounded,
+                selected: _layer.align == DesignTextAlign.center,
+                onTap: () =>
+                    _apply(_layer.copyWith(align: DesignTextAlign.center)),
+              ),
+              const SizedBox(width: 8),
+              _AlignChip(
+                icon: Icons.format_align_right_rounded,
+                selected: _layer.align == DesignTextAlign.right,
+                onTap: () =>
+                    _apply(_layer.copyWith(align: DesignTextAlign.right)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_layer.type == DesignLayerType.iconField) {
+      entries.add(
+        _StyleEntry(
+          key: 'icon',
+          icon: Icons.emoji_symbols_outlined,
+          label: context.l10n.icon,
+          builder: () => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _icons.map((name) {
+              return ChoiceChip(
+                avatar: Icon(designIconData(name), size: 16),
+                label: Text(name),
+                selected: _layer.iconName == name,
+                onSelected: (_) => _apply(_layer.copyWith(iconName: name)),
+              );
+            }).toList(),
+          ),
+        ),
+      );
+    }
+
+    if (_layer.type == DesignLayerType.stampGrid) {
+      entries.add(
+        _StyleEntry(
+          key: 'stamps',
+          icon: Icons.grid_on_rounded,
+          label: context.l10n.stamps,
+          builder: () => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$_stamps', style: WaUi.label),
               Slider(
                 value: _stamps.toDouble(),
                 min: 1,
@@ -2089,95 +2544,127 @@ class _LoyaltyLayerStyleSheetState extends State<_LoyaltyLayerStyleSheet> {
                 label: '$_stamps',
                 onChanged: (v) => _setStamps(v.round()),
               ),
-              Text(context.l10n.stampShape, style: WaUi.label),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  ChoiceChip(
-                    label: Text(context.l10n.circle),
-                    selected: _layer.shape == 'circle',
-                    onSelected: (_) =>
-                        _apply(_layer.copyWith(shape: 'circle')),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(context.l10n.square),
-                    selected: _layer.shape == 'square',
-                    onSelected: (_) =>
-                        _apply(_layer.copyWith(shape: 'square')),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => widget.onPickStampIcon(true),
-                      icon: const Icon(Icons.verified_outlined),
-                      label: Text(context.l10n.stampIcon),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => widget.onPickStampIcon(false),
-                      icon: const Icon(Icons.circle_outlined),
-                      label: Text(context.l10n.emptyStampIcon),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
             ],
-            if (_layer.type == DesignLayerType.qr) ...[
-              Text(context.l10n.qrColor, style: WaUi.label),
-              const SizedBox(height: 8),
-              DesignColorSwatchRow(
-                selectedHex: _layer.qrColor,
-                pickerTitle: context.l10n.qrColor,
-                onChanged: (hex) => _apply(_layer.copyWith(qrColor: hex)),
+          ),
+        ),
+      );
+
+      entries.add(
+        _StyleEntry(
+          key: 'shape',
+          icon: Icons.category_outlined,
+          label: context.l10n.stampShape,
+          builder: () => Row(
+            children: [
+              ChoiceChip(
+                label: Text(context.l10n.circle),
+                selected: _layer.shape == 'circle',
+                onSelected: (_) => _apply(_layer.copyWith(shape: 'circle')),
               ),
-            ] else ...[
-              Text(
-                _layer.type == DesignLayerType.stampGrid
-                    ? 'Stamp color'
-                    : context.l10n.color,
-                style: WaUi.label,
-              ),
-              const SizedBox(height: 8),
-              DesignColorSwatchRow(
-                selectedHex: _layer.color,
-                pickerTitle: context.l10n.color,
-                onChanged: (hex) => _apply(_layer.copyWith(color: hex)),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: Text(context.l10n.square),
+                selected: _layer.shape == 'square',
+                onSelected: (_) => _apply(_layer.copyWith(shape: 'square')),
               ),
             ],
-            if (_layer.type == DesignLayerType.stampGrid) ...[
-              const SizedBox(height: 12),
-              Text('Stamp border', style: WaUi.label),
-              const SizedBox(height: 8),
-              DesignColorSwatchRow(
-                selectedHex: _layer.borderColor,
-                pickerTitle: 'Stamp border',
-                onChanged: (hex) =>
-                    _apply(_layer.copyWith(borderColor: hex)),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              'Opacity  ${(_layer.opacity * 100).round()}%',
-              style: WaUi.label,
+          ),
+        ),
+      );
+
+      entries.add(
+        _StyleEntry(
+          key: 'stampIcon',
+          icon: Icons.verified_outlined,
+          label: context.l10n.stampIcon,
+          directAction: () => widget.onPickStampIcon(true),
+        ),
+      );
+
+      entries.add(
+        _StyleEntry(
+          key: 'emptyIcon',
+          icon: Icons.circle_outlined,
+          label: context.l10n.emptyStampIcon,
+          directAction: () => widget.onPickStampIcon(false),
+        ),
+      );
+    }
+
+    if (_layer.type == DesignLayerType.qr) {
+      entries.add(
+        _StyleEntry(
+          key: 'qrColor',
+          icon: Icons.palette_outlined,
+          label: context.l10n.qrColor,
+          builder: () => DesignColorSwatchRow(
+            selectedHex: _layer.qrColor,
+            pickerTitle: context.l10n.qrColor,
+            onChanged: (hex) => _apply(_layer.copyWith(qrColor: hex)),
+          ),
+        ),
+      );
+    } else {
+      entries.add(
+        _StyleEntry(
+          key: 'color',
+          icon: Icons.palette_outlined,
+          label: _layer.type == DesignLayerType.stampGrid
+              ? 'Stamp color'
+              : context.l10n.color,
+          builder: () => DesignColorSwatchRow(
+            selectedHex: _layer.color,
+            pickerTitle: context.l10n.color,
+            onChanged: (hex) => _apply(_layer.copyWith(color: hex)),
+          ),
+        ),
+      );
+
+      if (_layer.type == DesignLayerType.stampGrid) {
+        entries.add(
+          _StyleEntry(
+            key: 'border',
+            icon: Icons.border_color_outlined,
+            label: 'Border',
+            builder: () => DesignColorSwatchRow(
+              selectedHex: _layer.borderColor,
+              pickerTitle: 'Stamp border',
+              onChanged: (hex) => _apply(_layer.copyWith(borderColor: hex)),
             ),
+          ),
+        );
+      }
+    }
+
+    entries.add(
+      _StyleEntry(
+        key: 'opacity',
+        icon: Icons.opacity_rounded,
+        label: 'Opacity',
+        builder: () => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${(_layer.opacity * 100).round()}%', style: WaUi.label),
             Slider(
               value: _layer.opacity.clamp(0.1, 1.0),
               min: 0.1,
               max: 1.0,
               onChanged: (v) => _apply(_layer.copyWith(opacity: v)),
             ),
-            Text(
-              'Rotate  ${_layer.rotation.round()}°',
-              style: WaUi.label,
-            ),
+          ],
+        ),
+      ),
+    );
+
+    entries.add(
+      _StyleEntry(
+        key: 'rotate',
+        icon: Icons.rotate_right_rounded,
+        label: 'Rotate',
+        builder: () => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${_layer.rotation.round()}°', style: WaUi.label),
             Slider(
               value: _layer.rotation.clamp(-180.0, 180.0),
               min: -180,
@@ -2185,31 +2672,448 @@ class _LoyaltyLayerStyleSheetState extends State<_LoyaltyLayerStyleSheet> {
               divisions: 72,
               onChanged: (v) => _apply(_layer.copyWith(rotation: v)),
             ),
+          ],
+        ),
+      ),
+    );
+
+    entries.add(
+      _StyleEntry(
+        key: 'lock',
+        icon: _layer.locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+        label: _layer.locked ? 'Locked' : 'Lock',
+        directAction: () => _apply(_layer.copyWith(locked: !_layer.locked)),
+      ),
+    );
+
+    entries.add(
+      _StyleEntry(
+        key: 'position',
+        icon: Icons.open_with_rounded,
+        label: 'Position',
+        builder: () => Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _PercentField(
+                    label: 'X',
+                    value: _layer.x,
+                    onChanged: (v) => _apply(_layer.copyWith(x: v)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _PercentField(
+                    label: 'Y',
+                    value: _layer.y,
+                    onChanged: (v) => _apply(_layer.copyWith(y: v)),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
-            FilterChip(
-              label: Text(_layer.locked ? 'Locked' : 'Unlocked'),
-              selected: _layer.locked,
-              onSelected: (v) => _apply(_layer.copyWith(locked: v)),
+            Row(
+              children: [
+                Expanded(
+                  child: _PercentField(
+                    label: context.l10n.width,
+                    value: _layer.width,
+                    onChanged: (v) =>
+                        _apply(_layer.copyWith(width: v.clamp(0.05, 1.0))),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _PercentField(
+                    label: context.l10n.height,
+                    value: _layer.height,
+                    onChanged: (v) =>
+                        _apply(_layer.copyWith(height: v.clamp(0.03, 1.0))),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            Text(context.l10n.width, style: WaUi.label),
-            Slider(
-              value: _layer.width.clamp(0.1, 1.0),
-              min: 0.1,
-              max: 1.0,
-              onChanged: (v) => _apply(_layer.copyWith(width: v)),
-            ),
-              Text(context.l10n.height, style: WaUi.label),
-              Slider(
-                value: _layer.height.clamp(0.04, 0.8),
-                min: 0.04,
-                max: 0.8,
-                onChanged: (v) => _apply(_layer.copyWith(height: v)),
-              ),
-            ],
+          ],
+        ),
+      ),
+    );
+
+    return entries;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Lives inline in the editor's docked panel (CapCut-style: the canvas
+    // stays visible above). Which option is active is driven by the
+    // toolbar row above (it replaces itself with these same tabs), so
+    // this only ever renders that one option's editor — no grid, no
+    // internal navigation.
+    final entries = _entries(context);
+    final active = entries.firstWhere(
+      (e) => e.key == widget.activeKey,
+      orElse: () => entries.first,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [if (active.builder != null) active.builder!()],
+    );
+  }
+}
+
+class _StyleEntry {
+  final String key;
+  final IconData icon;
+  final String label;
+  final VoidCallback? directAction;
+  final Widget Function()? builder;
+
+  _StyleEntry({
+    required this.key,
+    required this.icon,
+    required this.label,
+    this.directAction,
+    this.builder,
+  });
+}
+
+class _GoLiveChip extends StatelessWidget {
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _GoLiveChip({
+    required this.label,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: enabled ? Colors.black : Colors.black38,
+          borderRadius: BorderRadius.circular(17),
+        ),
+        child: Text(
+          label,
+          style: WaUi.body.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+class _DoneCheck extends StatelessWidget {
+  final double size;
+  final VoidCallback onTap;
+
+  const _DoneCheck({required this.size, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          color: Colors.black,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.check_rounded, size: size * 0.6, color: Colors.white),
+      ),
+    );
+  }
+}
+
+class _ModeChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _ModeChip({
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? Colors.black : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? Colors.black : const Color(0xFFE0E0E0),
+          ),
+        ),
+        child: Text(
+          label,
+          style: WaUi.body.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: selected
+                ? Colors.white
+                : enabled
+                ? Colors.black
+                : const Color(0xFFBDBDBD),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogPickerRow extends StatelessWidget {
+  final String text;
+  final bool filled;
+  final bool enabled;
+  final VoidCallback onTap;
+  final VoidCallback onClear;
+
+  const _CatalogPickerRow({
+    required this.text,
+    required this.filled,
+    required this.enabled,
+    required this.onTap,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: enabled ? Colors.white : const Color(0xFFF3F3F4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE8E8E8)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                enabled ? text : 'No catalog items yet',
+                style: WaUi.body.copyWith(
+                  fontSize: 15,
+                  color: filled && enabled
+                      ? Colors.black
+                      : BarqodyChrome.secondaryText,
+                ),
+              ),
+            ),
+            if (filled && enabled)
+              GestureDetector(
+                onTap: onClear,
+                child: const Icon(Icons.close_rounded, size: 18),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, color: Colors.black45),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+typedef _CatOpt = ({
+  String id,
+  String name,
+  String type,
+  String image,
+  String price,
+  String category,
+});
+
+class _CatalogPickerSheet extends StatefulWidget {
+  final List<_CatOpt> options;
+  final String selectedId;
+
+  const _CatalogPickerSheet({required this.options, required this.selectedId});
+
+  @override
+  State<_CatalogPickerSheet> createState() => _CatalogPickerSheetState();
+}
+
+class _CatalogPickerSheetState extends State<_CatalogPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final list = widget.options
+        .where(
+          (o) =>
+              q.isEmpty ||
+              o.name.toLowerCase().contains(q) ||
+              o.category.toLowerCase().contains(q),
+        )
+        .toList();
+    final height = MediaQuery.of(context).size.height * 0.82;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SizedBox(
+        height: height,
+        child: SheetHandleThen(
+          child: Expanded(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Choose an item',
+                          style: WaUi.toolsTitleOf(
+                            size: 18,
+                            weight: FontWeight.w700,
+                            color: Colors.black,
+                          ),
+                        ),
+                      ),
+                      CircleCloseButton(onTap: () => Navigator.pop(context)),
+                    ],
+                  ),
+                ),
+                if (widget.options.length > 6)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: TextField(
+                      onChanged: (v) => setState(() => _query = v),
+                      style: WaUi.body.copyWith(fontSize: 15),
+                      decoration: WaUi.fieldDecoration(
+                        hintText: 'Search items',
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: list.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No items found',
+                            style: WaUi.body.copyWith(
+                              color: BarqodyChrome.secondaryText,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                          itemCount: list.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (_, i) {
+                            final o = list[i];
+                            final selected = o.id == widget.selectedId;
+                            final sub = [
+                              if (o.category.trim().isNotEmpty) o.category,
+                              o.price,
+                            ].join('  ·  ');
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => Navigator.pop(context, o),
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: selected
+                                        ? Colors.black
+                                        : const Color(0xFFEAEAEA),
+                                    width: selected ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: SizedBox(
+                                        width: 60,
+                                        height: 60,
+                                        child: o.image.trim().isEmpty
+                                            ? Container(
+                                                color: const Color(0xFFF3F3F4),
+                                                alignment: Alignment.center,
+                                                child: const Icon(
+                                                  Icons.image_outlined,
+                                                  color: Colors.black38,
+                                                ),
+                                              )
+                                            : CachedAppImage(
+                                                url: o.image,
+                                                width: 60,
+                                                height: 60,
+                                              ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            o.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: WaUi.body.copyWith(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.black,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            sub,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: WaUi.body.copyWith(
+                                              fontSize: 13,
+                                              color:
+                                                  BarqodyChrome.secondaryText,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (selected)
+                                      const Icon(
+                                        Icons.check_circle_rounded,
+                                        color: Colors.black,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

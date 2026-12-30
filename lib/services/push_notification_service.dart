@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tapni_app/screens/chat/chat_thread_screen.dart';
 import 'package:tapni_app/firebase_options.dart';
 import 'package:tapni_app/models/stored_account.dart';
@@ -222,16 +223,34 @@ class PushNotificationService {
 
     FirebaseMessaging.onMessageOpenedApp.listen(_handleMessage);
 
-    _messaging.getInitialMessage().then((message) {
-      if (message != null) _handleMessage(message);
+    _messaging.getInitialMessage().then((message) async {
+      if (message == null) return;
+      final id = message.messageId ?? jsonEncode(message.data);
+      if (await _launchAlreadyHandled('fcm:$id')) return;
+      _handleMessage(message);
     });
 
-    _localNotifications.getNotificationAppLaunchDetails().then((details) {
-      final payload = details?.notificationResponse?.payload;
+    _localNotifications.getNotificationAppLaunchDetails().then((details) async {
+      final response = details?.notificationResponse;
+      final payload = response?.payload;
       if (details?.didNotificationLaunchApp == true && payload != null) {
+        if (await _launchAlreadyHandled('local:${response?.id}:$payload')) {
+          return;
+        }
         _handlePayload(payload);
       }
     });
+  }
+
+  /// The phone keeps reporting the notification that first opened the app on
+  /// every later start. Open it once only.
+  static Future<bool> _launchAlreadyHandled(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString('last_launch_notification') == key) return true;
+      await prefs.setString('last_launch_notification', key);
+    } catch (_) {}
+    return false;
   }
 
   static Future<void> syncTokenWithBackend() => _syncTokenWithBackend();

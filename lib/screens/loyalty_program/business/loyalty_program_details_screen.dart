@@ -34,6 +34,8 @@ class _LoyaltyProgramDetailsScreenState
   RewardProgram? _program;
   List<RewardEnrollment> _enrollments = const [];
   bool _isLoading = true;
+  bool _changed = false;
+  bool _togglingActive = false;
 
   @override
   void initState() {
@@ -161,6 +163,88 @@ class _LoyaltyProgramDetailsScreenState
     if (mounted) _load();
   }
 
+  Future<void> _toggleActive() async {
+    final program = _program;
+    if (program == null || _togglingActive) return;
+    setState(() => _togglingActive = true);
+    final res = await RewardRepo().toggleActive(program.id);
+    if (!mounted) return;
+    setState(() => _togglingActive = false);
+    if (res.success) {
+      _changed = true;
+      showAppToast(
+        context,
+        program.isActive ? 'Stamp card deactivated' : 'Stamp card activated',
+        kind: AppToastKind.success,
+      );
+      _load();
+    } else {
+      showAppToast(
+        context,
+        res.message ?? 'Could not update the stamp card',
+        kind: AppToastKind.error,
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteProgram() async {
+    final program = _program;
+    if (program == null) return;
+    if (program.isActive) {
+      showAppToast(
+        context,
+        'Deactivate this stamp card first, then delete it.',
+        kind: AppToastKind.info,
+      );
+      return;
+    }
+    final enrolled = program.stats?.totalEnrollments ?? 0;
+    if (enrolled > 0) {
+      showAppToast(
+        context,
+        enrolled == 1
+            ? '1 customer is enrolled in this stamp card. It can\'t be deleted while they\'re enrolled.'
+            : '$enrolled customers are enrolled in this stamp card. It can\'t be deleted while they\'re enrolled.',
+        kind: AppToastKind.info,
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete stamp card?'),
+        content: const Text(
+          'This removes the program for good and cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Color(0xFFD32F2F)),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final res = await RewardRepo().deleteProgram(program.id);
+    if (!mounted) return;
+    if (res.success) {
+      Navigator.of(context).maybePop(true);
+    } else {
+      showAppToast(
+        context,
+        res.message ?? 'Could not delete the stamp card',
+        kind: AppToastKind.error,
+      );
+    }
+  }
+
   Future<void> _editSettings() async {
     final p = _program!;
     final changed = await Navigator.push<bool>(
@@ -260,10 +344,20 @@ class _LoyaltyProgramDetailsScreenState
           children: [
             BarqodyTitleBar(
               title: 'Program Detail',
-              trailing: CircleAssetButton(
-                asset: 'assets/images/png/pd-scan-icon.png',
-                iconSize: 20,
-                onTap: _openEnrollOptions,
+              onBack: () => Navigator.of(context).maybePop(_changed),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAssetButton(
+                    asset: 'assets/images/png/pd-scan-icon.png',
+                    iconSize: 20,
+                    onTap: _openEnrollOptions,
+                  ),
+                  if (_program != null) ...[
+                    const SizedBox(width: 8),
+                    _buildOverflowMenu(),
+                  ],
+                ],
               ),
             ),
             Expanded(
@@ -285,6 +379,64 @@ class _LoyaltyProgramDetailsScreenState
             ),
             if (_program != null) _buildBottomActions(side),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverflowMenu() {
+    final program = _program!;
+    final canDelete = !program.isActive && (program.stats?.totalEnrollments ?? 0) == 0;
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      offset: const Offset(0, 8),
+      tooltip: 'More options',
+      color: Colors.white,
+      elevation: 8,
+      shadowColor: Colors.black.withValues(alpha: 0.12),
+      surfaceTintColor: Colors.white,
+      constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+      ),
+      enabled: !_togglingActive,
+      onSelected: (value) {
+        if (value == 'toggle') {
+          _toggleActive();
+        } else if (value == 'delete') {
+          _confirmDeleteProgram();
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'toggle',
+          child: Text(program.isActive ? 'Deactivate' : 'Activate'),
+        ),
+        PopupMenuItem(
+          value: 'delete',
+          child: Text(
+            'Delete',
+            style: TextStyle(
+              color: canDelete
+                  ? const Color(0xFFD32F2F)
+                  : BarqodyChrome.secondaryText,
+            ),
+          ),
+        ),
+      ],
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: Color(0xFFF3F4F6),
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: const Icon(
+          Icons.more_vert_rounded,
+          size: 20,
+          color: Colors.black,
         ),
       ),
     );
@@ -388,6 +540,8 @@ class _LoyaltyProgramDetailsScreenState
             ),
           ),
           SizedBox(height: m.v(12).clamp(8.0, 16.0)),
+          _StatusBadge(isActive: _program!.isActive),
+          SizedBox(height: m.v(16).clamp(12.0, 20.0)),
         ],
         _RecentEnrolledCard(
           count: enrolled,
@@ -396,6 +550,36 @@ class _LoyaltyProgramDetailsScreenState
           onMarkClaimed: _markClaimed,
         ),
       ],
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  final bool isActive;
+
+  const _StatusBadge({required this.isActive});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isActive ? const Color(0xFFDCFCE7) : const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          isActive ? 'Active' : 'Inactive',
+          style: WaUi.body.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: isActive
+                ? const Color(0xFF15803D)
+                : BarqodyChrome.secondaryText,
+          ),
+        ),
+      ),
     );
   }
 }

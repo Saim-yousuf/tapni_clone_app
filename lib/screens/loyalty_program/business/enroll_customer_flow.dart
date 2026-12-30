@@ -19,58 +19,94 @@ Future<bool> enrollCustomerAndOpenStamp({
 }) async {
   if (customerId.trim().isEmpty) {
     showAppToast(
-          context,
-          context.l10n.profileNotFound,
-          kind: AppToastKind.info,
-        );
+      context,
+      context.l10n.profileNotFound,
+      kind: AppToastKind.info,
+    );
     return false;
   }
 
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const Center(
-      child: CircularProgressIndicator(color: Colors.black),
-    ),
+    builder: (_) =>
+        const Center(child: CircularProgressIndicator(color: Colors.black)),
   );
 
-  final res = await RewardRepo().enrollCustomer(program.id, customerId);
+  final repo = RewardRepo();
+  final res = await repo.enrollCustomer(program.id, customerId);
   if (!context.mounted) return false;
+
+  RewardEnrollment? enriched;
+  if (res.success && res.data != null) {
+    final raw = res.data is Map ? res.data['data'] ?? res.data : res.data;
+    final map = raw is Map
+        ? Map<String, dynamic>.from(raw)
+        : <String, dynamic>{};
+    final enrollment = RewardEnrollment.fromJson(map);
+    enriched = RewardEnrollment(
+      id: enrollment.id,
+      program: program,
+      programId: program.id,
+      stamps: enrollment.stamps,
+      status: enrollment.status,
+      customerName: customerName ?? enrollment.customerName,
+      customerUsername: customerUsername ?? enrollment.customerUsername,
+      customerPhoto: customerPhoto ?? enrollment.customerPhoto,
+      enrolledByLabel: enrollment.enrolledByLabel,
+    );
+  } else if ((res.message ?? '').toLowerCase().contains('already enrolled')) {
+    final list = await repo.getProgramEnrollments(program.id);
+    if (!context.mounted) return false;
+    final data = list.data;
+    final rows = data is List
+        ? data
+        : (data is Map ? data['data'] as List? ?? const [] : const []);
+    for (final raw in rows.whereType<Map>()) {
+      final e = RewardEnrollment.fromJson(Map<String, dynamic>.from(raw));
+      if (e.customerId == customerId) {
+        enriched = RewardEnrollment(
+          id: e.id,
+          program: program,
+          programId: program.id,
+          stamps: e.stamps,
+          status: e.status,
+          customerId: e.customerId,
+          customerName: customerName ?? e.customerName,
+          customerUsername: customerUsername ?? e.customerUsername,
+          customerPhoto: customerPhoto ?? e.customerPhoto,
+          enrolledByLabel: e.enrolledByLabel,
+        );
+        break;
+      }
+    }
+    if (enriched != null) {
+      showAppToast(
+        context,
+        'Already enrolled. Opening their card.',
+        kind: AppToastKind.info,
+      );
+    }
+  }
   Navigator.of(context).pop(); // loading
 
-  if (!res.success || res.data == null) {
+  if (enriched == null) {
     showAppToast(
-          context,
-          res.message ?? context.l10n.failedToEnrollCustomer,
-          kind: AppToastKind.error,
-        );
+      context,
+      res.message ?? context.l10n.failedToEnrollCustomer,
+      kind: AppToastKind.error,
+    );
     return false;
   }
-
-  final raw = res.data is Map ? res.data['data'] ?? res.data : res.data;
-  final map = raw is Map
-      ? Map<String, dynamic>.from(raw)
-      : <String, dynamic>{};
-  final enrollment = RewardEnrollment.fromJson(map);
-  final enriched = RewardEnrollment(
-    id: enrollment.id,
-    program: program,
-    programId: program.id,
-    stamps: enrollment.stamps,
-    status: enrollment.status,
-    customerName: customerName ?? enrollment.customerName,
-    customerUsername: customerUsername ?? enrollment.customerUsername,
-    customerPhoto: customerPhoto ?? enrollment.customerPhoto,
-    enrolledByLabel: enrollment.enrolledByLabel,
-  );
+  final target = enriched;
 
   await Navigator.of(context).push(
     AppPageRoute(
       builder: (_) => AddStampScreen(
-        enrollment: enriched,
-        customerName: enriched.customerName,
-        customerUsername: enriched.customerUsername,
-        customerPhoto: enriched.customerPhoto,
+        enrollment: target,
+        customerName: target.customerName,
+        customerUsername: target.customerUsername,
+        customerPhoto: target.customerPhoto,
       ),
     ),
   );

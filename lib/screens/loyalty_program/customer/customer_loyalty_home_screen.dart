@@ -6,7 +6,6 @@ import 'package:tapni_app/l10n/app_localizations_fallback.dart';
 import 'package:tapni_app/models/reward.dart';
 import 'package:tapni_app/repository/loyalty_points_repo.dart';
 import 'package:tapni_app/repository/reward_repo.dart';
-import 'package:tapni_app/services/chat_share.dart';
 import 'package:tapni_app/screens/loyalty_program/customer/customer_program_details_screen.dart';
 import 'package:tapni_app/screens/scan_screen.dart';
 import 'package:tapni_app/screens/scanned_profile_screen.dart';
@@ -665,24 +664,6 @@ class _StampListCard extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              IconButton(
-                onPressed: () {
-                  final program = enrollment.program;
-                  final refId = program?.id.isNotEmpty == true
-                      ? program!.id
-                      : enrollment.programId;
-                  ChatShare.sendCard(
-                    context,
-                    kind: 'reward',
-                    refId: refId,
-                    snapshot:
-                        ChatShare.rewardEnrollmentSnapshot(enrollment),
-                  );
-                },
-                icon: const Icon(Icons.send_rounded, size: 20),
-                color: Colors.black,
-                tooltip: 'Send in chat',
               ),
               const Icon(
                 Icons.chevron_right_rounded,

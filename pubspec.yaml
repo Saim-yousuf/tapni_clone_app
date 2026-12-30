@@ -138,6 +138,13 @@ flutter:
   assets:
     - assets/images/png/
     - assets/images/png/onboarding/
+    - assets/images/png/loyalty_templates/01-salford/
+    - assets/images/png/loyalty_templates/02-coffee-shop/
+    - assets/images/png/loyalty_templates/03-salon/
+    - assets/images/png/loyalty_templates/04-rimberio/
+    - assets/images/png/loyalty_templates/05-liceria/
+    - assets/images/png/loyalty_templates/06-green-leaves/
+    - assets/images/png/loyalty_templates/07-escape-auto/
     - assets/images/jpg/
 
   # An image asset can refer to one or more resolution-specific "variants", see

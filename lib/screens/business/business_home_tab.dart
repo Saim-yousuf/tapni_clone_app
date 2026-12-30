@@ -12,7 +12,6 @@ import 'package:tapni_app/screens/business_profile_screen.dart';
 import 'package:tapni_app/screens/loyalty_program/business/loyalty_hub_screen.dart';
 import 'package:tapni_app/screens/draws/business_draws_hub_screen.dart';
 import 'package:tapni_app/screens/offers/business_offers_screen.dart';
-import 'package:tapni_app/screens/pos/pos_connection_screen.dart';
 import 'package:tapni_app/utils/app_page_transitions.dart';
 import 'package:tapni_app/utils/business_categories.dart';
 import 'package:tapni_app/utils/business_features.dart';
@@ -21,7 +20,6 @@ import 'package:tapni_app/utils/business_tools.dart';
 import 'package:tapni_app/widgets/alert.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 import 'package:tapni_app/widgets/biz_ui.dart';
-import 'package:tapni_app/widgets/draw_ui_kit.dart';
 import 'package:tapni_app/widgets/business_completeness_sheet.dart';
 import 'package:tapni_app/widgets/pro_upgrade_sheet.dart';
 
@@ -106,8 +104,6 @@ class _BusinessHomeTabState extends State<BusinessHomeTab> {
           );
         case 'staff':
           await _push(const StaffManagementHubScreen());
-        case 'pos':
-          await _push(const PosConnectionScreen());
         case 'loyalty':
           if (await ensureBusinessProfileComplete(context) && mounted) {
             await _push(const LoyaltyHubScreen());
@@ -188,33 +184,22 @@ class _BusinessHomeTabState extends State<BusinessHomeTab> {
                   BizGroup(
                     children: [
                       for (final tool in section.tools)
-                        if (tool.id == 'draws')
-                          Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: DrawGrowHighlightRow(
-                              title: localizedBizTool(tool, context.l10n).$1,
-                              subtitle: localizedBizTool(tool, context.l10n).$2,
-                              loading: _opening == tool.id,
-                              onTap: () => _open(tool),
-                            ),
-                          )
-                        else
-                          BizRow(
-                            icon: tool.icon,
-                            title: localizedBizTool(tool, context.l10n).$1,
-                            subtitle: localizedBizTool(tool, context.l10n).$2,
-                            trailing: _opening == tool.id
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.black,
-                                    ),
-                                  )
-                                : null,
-                            onTap: () => _open(tool),
-                          ),
+                        BizRow(
+                          icon: tool.icon,
+                          title: localizedBizTool(tool, context.l10n).$1,
+                          subtitle: localizedBizTool(tool, context.l10n).$2,
+                          trailing: _opening == tool.id
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.black,
+                                  ),
+                                )
+                              : null,
+                          onTap: () => _open(tool),
+                        ),
                     ],
                   ),
                 ],

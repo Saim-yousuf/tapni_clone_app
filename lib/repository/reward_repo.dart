@@ -142,13 +142,23 @@ class RewardRepo {
     );
   }
 
-  Future<ApiResponse> claimReward(String enrollmentId) async {
+  Future<ApiResponse> claimOptions(String enrollmentId) async {
+    return await ApiHandler.request(
+      api: Api.enrollment.claimOptions(enrollmentId),
+      method: ApiMethod.get,
+      authorization: true,
+    );
+  }
+
+  Future<ApiResponse> claimReward(
+    String enrollmentId, {
+    Map<String, dynamic>? details,
+  }) async {
     return await ApiHandler.request(
       api: Api.enrollment.claimReward(enrollmentId),
       method: ApiMethod.post,
-      headers: {'Content-Type': 'application/json'},
       authorization: true,
-      body: {},
+      jsonBody: details ?? <String, dynamic>{},
     );
   }
 

@@ -38,6 +38,10 @@ class LoyaltyCardDesignRenderer extends StatelessWidget {
   final String? selectedLayerId;
   final void Function(String layerId)? onLayerTap;
   final void Function(String layerId, Offset deltaNorm)? onLayerDrag;
+  final VoidCallback? onLayerDragEnd;
+  final void Function(String layerId, Offset deltaNorm)? onLayerResize;
+  final bool snapGuideX;
+  final bool snapGuideY;
   final BoxBorder? border;
   final List<BoxShadow>? shadows;
   final double borderRadius;
@@ -50,6 +54,10 @@ class LoyaltyCardDesignRenderer extends StatelessWidget {
     this.selectedLayerId,
     this.onLayerTap,
     this.onLayerDrag,
+    this.onLayerDragEnd,
+    this.onLayerResize,
+    this.snapGuideX = false,
+    this.snapGuideY = false,
     this.border,
     this.shadows,
     this.borderRadius = 20,
@@ -104,8 +112,28 @@ class LoyaltyCardDesignRenderer extends StatelessWidget {
                         interactive: interactive,
                         onTap: onLayerTap,
                         onDrag: onLayerDrag,
+                        onDragEnd: onLayerDragEnd,
+                        onResize: onLayerResize,
                       ),
                     ),
+                if (interactive && snapGuideX)
+                  Positioned(
+                    left: w / 2,
+                    top: 0,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: Container(width: 1, color: Colors.black),
+                    ),
+                  ),
+                if (interactive && snapGuideY)
+                  Positioned(
+                    top: h / 2,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Container(height: 1, color: Colors.black),
+                    ),
+                  ),
               ],
             ),
           );
@@ -125,6 +153,8 @@ class _LoyaltyLayerWidget extends StatelessWidget {
   final bool interactive;
   final void Function(String layerId)? onTap;
   final void Function(String layerId, Offset deltaNorm)? onDrag;
+  final VoidCallback? onDragEnd;
+  final void Function(String layerId, Offset deltaNorm)? onResize;
 
   const _LoyaltyLayerWidget({
     required this.layer,
@@ -136,6 +166,8 @@ class _LoyaltyLayerWidget extends StatelessWidget {
     this.interactive = false,
     this.onTap,
     this.onDrag,
+    this.onDragEnd,
+    this.onResize,
   });
 
   @override
@@ -159,29 +191,82 @@ class _LoyaltyLayerWidget extends StatelessWidget {
     if (selected && interactive) {
       child = Container(
         decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFFF8A3D), width: 2),
+          border: Border.all(color: Colors.white, width: 2),
           borderRadius: BorderRadius.circular(4),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 2,
+            ),
+          ],
         ),
         child: child,
       );
     }
+
+    final showHandle =
+        selected && interactive && !layer.locked && onResize != null;
 
     return Positioned(
       left: left,
       top: top,
       width: width,
       height: height,
-      child: GestureDetector(
-        behavior:
-            interactive ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
-        onTap: interactive && onTap != null ? () => onTap!(layer.id) : null,
-        onPanUpdate: interactive && !layer.locked && onDrag != null
-            ? (d) => onDrag!(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          GestureDetector(
+            behavior: interactive
+                ? HitTestBehavior.opaque
+                : HitTestBehavior.deferToChild,
+            onTap: interactive && onTap != null ? () => onTap!(layer.id) : null,
+            onPanUpdate: interactive && !layer.locked && onDrag != null
+                ? (d) => onDrag!(
+                      layer.id,
+                      Offset(d.delta.dx / canvasW, d.delta.dy / canvasH),
+                    )
+                : null,
+            onPanEnd: interactive && !layer.locked && onDragEnd != null
+                ? (_) => onDragEnd!()
+                : null,
+            child: child,
+          ),
+          if (showHandle)
+            Positioned(
+              right: -16,
+              bottom: -16,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanUpdate: (d) => onResize!(
                   layer.id,
                   Offset(d.delta.dx / canvasW, d.delta.dy / canvasH),
-                )
-            : null,
-        child: child,
+                ),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white,
+                      width: 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.open_in_full_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -335,7 +420,12 @@ class _LoyaltyLayerWidget extends StatelessWidget {
         ),
       );
     }
-    final img = _SrcImage(src: src, fit: BoxFit.cover);
+    final fit = switch (layer.boxFit) {
+      'contain' => BoxFit.contain,
+      'fill' => BoxFit.fill,
+      _ => BoxFit.cover,
+    };
+    final img = _SrcImage(src: src, fit: fit);
     if (layer.shape == 'circle') {
       return ClipOval(child: SizedBox(width: w, height: h, child: img));
     }
@@ -361,7 +451,10 @@ class _LoyaltyLayerWidget extends StatelessWidget {
       );
     }
     if (layer.shape == 'line' || layer.shape == 'divider') {
-      final lineH = (bw > 0 ? bw : 2.0).clamp(1.0, h).toDouble();
+      // h can render under 1px for a thin divider layer on a small canvas;
+      // clamp(1.0, h) would then have a lower bound above its upper bound.
+      final maxLineH = h > 1.0 ? h : 1.0;
+      final lineH = (bw > 0 ? bw : 2.0).clamp(1.0, maxLineH).toDouble();
       return Center(
         child: Container(
           width: w,
@@ -385,13 +478,20 @@ class _LoyaltyLayerWidget extends StatelessWidget {
     final count = int.tryParse(layer.text) ?? design.stamps;
     final stampCount = count.clamp(1, 24);
     final shape = layer.shape.isNotEmpty ? layer.shape : design.stampShape;
-    final cols = stampCount <= 4
-        ? 2
-        : stampCount <= 9
-            ? 3
-            : stampCount <= 12
-                ? 4
-                : 5;
+    final colsOverride = layer.borderWidth.abs() >= 2
+        ? layer.borderWidth.abs().round()
+        : 0;
+    final cols = colsOverride > 0
+        ? colsOverride
+        : stampCount <= 4
+            ? 2
+            : stampCount <= 9
+                ? 3
+                : stampCount <= 12
+                    ? 4
+                    : 5;
+    final staggered = layer.italic && colsOverride > 0;
+    final staggerStartFull = layer.borderWidth < 0;
     final theme = RewardTheme(
       cardBackgroundColor: designColorFromHex(design.backgroundColor),
       cardTextColor: designColorFromHex(layer.color, fallback: Colors.white),
@@ -416,11 +516,62 @@ class _LoyaltyLayerWidget extends StatelessWidget {
     String? b64OrNull(String? v) =>
         (v != null && v.startsWith('data:')) ? v : null;
 
+    Widget slot(int i, double size) => RewardStampSlot(
+          filled: i < filledStamps,
+          size: size,
+          theme: theme,
+          shape: shape,
+          stampIconUrl: urlOrNull(stampIcon),
+          unstampIconUrl: urlOrNull(unstampIcon),
+          stampIconBase64: b64OrNull(stampIcon),
+          unstampIconBase64: b64OrNull(unstampIcon),
+        );
+
     return SizedBox(
       width: w,
       height: h,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          if (staggered) {
+            final fullCols = cols;
+            final shortCols = fullCols - 1;
+            final rowsPattern = <int>[];
+            var remaining = stampCount;
+            var useFull = staggerStartFull;
+            while (remaining > 0) {
+              final n = useFull ? fullCols : shortCols;
+              final take = remaining < n ? remaining : n;
+              rowsPattern.add(take);
+              remaining -= take;
+              useFull = !useFull;
+            }
+            final cellW = constraints.maxWidth / fullCols;
+            final cellH = constraints.maxHeight / rowsPattern.length;
+            final slotSize = (cellW < cellH ? cellW : cellH) * 0.78;
+            var idx = 0;
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: rowsPattern.map((n) {
+                final start = idx;
+                idx += n;
+                return SizedBox(
+                  height: cellH,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = start; i < start + n; i++)
+                        SizedBox(
+                          width: cellW,
+                          height: cellH,
+                          child: Center(child: slot(i, slotSize)),
+                        ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            );
+          }
+
           final cellW = constraints.maxWidth / cols;
           final rows = (stampCount / cols).ceil();
           final cellH = constraints.maxHeight / rows;
@@ -440,18 +591,7 @@ class _LoyaltyLayerWidget extends StatelessWidget {
                       SizedBox(
                         width: cellW,
                         height: cellH,
-                        child: Center(
-                          child: RewardStampSlot(
-                            filled: i < filledStamps,
-                            size: slotSize,
-                            theme: theme,
-                            shape: shape,
-                            stampIconUrl: urlOrNull(stampIcon),
-                            unstampIconUrl: urlOrNull(unstampIcon),
-                            stampIconBase64: b64OrNull(stampIcon),
-                            unstampIconBase64: b64OrNull(unstampIcon),
-                          ),
-                        ),
+                        child: Center(child: slot(i, slotSize)),
                       ),
                   ],
                 ),
@@ -487,6 +627,17 @@ class _SrcImage extends StatelessWidget {
     }
     if (src.startsWith('http')) {
       return Image.network(
+        src,
+        fit: fit,
+        width: double.infinity,
+        height: double.infinity,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+    }
+    if (src.startsWith('assets/')) {
+      return Image.asset(
         src,
         fit: fit,
         width: double.infinity,

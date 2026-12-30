@@ -125,7 +125,7 @@ List<BizToolSection> businessToolSections(String? businessType) {
   );
   const draws = BizTool(
     'draws',
-    'Draws NEW',
+    'Draws',
     'Giveaways, quiz, vote and more',
     Icons.celebration_outlined,
     featureKey: 'draws',
@@ -136,13 +136,6 @@ List<BizToolSection> businessToolSections(String? businessType) {
     'Get seen on Explore',
     Icons.campaign_outlined,
     featureKey: 'ads',
-  );
-  const pos = BizTool(
-    'pos',
-    'POS connect',
-    'Send orders to your kitchen POS',
-    Icons.point_of_sale_outlined,
-    featureKey: 'pos',
   );
   const details = BizTool(
     'details',
@@ -169,7 +162,6 @@ List<BizToolSection> businessToolSections(String? businessType) {
       details,
       if (type == 'services' || type == 'stay') calendar,
       if (type != 'portfolio') staff,
-      if (type == 'restaurant') pos,
     ]),
     BizToolSection('Grow', [
       if (type != 'portfolio') ...[loyalty, offers, draws],

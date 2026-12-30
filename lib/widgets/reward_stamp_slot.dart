@@ -90,8 +90,17 @@ class RewardStampSlot extends StatelessWidget {
           height: size,
         );
       }
+      if (customUrl!.startsWith('assets/')) {
+        return Image.asset(
+          customUrl,
+          fit: BoxFit.cover,
+          width: size,
+          height: size,
+          errorBuilder: (_, __, ___) => _defaultIcon(),
+        );
+      }
       return Image.network(
-        customUrl!,
+        customUrl,
         fit: BoxFit.cover,
         width: size,
         height: size,

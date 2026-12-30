@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:tapni_app/models/chat_message.dart';
+import 'package:tapni_app/models/loyalty_card_design.dart';
+import 'package:tapni_app/widgets/loyalty_card_design_renderer.dart';
 import 'package:tapni_app/utils/whatsapp_ui.dart';
 import 'package:tapni_app/widgets/barqody_chrome.dart';
 
@@ -23,6 +25,60 @@ class ChatLinkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = card.title;
     final subtitle = card.subtitle;
+    final Object? rawDesign = card.kind == 'reward'
+        ? (card.snapshot ?? const <String, dynamic>{})['design']
+        : null;
+    if (rawDesign is Map) {
+      LoyaltyCardDesign? design;
+      try {
+        design = LoyaltyCardDesign.fromJson(
+          Map<String, dynamic>.from(rawDesign),
+        );
+      } catch (_) {}
+      if (design != null && design.hasLayers) {
+        return Align(
+          alignment: isOutgoing ? Alignment.centerRight : Alignment.centerLeft,
+          child: SizedBox(
+            width: math.min(MediaQuery.sizeOf(context).width * 0.62, 280),
+            child: Material(
+              color: WaUi.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: const BorderSide(color: BarqodyChrome.divider),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: LoyaltyCardDesignRenderer(
+                          design: design,
+                          borderRadius: 14,
+                          shadows: const [],
+                        ),
+                      ),
+                      if (footer != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: footer,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
     return Align(
       alignment: isOutgoing ? Alignment.centerRight : Alignment.centerLeft,
       child: SizedBox(

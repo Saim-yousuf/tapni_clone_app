@@ -615,6 +615,14 @@ class _ImageSrc extends StatelessWidget {
         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
       );
     }
+    if (src.startsWith('assets/')) {
+      return Image.asset(
+        src,
+        fit: fit,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+    }
     if (src.startsWith('/') || src.contains(r'\')) {
       final file = File(src);
       if (file.existsSync()) {
